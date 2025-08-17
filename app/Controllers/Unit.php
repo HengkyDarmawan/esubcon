@@ -71,14 +71,6 @@ class Unit extends BaseController
             return redirect()->to('/dashboard/units')->with('error', 'Unit not found!');
         }
         
-        // Check if unit is being used by any users
-        $userModel = new \App\Models\UserModel();
-        $usersWithUnit = $userModel->where('unit_id', $id)->countAllResults();
-        
-        if ($usersWithUnit > 0) {
-            return redirect()->to('/dashboard/units')->with('error', 'Cannot delete unit! It is currently assigned to ' . $usersWithUnit . ' user(s).');
-        }
-        
         if ($this->unitModel->delete($id)) {
             addLogHistory(session()->get('user_id'), 'DELETE', 'units');
             return redirect()->to('/dashboard/units')->with('success', 'Unit deleted successfully!');

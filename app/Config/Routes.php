@@ -39,6 +39,8 @@ $routes->group('dashboard', [
     $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists']);
     $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services']);
     $routes->get('products', 'Dashboard::products', ['as' => 'dashboard.products']);
+    $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms']);
+    $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials']);
 });
 
 // Roles
@@ -114,4 +116,16 @@ $routes->group('product', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Product::create', ['as' => 'products.create']);
     $routes->post('update/(:num)', 'Product::update/$1', ['as' => 'products.update']);
     $routes->get('delete/(:num)', 'Product::delete/$1', ['as' => 'products.delete']);
+    
+    // Product BOMs routes
+    $routes->post('(:any)/boms', 'Product::createBom/$1', ['as' => 'product.boms.create']);
+    $routes->post('(:any)/boms/update/(:num)', 'Product::updateBom/$1/$2', ['as' => 'product.boms.update']);
+    $routes->get('(:any)/boms/delete/(:num)', 'Product::deleteBom/$1/$2', ['as' => 'product.boms.delete']);
+});
+
+// Material
+$routes->group('material', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'Material::create', ['as' => 'materials.create']);
+    $routes->post('update/(:num)', 'Material::update/$1', ['as' => 'materials.update']);
+    $routes->get('delete/(:num)', 'Material::delete/$1', ['as' => 'materials.delete']);
 });

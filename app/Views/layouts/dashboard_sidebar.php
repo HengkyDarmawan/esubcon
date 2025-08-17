@@ -48,11 +48,23 @@
                         <p>Dashboard</p>
                     </a>
                 </li>
+                <li class="nav-item <?= $currentSegment == 'services' ? 'active' : '' ?>">
+                    <a href="<?= route('dashboard.services') ?>">
+                        <i class="fas fa-concierge-bell"></i>
+                        <p>Services</p>
+                    </a>
+                </li>
+                <li class="nav-item <?= $currentSegment == 'products' || $currentSegment == 'product' ? 'active' : '' ?>">
+                    <a href="<?= route('dashboard.products') ?>">
+                        <i class="fas fa-box"></i>
+                        <p>Products</p>
+                    </a>
+                </li>
                 <li class="nav-section">
                     <span class="sidebar-mini-icon">
                         <i class="fa fa-ellipsis-h"></i>
                     </span>
-                    <h4 class="text-section">Settings</h4>
+                    <h4 class="text-section">Master</h4>
                 </li>
                 <li class="nav-item <?= $currentSegment == 'roles' ? 'active' : '' ?>">
                     <a href="<?= route('dashboard.roles') ?>">
@@ -66,7 +78,7 @@
                         <p>Users</p>
                     </a>
                 </li>
-                <li class="nav-item <?= $currentSegment == 'menu' ? 'active' : '' ?>">
+                <!-- <li class="nav-item <?= $currentSegment == 'menu' ? 'active' : '' ?>">
                     <a href="<?= route('dashboard.menu') ?>">
                         <i class="fas fa-sitemap"></i>
                         <p>Menu</p>
@@ -77,7 +89,7 @@
                         <i class="fas fa-user-shield"></i>
                         <p>Permissions</p>
                     </a>
-                </li>
+                </li> -->
                 <li class="nav-item <?= $currentSegment == 'units' ? 'active' : '' ?>">
                     <a href="<?= route('dashboard.units') ?>">
                         <i class="fas fa-ruler-combined"></i>
@@ -96,19 +108,13 @@
                         <p>Pricelists</p>
                     </a>
                 </li>
-                <li class="nav-item <?= $currentSegment == 'services' ? 'active' : '' ?>">
-                    <a href="<?= route('dashboard.services') ?>">
-                        <i class="fas fa-concierge-bell"></i>
-                        <p>Services</p>
+                <li class="nav-item <?= $currentSegment == 'materials' ? 'active' : '' ?>">
+                    <a href="<?= route('dashboard.materials') ?>">
+                        <i class="fas fa-cubes"></i>
+                        <p>Materials</p>
                     </a>
                 </li>
-                <li class="nav-item <?= $currentSegment == 'products' ? 'active' : '' ?>">
-                    <a href="<?= route('dashboard.products') ?>">
-                        <i class="fas fa-box"></i>
-                        <p>Products</p>
-                    </a>
-                </li>
-                <li class="nav-section">
+                <!-- <li class="nav-section">
                     <span class="sidebar-mini-icon">
                         <i class="fa fa-ellipsis-h"></i>
                     </span>
@@ -141,7 +147,7 @@
                         <p>Single Menu</p>
                         <span class="badge badge-success">4</span>
                     </a>
-                </li>
+                </li> -->
             </ul>
         </div>
     </div>

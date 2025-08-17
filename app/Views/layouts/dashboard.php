@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 	<meta http-equiv="X-UA-Compatible" content="IE=edge" />
-	<title>Subcont <?= esc($title ?? '') ?></title>
+	<title>Subcon <?= esc($title ?? '') ?></title>
 	<meta content='width=device-width, initial-scale=1.0, shrink-to-fit=no' name='viewport' />
     <meta name="csrf-token" content="<?= csrf_hash() ?>">
 	<link rel="icon" href="<?= base_url('assets/dashboard/img/icon.ico') ?>" type="image/x-icon"/>
@@ -23,9 +23,6 @@
 	<link rel="stylesheet" href="<?= base_url('assets/dashboard/css/bootstrap.min.css') ?>">
 	<link rel="stylesheet" href="<?= base_url('assets/dashboard/css/atlantis.min.css') ?>">
 
-	<!-- CSS Just for demo purpose, don't include it in your project -->
-	<link rel="stylesheet" href="<?= base_url('assets/dashboard/css/demo.css') ?>">
-
     <!-- Custom CSS -->
     <?= $this->renderSection('styles') ?>
 </head>
@@ -35,8 +32,9 @@
 			<!-- Logo Header -->
 			<div class="logo-header" data-background-color="blue">
 				
-				<a href="index.html" class="logo">
-					<img src="<?= base_url('assets/dashboard/img/logo.svg') ?>" alt="navbar brand" class="navbar-brand">
+				<a href="<?= base_url('dashboard') ?>" class="logo d-flex align-items-center text-white">
+					<img src="<?= base_url('assets/dashboard/img/icon2.svg') ?>" alt="navbar brand" class="navbar-brand me-2">
+					<span class="pl-2 font-weight-bold">Subcon</span>
 				</a>
 				<button class="navbar-toggler sidenav-toggler ml-auto" type="button" data-toggle="collapse" data-target="collapse" aria-expanded="false" aria-label="Toggle navigation">
 					<span class="navbar-toggler-icon">
@@ -67,27 +65,8 @@
 			</div>
 			<footer class="footer">
 				<div class="container-fluid">
-					<nav class="pull-left">
-						<ul class="nav">
-							<li class="nav-item">
-								<a class="nav-link" href="https://www.themekita.com">
-									ThemeKita
-								</a>
-							</li>
-							<li class="nav-item">
-								<a class="nav-link" href="#">
-									Help
-								</a>
-							</li>
-							<li class="nav-item">
-								<a class="nav-link" href="#">
-									Licenses
-								</a>
-							</li>
-						</ul>
-					</nav>
-					<div class="copyright ml-auto">
-						2018, made with <i class="fa fa-heart heart text-danger"></i> by <a href="https://www.themekita.com">ThemeKita</a>
+					<div class="copyright text-center">
+						&copy; <script>document.write(new Date().getFullYear())</script>, made with <i class="fa fa-heart heart"></i> by <a href="#">Subcon</a>.
 					</div>				
 				</div>
 			</footer>
@@ -133,9 +112,6 @@
     
     <!-- Custom JS -->
     <?= $this->renderSection('scripts') ?>
-
-	<!-- Atlantis DEMO methods, don't include it in your project! -->
-	<script src="<?= base_url('assets/dashboard/js/demo.js') ?>"></script>
 	<script>
 		$('#lineChart').sparkline([102,109,120,99,110,105,115], {
 			type: 'line',

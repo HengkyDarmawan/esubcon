@@ -67,6 +67,8 @@
                                     <th>Unit</th>
                                     <th>Parent Product</th>
                                     <th>Pricelist</th>
+                                    <th>Stock</th>
+                                    <th>BOM</th>
                                     <th>Status</th>
                                     <th style="width: 120px;">Action</th>
                                 </tr>
@@ -91,13 +93,19 @@
                                     <td><?= esc($product['parent_name'] ?? '-') ?></td>
                                     <td>
                                         <?php if ($product['pricelist_name']): ?>
-                                            <?= esc($product['pricelist_name']) ?>
+                                            Rp <?= number_format($product['pricelist_name'], 0, ',', '.') ?>
                                             <?php if ($product['subcon_name']): ?>
                                                 <br><small class="text-muted">(<?= esc($product['subcon_name']) ?>)</small>
                                             <?php endif; ?>
                                         <?php else: ?>
                                             -
                                         <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 0, ',', '.') ?></span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['bom'], 0, ',', '.') ?></span>
                                     </td>
                                     <td>
                                         <?php if ($product['is_active']): ?>
@@ -127,6 +135,12 @@
                                                     data-original-title="Remove"
                                                     title="Delete Product">
                                                 <i class="fa fa-trash"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-link btn-success" 
+                                                    onclick="addBom('<?= route('dashboard.product.boms', $product['code']) ?>')" 
+                                                    data-original-title="BOM"
+                                                    title="BOM">
+                                                <i class="fa fa-plus"></i> BOM
                                             </button>
                                         </div>
                                     </td>
@@ -348,6 +362,10 @@ function deleteProduct(id, name) {
     $('#deleteProductName').text(name);
     $('#confirmDeleteBtn').attr('href', '<?= route('products.delete', 0) ?>/' + id);
     $('#deleteProductModal').modal('show');
+}
+
+function addBom(url) {
+    window.location.href = url;
 }
 </script>
 <?= $this->endSection() ?>

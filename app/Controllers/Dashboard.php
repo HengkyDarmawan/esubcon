@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Controllers;
+use App\Models\BomModel;
 use App\Models\MenuModel;
 use App\Models\RoleModel;
 use App\Models\UnitModel;
@@ -8,6 +9,7 @@ use App\Models\UserModel;
 use App\Models\SubconModel;
 use App\Models\ProductModel;
 use App\Models\ServiceModel;
+use App\Models\MaterialModel;
 use App\Models\PricelistModel;
 use App\Models\PermissionModel;
 use App\Controllers\BaseController;
@@ -26,6 +28,8 @@ class Dashboard extends BaseController
     protected $pricelistModel;
     protected $serviceModel;
     protected $productModel;
+    protected $materialModel;
+    protected $bomModel;
 
     public function __construct()
     {
@@ -39,6 +43,8 @@ class Dashboard extends BaseController
         $this->pricelistModel      = new PricelistModel();
         $this->serviceModel        = new ServiceModel();
         $this->productModel        = new ProductModel();
+        $this->materialModel       = new MaterialModel();
+        $this->bomModel            = new BomModel();
     }
 
     public function index()
@@ -175,7 +181,7 @@ class Dashboard extends BaseController
     {
         $title = '- Products';
         $allProducts = $this->productModel
-            ->select('products.*, u.name as unit_name, pr.price as pricelist_name, pp.name as parent_name, sc.name as subcon_name')
+            ->select('products.*, u.name as unit_name, pr.price as pricelist_name, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
             ->join('units u', 'u.id = products.unit_id', 'left')
             ->join('pricelists pr', 'pr.id = products.pricelist_id', 'left')
             ->join('products pp', 'pp.id = products.parent_id', 'left')
@@ -261,5 +267,41 @@ class Dashboard extends BaseController
         $prefix .= '├─&nbsp;';
     
         return $prefix;
+    }
+
+    public function materials()
+    {
+        $title = '- Materials';
+        $materials = $this->materialModel
+            ->select('materials.*, units.name as unit_name')
+            ->join('units', 'units.id = materials.unit_id', 'left')
+            ->findAll();
+        $units = $this->unitModel->findAll();
+        return view('dashboards/materials', compact('title', 'materials', 'units'));
+    }
+
+    public function productBoms($productCode)
+    {
+        $title = '- Product BOMs';
+        $product = $this->productModel->where('code', $productCode)->first();
+        
+        if (!$product) {
+            session()->setFlashdata('error', 'Product not found!');
+            return redirect()->to(route('dashboard.products'));
+        }
+        
+        $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name')
+                        ->join('materials', 'materials.id = boms.material_id')
+                        ->join('units', 'units.id = materials.unit_id', 'left')
+                        ->where('boms.product_id', $product['id'])
+                        ->orderBy('materials.name', 'ASC')
+                        ->findAll();
+        
+        $materials = $this->materialModel->select('materials.*, units.name as unit_name')
+                                ->join('units', 'units.id = materials.unit_id', 'left')
+                                ->orderBy('materials.name', 'ASC')
+                                ->findAll();
+
+        return view('dashboards/product_boms', compact('title', 'product', 'boms', 'materials'));
     }
 }

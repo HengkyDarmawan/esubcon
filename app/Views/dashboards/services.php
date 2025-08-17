@@ -76,7 +76,7 @@
                                     <td><?= esc($service['name']) ?></td>
                                     <td>
                                         <?php if ($service['pricelist_name']): ?>
-                                            <?= esc($service['pricelist_name']) ?>
+                                            Rp <?= number_format($service['pricelist_name'], 0, ',', '.') ?>
                                             <?php if ($service['subcon_name']): ?>
                                                 <br><small class="text-muted">(<?= esc($service['subcon_name']) ?>)</small>
                                             <?php endif; ?>

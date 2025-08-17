@@ -58,8 +58,8 @@ class Subcon extends BaseController
         $validationRules = [
             'name' => 'required|min_length[3]|max_length[100]',
             'email' => "required|valid_email|is_unique[subcons.email,id,$id]",
-            'phone' => 'required|min_length[10]|max_length[15]',
-            'address' => 'required|min_length[10]',
+            'phone' => 'required|numeric',
+            'address' => 'required',
             'user_id' => 'required|numeric|is_not_unique[users.id]'
         ];
         

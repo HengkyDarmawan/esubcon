@@ -1,0 +1,237 @@
+<?= $this->extend('layouts/dashboard') ?>
+
+<?= $this->section('content') ?>
+<div class="panel-header bg-primary-gradient">
+    <div class="page-inner py-5">
+        <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
+            <div>
+                <h2 class="text-white pb-2 fw-bold">Materials Management</h2>
+                <h5 class="text-white op-7 mb-2">Manage material inventory</h5>
+            </div>
+            <div class="ml-md-auto py-2 py-md-0">
+                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMaterialModal">
+                    <i class="fa fa-plus"></i> Add Material
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="page-inner mt--5">
+    <?php if (session()->getFlashdata('success')): ?>
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>Success!</strong> <?= session()->getFlashdata('success') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>Error!</strong> <?= session()->getFlashdata('error') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('errors')): ?>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>Validation Errors:</strong>
+            <ul class="mb-0">
+                <?php foreach (session()->getFlashdata('errors') as $error): ?>
+                    <li><?= esc($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <div class="row mt--2">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex align-items-center">
+                        <h4 class="card-title">Materials List</h4>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table id="materialsTable" class="display table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Code</th>
+                                    <th>Name</th>
+                                    <th>Quantity</th>
+                                    <th>Unit</th>
+                                    <th style="width: 10%">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($materials as $material): ?>
+                                <tr>
+                                    <td></td>
+                                    <td><?= esc($material['code']) ?></td>
+                                    <td><?= esc($material['name']) ?></td>
+                                    <td>
+                                        <span class="badge badge-primary rounded-pill"><?= number_format($material['quantity'], 0, ',', '.') ?></span>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-secondary"><?= esc($material['unit_name'] ?? 'N/A') ?></span>
+                                    </td>
+                                    <td>
+                                        <div class="form-button-action">
+                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                    onclick="editMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>', <?= $material['unit_id'] ?>)" 
+                                                    data-original-title="Edit Material">
+                                                <i class="fa fa-edit"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-link btn-danger" 
+                                                    onclick="deleteMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>')" 
+                                                    data-original-title="Remove">
+                                                <i class="fa fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addMaterialModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addMaterialModalLabel">Add New Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form action="<?= route('materials.create') ?>" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="name">Material Name</label>
+                        <input type="text" class="form-control" id="name" name="name" placeholder="Enter material name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="unit_id">Unit</label>
+                        <select class="form-control" id="unit_id" name="unit_id" required>
+                            <option value="">Select Unit</option>
+                            <?php foreach ($units as $unit): ?>
+                                <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Add Material</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editMaterialModalLabel">Edit Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="editMaterialForm" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="edit_name">Material Name</label>
+                        <input type="text" class="form-control" id="edit_name" name="name" placeholder="Enter material name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_unit_id">Unit</label>
+                        <select class="form-control" id="edit_unit_id" name="unit_id" required>
+                            <option value="">Select Unit</option>
+                            <?php foreach ($units as $unit): ?>
+                                <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Update Material</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteMaterialModal" tabindex="-1" role="dialog" aria-labelledby="deleteMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteMaterialModalLabel">Delete Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete material <strong id="deleteMaterialName"></strong>?</p>
+                <p class="text-danger">This action cannot be undone!</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+            </div>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+$(document).ready(function() {
+    var table = $('#materialsTable').DataTable({
+        order: [],
+        columnDefs: [
+            {
+                targets: 0,
+                orderable: false
+            }
+        ]
+    });
+
+    table.on('order.dt search.dt draw.dt', function() {
+        let i = 1;
+        table.column(0, {search:'applied', order:'applied', page:'current'})
+             .nodes()
+             .each(function(cell) {
+                 cell.innerHTML = i++;
+             });
+    }).draw();
+});
+
+function editMaterial(id, name, unitId) {
+    $('#edit_name').val(name);
+    $('#edit_unit_id').val(unitId);
+    $('#editMaterialForm').attr('action', '<?= route('materials.update', 0) ?>/' + id);
+    $('#editMaterialModal').modal('show');
+}
+
+function deleteMaterial(id, name) {
+    $('#deleteMaterialName').text(name);
+    $('#confirmDeleteBtn').attr('href', '<?= route('materials.delete', 0) ?>/' + id);
+    $('#deleteMaterialModal').modal('show');
+}
+</script>
+<?= $this->endSection() ?>
