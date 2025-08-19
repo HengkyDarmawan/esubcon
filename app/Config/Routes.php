@@ -24,55 +24,55 @@ $routes->get('/logout', 'Auth::logout', [
 $routes->group('dashboard', [
     'filter' => 'auth'
 ], function($routes) {
-    $routes->get('', 'Dashboard::index', ['as' => 'dashboard.index']);
-    $routes->get('users', 'Dashboard::users', ['as' => 'dashboard.users']);
+    $routes->get('', 'Dashboard::index', ['as' => 'dashboard.index', 'filter' => 'permission:dashboard.view']);
+    $routes->get('users', 'Dashboard::users', ['as' => 'dashboard.users', 'filter' => 'permission:users.view']);
 
-    $routes->get('menu', 'Dashboard::menu', ['as' => 'dashboard.menu']);
-    $routes->get('menu/(:num)/permissions', 'Dashboard::menuPermissions/$1', ['as' => 'menu.permissions']);
+    $routes->get('menu', 'Dashboard::menu', ['as' => 'dashboard.menu', 'filter' => 'permission:menu.view']);
+    $routes->get('menu/(:num)/permissions', 'Dashboard::menuPermissions/$1', ['as' => 'menu.permissions', 'filter' => 'permission:menu.process']);
 
-    $routes->get('permissions', 'Dashboard::permissions', ['as' => 'dashboard.permissions']);
+    $routes->get('permissions', 'Dashboard::permissions', ['as' => 'dashboard.permissions', 'filter' => 'permission:permissions.view']);
     $routes->get('get-role-permissions/(:num)', 'Dashboard::getRolePermissions/$1'); // JSON
 
-    $routes->get('roles', 'Dashboard::roles', ['as' => 'dashboard.roles']);
-    $routes->get('units', 'Dashboard::units', ['as' => 'dashboard.units']);
-    $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons']);
-    $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists']);
-    $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services']);
-    $routes->get('products', 'Dashboard::products', ['as' => 'dashboard.products']);
-    $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms']);
-    $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials']);
+    $routes->get('roles', 'Dashboard::roles', ['as' => 'dashboard.roles', 'filter' => 'permission:roles.view']);
+    $routes->get('units', 'Dashboard::units', ['as' => 'dashboard.units', 'filter' => 'permission:units.view']);
+    $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons', 'filter' => 'permission:subcons.view']);
+    $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists', 'filter' => 'permission:pricelists.view']);
+    $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services', 'filter' => 'permission:services.view']);
+    $routes->get('products', 'Dashboard::products', ['as' => 'dashboard.products', 'filter' => 'permission:products.view']);
+    $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms', 'filter' => 'permission:products.process']);
+    $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
 });
 
 // Roles
 $routes->group('role', [
     'filter' => 'auth'
 ], function($routes) {
-    $routes->post('', 'Role::create', ['as' => 'roles.create']);
-    $routes->post('update/(:num)', 'Role::update/$1', ['as' => 'roles.update']);
-    $routes->get('delete/(:num)', 'Role::delete/$1', ['as' => 'roles.delete']);
+    $routes->post('', 'Role::create', ['as' => 'roles.create', 'filter' => 'permission:roles.create']);
+    $routes->post('update/(:num)', 'Role::update/$1', ['as' => 'roles.update', 'filter' => 'permission:roles.edit']);
+    $routes->get('delete/(:num)', 'Role::delete/$1', ['as' => 'roles.delete', 'filter' => 'permission:roles.delete']);
 });
 
 // Users
 $routes->group('user', [
     'filter' => 'auth'
 ], function($routes) {
-    $routes->post('', 'User::create', ['as' => 'users.create']);
-    $routes->post('update/(:num)', 'User::update/$1', ['as' => 'users.update']);
-    $routes->get('delete/(:num)', 'User::delete/$1', ['as' => 'users.delete']);
+    $routes->post('', 'User::create', ['as' => 'users.create', 'filter' => 'permission:users.create']);
+    $routes->post('update/(:num)', 'User::update/$1', ['as' => 'users.update', 'filter' => 'permission:users.edit']);
+    $routes->get('delete/(:num)', 'User::delete/$1', ['as' => 'users.delete', 'filter' => 'permission:users.delete']);
 });
 
 // Menu
 $routes->group('menu', [
     'filter' => 'auth'
 ], function($routes) {
-    $routes->post('', 'Menu::create', ['as' => 'menu.create']);
-    $routes->post('update/(:num)', 'Menu::update/$1', ['as' => 'menu.update']);
-    $routes->get('delete/(:num)', 'Menu::delete/$1', ['as' => 'menu.delete']);
+    $routes->post('', 'Menu::create', ['as' => 'menu.create', 'filter' => 'permission:menu.create']);
+    $routes->post('update/(:num)', 'Menu::update/$1', ['as' => 'menu.update', 'filter' => 'permission:menu.edit']);
+    $routes->get('delete/(:num)', 'Menu::delete/$1', ['as' => 'menu.delete', 'filter' => 'permission:menu.delete']);
     
     $routes->group('(:num)/permission', function($routes) {
-        $routes->post('', 'Menu::createPermission/$1', ['as' => 'menu.permission.create']);
-        $routes->post('update/(:num)', 'Menu::updatePermission/$1/$2', ['as' => 'menu.permission.update']);
-        $routes->get('delete/(:num)', 'Menu::deletePermission/$1/$2', ['as' => 'menu.permission.delete']);
+        $routes->post('', 'Menu::createPermission/$1', ['as' => 'menu.permission.create', 'filter' => 'permission:menu.process']);
+        $routes->post('update/(:num)', 'Menu::updatePermission/$1/$2', ['as' => 'menu.permission.update', 'filter' => 'permission:menu.process']);
+        $routes->get('delete/(:num)', 'Menu::deletePermission/$1/$2', ['as' => 'menu.permission.delete', 'filter' => 'permission:menu.process']);
     });
 });
 
@@ -80,52 +80,52 @@ $routes->group('menu', [
 $routes->group('permission', [
     'filter' => 'auth'
 ], function($routes) {
-    $routes->post('setting/(:num)', 'Menu::settingRolePermission/$1', ['as' => 'menu.role.setting']);
+    $routes->post('setting/(:num)', 'Menu::settingRolePermission/$1', ['as' => 'menu.role.setting', 'filter' => 'permission:permissions.process']);
 });
 
 // Unit
 $routes->group('unit', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Unit::create', ['as' => 'units.create']);
-    $routes->post('update/(:num)', 'Unit::update/$1', ['as' => 'units.update']);
-    $routes->get('delete/(:num)', 'Unit::delete/$1', ['as' => 'units.delete']);
+    $routes->post('', 'Unit::create', ['as' => 'units.create', 'filter' => 'permission:units.create']);
+    $routes->post('update/(:num)', 'Unit::update/$1', ['as' => 'units.update', 'filter' => 'permission:units.edit']);
+    $routes->get('delete/(:num)', 'Unit::delete/$1', ['as' => 'units.delete', 'filter' => 'permission:units.delete']);
 });
 
 // Subcon
 $routes->group('subcon', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Subcon::create', ['as' => 'subcons.create']);
-    $routes->post('update/(:num)', 'Subcon::update/$1', ['as' => 'subcons.update']);
-    $routes->get('delete/(:num)', 'Subcon::delete/$1', ['as' => 'subcons.delete']);
+    $routes->post('', 'Subcon::create', ['as' => 'subcons.create', 'filter' => 'permission:subcons.create']);
+    $routes->post('update/(:num)', 'Subcon::update/$1', ['as' => 'subcons.update', 'filter' => 'permission:subcons.edit']);
+    $routes->get('delete/(:num)', 'Subcon::delete/$1', ['as' => 'subcons.delete', 'filter' => 'permission:subcons.delete']);
 });
 
 // Pricelist
 $routes->group('pricelist', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Pricelist::create', ['as' => 'pricelists.create']);
-    $routes->post('update/(:num)', 'Pricelist::update/$1', ['as' => 'pricelists.update']);
-    $routes->get('delete/(:num)', 'Pricelist::delete/$1', ['as' => 'pricelists.delete']);
+    $routes->post('', 'Pricelist::create', ['as' => 'pricelists.create', 'filter' => 'permission:pricelists.create']);
+    $routes->post('update/(:num)', 'Pricelist::update/$1', ['as' => 'pricelists.update', 'filter' => 'permission:pricelists.edit']);
+    $routes->get('delete/(:num)', 'Pricelist::delete/$1', ['as' => 'pricelists.delete', 'filter' => 'permission:pricelists.delete']);
 });
 
 // Service
 $routes->group('service', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Service::create', ['as' => 'services.create']);
-    $routes->post('update/(:num)', 'Service::update/$1', ['as' => 'services.update']);
-    $routes->get('delete/(:num)', 'Service::delete/$1', ['as' => 'services.delete']);
+    $routes->post('', 'Service::create', ['as' => 'services.create', 'filter' => 'permission:services.create']);
+    $routes->post('update/(:num)', 'Service::update/$1', ['as' => 'services.update', 'filter' => 'permission:services.edit']);
+    $routes->get('delete/(:num)', 'Service::delete/$1', ['as' => 'services.delete', 'filter' => 'permission:services.delete']);
 });
 
 // Product
 $routes->group('product', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Product::create', ['as' => 'products.create']);
-    $routes->post('update/(:num)', 'Product::update/$1', ['as' => 'products.update']);
-    $routes->get('delete/(:num)', 'Product::delete/$1', ['as' => 'products.delete']);
+    $routes->post('', 'Product::create', ['as' => 'products.create', 'filter' => 'permission:products.create']);
+    $routes->post('update/(:num)', 'Product::update/$1', ['as' => 'products.update', 'filter' => 'permission:products.edit']);
+    $routes->get('delete/(:num)', 'Product::delete/$1', ['as' => 'products.delete', 'filter' => 'permission:products.delete']);
     
     // Product BOMs routes
-    $routes->post('(:any)/boms', 'Product::createBom/$1', ['as' => 'product.boms.create']);
-    $routes->post('(:any)/boms/update/(:num)', 'Product::updateBom/$1/$2', ['as' => 'product.boms.update']);
-    $routes->get('(:any)/boms/delete/(:num)', 'Product::deleteBom/$1/$2', ['as' => 'product.boms.delete']);
+    $routes->post('(:any)/boms', 'Product::createBom/$1', ['as' => 'product.boms.create', 'filter' => 'permission:products.process']);
+    $routes->post('(:any)/boms/update/(:num)', 'Product::updateBom/$1/$2', ['as' => 'product.boms.update', 'filter' => 'permission:products.process']);
+    $routes->get('(:any)/boms/delete/(:num)', 'Product::deleteBom/$1/$2', ['as' => 'product.boms.delete', 'filter' => 'permission:products.process']);
 });
 
 // Material
 $routes->group('material', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Material::create', ['as' => 'materials.create']);
-    $routes->post('update/(:num)', 'Material::update/$1', ['as' => 'materials.update']);
-    $routes->get('delete/(:num)', 'Material::delete/$1', ['as' => 'materials.delete']);
+    $routes->post('', 'Material::create', ['as' => 'materials.create', 'filter' => 'permission:materials.create']);
+    $routes->post('update/(:num)', 'Material::update/$1', ['as' => 'materials.update', 'filter' => 'permission:materials.edit']);
+    $routes->get('delete/(:num)', 'Material::delete/$1', ['as' => 'materials.delete', 'filter' => 'permission:materials.delete']);
 });

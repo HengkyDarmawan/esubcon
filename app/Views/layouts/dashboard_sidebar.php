@@ -42,7 +42,7 @@
                 </div>
             </div>
             <ul class="nav nav-primary">
-                <li class="nav-item <?= empty($currentSegment) || $currentSegment == 'index' ? 'active' : '' ?>">
+                <!-- <li class="nav-item <?= empty($currentSegment) || $currentSegment == 'index' ? 'active' : '' ?>">
                     <a href="<?= route('dashboard.index') ?>">
                         <i class="fas fa-home"></i>
                         <p>Dashboard</p>
@@ -78,7 +78,7 @@
                         <p>Users</p>
                     </a>
                 </li>
-                <!-- <li class="nav-item <?= $currentSegment == 'menu' ? 'active' : '' ?>">
+                <li class="nav-item <?= $currentSegment == 'menu' ? 'active' : '' ?>">
                     <a href="<?= route('dashboard.menu') ?>">
                         <i class="fas fa-sitemap"></i>
                         <p>Menu</p>
@@ -89,7 +89,7 @@
                         <i class="fas fa-user-shield"></i>
                         <p>Permissions</p>
                     </a>
-                </li> -->
+                </li>
                 <li class="nav-item <?= $currentSegment == 'units' ? 'active' : '' ?>">
                     <a href="<?= route('dashboard.units') ?>">
                         <i class="fas fa-ruler-combined"></i>
@@ -113,7 +113,7 @@
                         <i class="fas fa-cubes"></i>
                         <p>Materials</p>
                     </a>
-                </li>
+                </li> -->
                 <!-- <li class="nav-section">
                     <span class="sidebar-mini-icon">
                         <i class="fa fa-ellipsis-h"></i>
@@ -148,6 +148,33 @@
                         <span class="badge badge-success">4</span>
                     </a>
                 </li> -->
+                <li class="nav-section">
+                    <span class="sidebar-mini-icon">
+                        <i class="fa fa-ellipsis-h"></i>
+                    </span>
+                    <h4 class="text-section">Menu</h4>
+                </li>
+                <?php
+                    $db = \Config\Database::connect();
+                    $menus = $db->table('menus')
+                        ->select('name, code, route, icon')
+                        ->orderBy('id', 'asc')
+                        ->get()
+                        ->getResultArray();
+                        
+                    $currentRoute = service('router')->getMatchedRouteOptions()['as'] ?? null;
+                ?>
+
+                <?php foreach ($menus as $menu): ?>
+                    <?php if (user_permission($menu['code'] . '.view')): ?>
+                        <li class="nav-item <?= $currentRoute == $menu['route'] ? 'active' : '' ?>">
+                            <a href="<?= route($menu['route']) ?>">
+                                <i class="<?= $menu['icon'] ?>"></i>
+                                <p><?= esc($menu['name']) ?></p>
+                            </a>
+                        </li>
+                    <?php endif; ?>
+                <?php endforeach; ?>
             </ul>
         </div>
     </div>
