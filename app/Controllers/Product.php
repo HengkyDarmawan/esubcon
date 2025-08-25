@@ -101,11 +101,6 @@ class Product extends BaseController
             return redirect()->to('/dashboard/products')->with('error', 'Product not found!');
         }
         
-        $hasChildren = $this->productModel->where('parent_id', $id)->countAllResults();
-        if ($hasChildren > 0) {
-            return redirect()->to('/dashboard/products')->with('error', 'Cannot delete product that has child products!');
-        }
-        
         if ($this->productModel->delete($id)) {
             addLogHistory(session()->get('user_id'), 'DELETE', 'products');
             return redirect()->to('/dashboard/products')->with('success', 'Product deleted successfully!');

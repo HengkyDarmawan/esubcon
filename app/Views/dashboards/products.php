@@ -65,7 +65,6 @@
                                     <th>Code</th>
                                     <th>Name</th>
                                     <th>Unit</th>
-                                    <th>Parent Product</th>
                                     <th>Pricelist</th>
                                     <th>Stock</th>
                                     <th>BOM</th>
@@ -76,21 +75,17 @@
                             <tbody>
                                 <?php $counter = 1; ?>
                                 <?php foreach ($products as $product): ?>
-                                <tr class="product-row" data-level="<?= $product['tree_level'] ?>">
+                                <tr class="product-row" data-level="1">
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td>
                                         <span class="product-code"><?= esc($product['code']) ?></span>
                                     </td>
                                     <td class="product-name-cell">
                                         <div class="d-flex align-items-center">
-                                            <?php if ($product['tree_level'] > 0): ?>
-                                                <span class="tree-prefix text-muted mr-1"><?= $product['tree_prefix'] ?></span>
-                                            <?php endif; ?>
                                             <span class="product-name"><?= esc($product['name']) ?></span>
                                         </div>
                                     </td>
                                     <td><?= esc($product['unit_name'] ?? '-') ?></td>
-                                    <td><?= esc($product['parent_name'] ?? '-') ?></td>
                                     <td>
                                         <?php if ($product['pricelist_name']): ?>
                                             Rp <?= number_format($product['pricelist_name'], 0, ',', '.') ?>
@@ -122,7 +117,6 @@
                                                         '<?= esc($product['code']) ?>', 
                                                         '<?= esc($product['name']) ?>', 
                                                         <?= $product['unit_id'] ?>, 
-                                                        <?= $product['parent_id'] ?: 'null' ?>, 
                                                         <?= $product['pricelist_id'] ?: 'null' ?>, 
                                                         <?= $product['is_active'] ? 'true' : 'false' ?>
                                                     )" 
@@ -180,15 +174,6 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="parent_id">Parent Product (Optional)</label>
-                        <select class="form-control" id="parent_id" name="parent_id">
-                            <option value="">None (Main Product)</option>
-                            <?php foreach ($parentProducts as $parent): ?>
-                                <option value="<?= $parent['id'] ?>"><?= esc($parent['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
                         <label for="pricelist_id">Pricelist</label>
                         <select class="form-control" id="pricelist_id" name="pricelist_id">
                             <option value="">Select Pricelist</option>
@@ -239,15 +224,6 @@
                             <option value="">Select Unit</option>
                             <?php foreach ($units as $unit): ?>
                                 <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_parent_id">Parent Product (Optional)</label>
-                        <select class="form-control" id="edit_parent_id" name="parent_id">
-                            <option value="">None (Main Product)</option>
-                            <?php foreach ($parentProducts as $parent): ?>
-                                <option value="<?= $parent['id'] ?>"><?= esc($parent['name']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -347,11 +323,10 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editProduct(id, code, name, unitId, parentId, pricelistId, isActive) {
+function editProduct(id, code, name, unitId, pricelistId, isActive) {
     $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_unit_id').val(unitId);
-    $('#edit_parent_id').val(parentId);
     $('#edit_pricelist_id').val(pricelistId);
     $('#edit_is_active').val(isActive ? '1' : '0');
     $('#editProductForm').attr('action', '<?= route('products.update', 0) ?>/' + id);

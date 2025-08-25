@@ -21,7 +21,7 @@ class Auth extends BaseController
         $this->roleModel = new RoleModel();
         $this->attemptModel = new LoginAttemptModel();
 
-        $this->maxAttempts = 5;
+        $this->maxAttempts = 100000;
         $this->lockoutTime = 300;
     }
 
@@ -192,5 +192,107 @@ class Auth extends BaseController
                 'attempts'   => 1
             ]);
         }
+    }
+
+    public function forgotPassword()
+    {
+        return view('authentications/forgot_password');
+    }
+
+    public function sendForgotPassword()
+    {
+        $email = $this->request->getPost('email');
+
+        $user = $this->userModel->where('email', $email)->first();
+        if (!$user) {
+            return redirect()->back()->with('error', 'Email not found.');
+        }
+
+        $token = generateResetToken([
+            'id' => $user['id'],
+            'email' => $user['email']
+        ]);
+
+        $this->userModel->update($user['id'], [
+            'reset_token' => $token
+        ]);
+
+        $resetLink = base_url('reset-password/' . $token);
+
+        $emailService = \Config\Services::email();
+        $emailService->setTo($email);
+        $emailService->setSubject('Reset Password');
+        $emailService->setMessage("
+            Hello {$user['username']},<br><br>
+            Click the link below to reset your password:<br>
+            <a href='{$resetLink}'>{$resetLink}</a><br><br>
+            This link will expire in 1 hour.
+        ");
+
+        if ($emailService->send()) {
+            return redirect()->back()->with('success', 'Reset password link has been sent to your email.');
+        } else {
+            return redirect()->back()->with('error', 'Failed to send email. Please try again.');
+        }
+    }
+
+    public function resetPassword($token)
+    {
+        $data = validateResetToken($token);
+
+        if (!$data) {
+            return redirect()->to('/forgot-password')->with('error', 'Invalid or expired token.');
+        }
+
+        $user = $this->userModel->where('id', $data['id'])->where('reset_token', $token)->first();
+        if (!$user) {
+            return redirect()->to('/forgot-password')->with('error', 'Invalid token.');
+        }
+
+        return view('authentications/reset_password', compact('token'));
+    }
+
+    public function processResetPassword($token)
+    {
+        $validation = \Config\Services::validation();
+
+        $rules = [
+            'password' => [
+                'label'  => 'New Password',
+                'rules'  => 'required|min_length[8]|regex_match[/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*?&]{8,}$/]',
+                'errors' => [
+                    'required'    => 'New password is required',
+                    'min_length'  => 'Password must be at least 8 characters long',
+                    'regex_match' => 'Password must contain at least one letter and one number'
+                ]
+            ],
+            'password_confirm' => [
+                'label'  => 'Password Confirmation',
+                'rules'  => 'required|matches[password]',
+                'errors' => [
+                    'required' => 'Password confirmation is required',
+                    'matches'  => 'Password confirmation does not match'
+                ]
+            ]
+        ];
+
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $validation->getErrors());
+        }
+
+        $password = $this->request->getPost('password');
+
+        $data = validateResetToken($token);
+
+        if (! $data || ! isset($data['id'])) {
+            return redirect()->back()->with('error', 'Invalid or expired token.');
+        }
+
+        $this->userModel->update($data['id'], [
+            'password' => password_hash($password, PASSWORD_BCRYPT),
+            'reset_token' => null,
+        ]);
+
+        return redirect()->to('/login')->with('success', 'Password has been reset. Please login with your new password.');
     }
 }

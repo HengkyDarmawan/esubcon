@@ -19,7 +19,8 @@ if (! function_exists('permission_options')) {
             'upload',
             'share',
             'archive',
-            'restore'
+            'restore',
+            'manage',
         ];
     }
 }

@@ -69,7 +69,6 @@
                                     <th>Email</th>
                                     <th>Phone</th>
                                     <th>Address</th>
-                                    <th>User</th>
                                     <th style="width: 10%">Action</th>
                                 </tr>
                             </thead>
@@ -83,12 +82,14 @@
                                     <td><?= esc($subcon['phone']) ?></td>
                                     <td><?= esc(substr($subcon['address'], 0, 50)) ?><?= strlen($subcon['address']) > 50 ? '...' : '' ?></td>
                                     <td>
-                                        <span class="badge badge-success"><?= esc($subcon['username'] ?? 'No User') ?></span>
-                                    </td>
-                                    <td>
                                         <div class="form-button-action">
+                                            <button type="button" class="btn btn-link btn-success btn-lg" 
+                                                    onclick="addSubconUsers('<?= $subcon['code'] ?>')" 
+                                                    data-original-title="Add Users">
+                                                <i class="fa fa-users"></i>
+                                            </button>
                                             <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>', <?= $subcon['user_id'] ?>)" 
+                                                    onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>')" 
                                                     data-original-title="Edit Subcon">
                                                 <i class="fa fa-edit"></i>
                                             </button>
@@ -147,15 +148,6 @@
                         <label for="address">Address</label>
                         <textarea class="form-control" id="address" name="address" rows="3" placeholder="Full Address" required></textarea>
                     </div>
-                    <div class="form-group">
-                        <label for="user_id">Assigned User</label>
-                        <select class="form-control" id="user_id" name="user_id" required>
-                            <option value="">Select User</option>
-                            <?php foreach ($users as $user): ?>
-                                <option value="<?= $user['id'] ?>"><?= esc($user['username']) ?> (<?= esc($user['email']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
@@ -202,15 +194,6 @@
                     <div class="form-group">
                         <label for="edit_address">Address</label>
                         <textarea class="form-control" id="edit_address" name="address" rows="3" required></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_user_id">Assigned User</label>
-                        <select class="form-control" id="edit_user_id" name="user_id" required>
-                            <option value="">Select User</option>
-                            <?php foreach ($users as $user): ?>
-                                <option value="<?= $user['id'] ?>"><?= esc($user['username']) ?> (<?= esc($user['email']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -267,12 +250,15 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editSubcon(id, name, email, phone, address, userId) {
+function addSubconUsers(code) {
+    window.location.href = '<?= route('dashboard.subcon.users', ':code') ?>'.replace(':code', code);
+}
+
+function editSubcon(id, name, email, phone, address) {
     $('#edit_name').val(name);
     $('#edit_email').val(email);
     $('#edit_phone').val(phone);
     $('#edit_address').val(address);
-    $('#edit_user_id').val(userId);
     $('#editSubconForm').attr('action', '<?= route('subcons.update', 0) ?>/' + id);
     $('#editSubconModal').modal('show');
 }

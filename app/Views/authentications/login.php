@@ -249,9 +249,9 @@
                     </div>
                     
                     <div class="form-group form-check">
-                        <input type="checkbox" class="form-check-input" id="remember">
-                        <label class="form-check-label" for="remember">Remember me</label>
-                        <a href="#" class="float-right">Forgot password?</a>
+                        <!-- <input type="checkbox" class="form-check-input" id="remember">
+                        <label class="form-check-label" for="remember">Remember me</label> -->
+                        <a href="<?= route('auth.forgot-password'); ?>" class="float-right mb-2">Forgot password?</a>
                     </div>
 
                     <?php if ($failCount >= 3): ?>
@@ -268,9 +268,9 @@
                 </form>
             </div>
             
-            <div class="login-footer">
+            <!-- <div class="login-footer">
                 Don't have an account? <a href="#">Sign up</a>
-            </div>
+            </div> -->
         </div>
     </div>
 

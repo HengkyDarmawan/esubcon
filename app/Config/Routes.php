@@ -13,8 +13,12 @@ $routes->group('', [
 ], function($routes) {
     $routes->get('/login', 'Auth::login', ['as' => 'auth.login']);
     $routes->post('/login', 'Auth::attemptLogin');
-    $routes->post('/register', 'Auth::register');
+    $routes->get('/forgot-password', 'Auth::forgotPassword', ['as' => 'auth.forgot-password']);
+    $routes->post('/forgot-password', 'Auth::sendForgotPassword');
+    $routes->get('/reset-password/(:any)', 'Auth::resetPassword/$1', ['as' => 'auth.reset-password']);
+    $routes->post('/reset-password/(:any)', 'Auth::processResetPassword/$1');
 });
+
 $routes->get('/logout', 'Auth::logout', [
     'filter' => 'auth',
     'as' => 'auth.logout'
@@ -25,6 +29,8 @@ $routes->group('dashboard', [
     'filter' => 'auth'
 ], function($routes) {
     $routes->get('', 'Dashboard::index', ['as' => 'dashboard.index', 'filter' => 'permission:dashboard.view']);
+    $routes->get('data', 'Dashboard::getDashboardData', ['as' => 'dashboard.data', 'filter' => 'permission:dashboard.view']);
+    
     $routes->get('users', 'Dashboard::users', ['as' => 'dashboard.users', 'filter' => 'permission:users.view']);
 
     $routes->get('menu', 'Dashboard::menu', ['as' => 'dashboard.menu', 'filter' => 'permission:menu.view']);
@@ -33,14 +39,22 @@ $routes->group('dashboard', [
     $routes->get('permissions', 'Dashboard::permissions', ['as' => 'dashboard.permissions', 'filter' => 'permission:permissions.view']);
     $routes->get('get-role-permissions/(:num)', 'Dashboard::getRolePermissions/$1'); // JSON
 
+    $routes->get('menu-categories', 'Dashboard::menuCategories', ['as' => 'dashboard.menucategories', 'filter' => 'permission:menucategories.view']);
+    $routes->get('menu-category/(:num)/details', 'Dashboard::menuCategoryDetails/$1', ['as' => 'dashoard.menucategories.details', 'filter' => 'permission:menucategories.process']);
+    $routes->get('menu-category/manage', 'Dashboard::menuCategoryManage', ['as' => 'dashoard.menucategories.manage', 'filter' => 'permission:menucategories.manage']);
+
     $routes->get('roles', 'Dashboard::roles', ['as' => 'dashboard.roles', 'filter' => 'permission:roles.view']);
     $routes->get('units', 'Dashboard::units', ['as' => 'dashboard.units', 'filter' => 'permission:units.view']);
     $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons', 'filter' => 'permission:subcons.view']);
+    $routes->get('subcon/(:any)/users', 'Dashboard::subconUsers/$1', ['as' => 'dashboard.subcon.users', 'filter' => 'permission:subcons.process']);
     $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists', 'filter' => 'permission:pricelists.view']);
     $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services', 'filter' => 'permission:services.view']);
     $routes->get('products', 'Dashboard::products', ['as' => 'dashboard.products', 'filter' => 'permission:products.view']);
     $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms', 'filter' => 'permission:products.process']);
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
+
+    $routes->get('profile', 'Dashboard::profile', ['as' => 'dashboard.profile']);
+    $routes->post('profile', 'Dashboard::profileUpdate');
 });
 
 // Roles
@@ -76,6 +90,23 @@ $routes->group('menu', [
     });
 });
 
+// Menu Categories
+$routes->group('menu-category', [
+    'filter' => 'auth'
+], function($routes) {
+    $routes->post('', 'MenuCategory::create', ['as' => 'menucategories.create', 'filter' => 'permission:menucategories.create']);
+    $routes->post('update/(:num)', 'MenuCategory::update/$1', ['as' => 'menucategories.update', 'filter' => 'permission:menucategories.edit']);
+    $routes->get('delete/(:num)', 'MenuCategory::delete/$1', ['as' => 'menucategories.delete', 'filter' => 'permission:menucategories.delete']);
+    
+    $routes->group('(:num)/details', function($routes) {
+        $routes->post('', 'MenuCategory::createDetails/$1', ['as' => 'menucategories.details.create', 'filter' => 'permission:menucategories.process']);
+        $routes->post('update/(:num)', 'MenuCategory::updateDetails/$1/$2', ['as' => 'menucategories.details.update', 'filter' => 'permission:menucategories.process']);
+        $routes->get('delete/(:num)', 'MenuCategory::deleteDetails/$1/$2', ['as' => 'menucategories.details.delete', 'filter' => 'permission:menucategories.process']);
+    });
+
+    $routes->post('manage', 'MenuCategory::manage', ['as' => 'menucategories.manage', 'filter' => 'permission:menucategories.process']);
+});
+
 // Permission
 $routes->group('permission', [
     'filter' => 'auth'
@@ -95,6 +126,12 @@ $routes->group('subcon', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Subcon::create', ['as' => 'subcons.create', 'filter' => 'permission:subcons.create']);
     $routes->post('update/(:num)', 'Subcon::update/$1', ['as' => 'subcons.update', 'filter' => 'permission:subcons.edit']);
     $routes->get('delete/(:num)', 'Subcon::delete/$1', ['as' => 'subcons.delete', 'filter' => 'permission:subcons.delete']);
+
+    $routes->group('(:any)/users', function($routes) {
+        $routes->post('', 'Subcon::createUser/$1', ['as' => 'subcons.users.create', 'filter' => 'permission:subcons.process']);
+        $routes->post('update/(:num)', 'Subcon::updateUser/$1/$2', ['as' => 'subcons.users.update', 'filter' => 'permission:subcons.process']);
+        $routes->get('delete/(:num)', 'Subcon::deleteUser/$1/$2', ['as' => 'subcons.users.delete', 'filter' => 'permission:subcons.process']);
+    });
 });
 
 // Pricelist

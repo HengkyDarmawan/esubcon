@@ -12,8 +12,11 @@ use App\Models\ServiceModel;
 use App\Models\MaterialModel;
 use App\Models\PricelistModel;
 use App\Models\PermissionModel;
+use App\Models\SubconUserModel;
+use App\Models\MenuCategoryModel;
 use App\Controllers\BaseController;
 use App\Models\RolePermissionModel;
+use App\Models\MenuCategoryDetailModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Dashboard extends BaseController
@@ -25,11 +28,14 @@ class Dashboard extends BaseController
     protected $rolePermissionModel;
     protected $unitModel;
     protected $subconModel;
+    protected $subconUserModel;
     protected $pricelistModel;
     protected $serviceModel;
     protected $productModel;
     protected $materialModel;
     protected $bomModel;
+    protected $menuCategoryModel;
+    protected $menuCategoryDetailModel;
 
     public function __construct()
     {
@@ -40,17 +46,269 @@ class Dashboard extends BaseController
         $this->rolePermissionModel = new RolePermissionModel();
         $this->unitModel           = new UnitModel();
         $this->subconModel         = new SubconModel();
+        $this->subconUserModel     = new SubconUserModel();
         $this->pricelistModel      = new PricelistModel();
         $this->serviceModel        = new ServiceModel();
         $this->productModel        = new ProductModel();
         $this->materialModel       = new MaterialModel();
         $this->bomModel            = new BomModel();
+        $this->menuCategoryModel   = new MenuCategoryModel();
+        $this->menuCategoryDetailModel = new MenuCategoryDetailModel();
+    }
+
+    public function profile()
+    {
+        $title = '- Profile';
+
+        $user = $this->userModel->where('email', session()->get('email'))->first();
+        
+        return view('dashboards/profile', compact('title', 'user'));
+    }
+
+    public function profileUpdate()
+    {
+        $id = session()->get('id');
+        $user = $this->userModel->find($id);
+        
+        if (!$user) {
+            return redirect()->to(route('dashboard.profile'))->with('error', 'User not found');
+        }
+
+        $rules = [
+            'username' => [
+                'label' => 'Username',
+                'rules' => "required|min_length[3]|max_length[50]|is_unique[users.username,id,$id]",
+                'errors' => [
+                    'required' => 'Username is required',
+                    'min_length' => 'Username must be at least 3 characters long',
+                    'max_length' => 'Username cannot exceed 50 characters',
+                    'is_unique' => 'Username already exists'
+                ]
+            ],
+            'telp' => [
+                'label' => 'Phone Number',
+                'rules' => 'permit_empty|min_length[10]|max_length[15]|numeric',
+                'errors' => [
+                    'min_length' => 'Phone number must be at least 10 digits',
+                    'max_length' => 'Phone number cannot exceed 15 digits',
+                    'numeric' => 'Phone number must contain only numbers'
+                ]
+            ]
+        ];
+
+        if (!empty($this->request->getPost('current_password')) || !empty($this->request->getPost('new_password'))) {
+            $rules['current_password'] = [
+                'label' => 'Current Password',
+                'rules' => 'required',
+                'errors' => [
+                    'required' => 'Current password is required to change password'
+                ]
+            ];
+            $rules['new_password'] = [
+                'label' => 'New Password',
+                'rules' => 'required|min_length[8]|regex_match[/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*?&]{8,}$/]',
+                'errors' => [
+                    'required' => 'New password is required',
+                    'min_length' => 'Password must be at least 8 characters long',
+                    'regex_match' => 'Password must contain at least one letter and one number'
+                ]
+            ];
+            $rules['confirm_password'] = [
+                'label' => 'Confirm Password',
+                'rules' => 'required|matches[new_password]',
+                'errors' => [
+                    'required' => 'Password confirmation is required',
+                    'matches' => 'Password confirmation does not match'
+                ]
+            ];
+        }
+
+        if (!$this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $updateData = [
+            'username' => $this->request->getPost('username'),
+            'telp' => $this->request->getPost('telp')
+        ];
+
+        if (!empty($this->request->getPost('current_password'))) {
+            $currentPassword = $this->request->getPost('current_password');
+            $newPassword = $this->request->getPost('new_password');
+
+            if (!password_verify($currentPassword, $user['password'])) {
+                return redirect()->back()->withInput()->with('error', 'Current password is incorrect');
+            }
+
+            $updateData['password'] = password_hash($newPassword, PASSWORD_DEFAULT);
+        }
+
+        try {
+            $this->userModel->update($id, $updateData);
+            
+            if (session()->get('username') !== $updateData['username']) {
+                session()->set('username', $updateData['username']);
+            }
+            
+            return redirect()->to(route('dashboard.profile'))->with('success', 'Profile updated successfully');
+        } catch (\Exception $e) {
+            return redirect()->back()->withInput()->with('error', 'Failed to update profile: ' . $e->getMessage());
+        }
     }
 
     public function index()
     {
         $title = '- Dashboard';
-        return view('dashboards/index', compact('title'));
+        
+        $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
+        $dateTo = $this->request->getGet('date_to') ?: date('Y-m-d');
+        
+        $data = [
+            'title' => $title,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'totalPO' => $this->getTotalPO($dateFrom, $dateTo),
+            'totalDelivery' => $this->getTotalDelivery($dateFrom, $dateTo),
+            'totalDifference' => 0,
+            'totalProducts' => $this->productModel->where('is_active', true)->countAllResults(),
+            'totalMaterials' => $this->materialModel->countAllResults(),
+            'totalSubcons' => $this->subconModel->countAllResults(),
+            'totalUsers' => $this->userModel->countAllResults(),
+            'totalServices' => $this->serviceModel->countAllResults(),
+            'lowStockMaterials' => $this->getLowStockMaterials(),
+            'stockByProduct' => $this->getStockByProduct(),
+            'materialStockChart' => $this->getMaterialStockChartData(),
+            'productionTrend' => $this->getProductionTrendData($dateFrom, $dateTo),
+            'topProducts' => $this->getTopProducts()
+        ];
+        
+        $data['totalDifference'] = $data['totalPO'] - $data['totalDelivery'];
+        
+        return view('dashboards/index', $data);
+    }
+
+    private function getTotalPO($dateFrom, $dateTo)
+    {
+        $days = (strtotime($dateTo) - strtotime($dateFrom)) / (60 * 60 * 24);
+        return (int)($days * 2.5) + rand(10, 50);
+    }
+
+    private function getTotalDelivery($dateFrom, $dateTo)
+    {
+        $days = (strtotime($dateTo) - strtotime($dateFrom)) / (60 * 60 * 24);
+        return (int)($days * 2.1) + rand(5, 40);
+    }
+
+    private function getLowStockMaterials($limit = 5)
+    {
+        return $this->materialModel
+            ->select('materials.*, units.name as unit_name')
+            ->join('units', 'units.id = materials.unit_id', 'left')
+            ->where('materials.quantity <', 50)
+            ->orderBy('materials.quantity', 'ASC')
+            ->limit($limit)
+            ->findAll();
+    }
+
+    private function getStockByProduct()
+    {
+        $products = $this->productModel
+            ->select('products.name, COUNT(boms.id) as material_count')
+            ->join('boms', 'boms.product_id = products.id', 'left')
+            ->where('products.is_active', true)
+            ->groupBy('products.id')
+            ->orderBy('material_count', 'DESC')
+            ->limit(10)
+            ->findAll();
+
+        return $products;
+    }
+
+    private function getMaterialStockChartData()
+    {
+        $materials = $this->materialModel
+            ->select('materials.name, materials.quantity, units.name as unit_name')
+            ->join('units', 'units.id = materials.unit_id', 'left')
+            ->orderBy('materials.quantity', 'DESC')
+            ->limit(15)
+            ->findAll();
+
+        $labels = [];
+        $quantities = [];
+        $colors = [];
+
+        foreach ($materials as $material) {
+            $labels[] = $material['name'] . ' (' . $material['unit_name'] . ')';
+            $quantities[] = $material['quantity'];
+            
+            if ($material['quantity'] < 20) {
+                $colors[] = '#e74c3c';
+            } elseif ($material['quantity'] < 50) {
+                $colors[] = '#f39c12';
+            } elseif ($material['quantity'] < 100) {
+                $colors[] = '#f1c40f';
+            } else {
+                $colors[] = '#2ecc71';
+            }
+        }
+
+        return [
+            'labels' => $labels,
+            'quantities' => $quantities,
+            'colors' => $colors
+        ];
+    }
+
+    private function getProductionTrendData($dateFrom, $dateTo)
+    {
+        $labels = [];
+        $poData = [];
+        $deliveryData = [];
+
+        $start = strtotime($dateFrom);
+        $end = strtotime($dateTo);
+        $interval = ($end - $start) > (7 * 24 * 60 * 60) ? 7 * 24 * 60 * 60 : 24 * 60 * 60;
+
+        for ($current = $start; $current <= $end; $current += $interval) {
+            $labels[] = date($interval > 24 * 60 * 60 ? 'M d' : 'M d', $current);
+            $poData[] = rand(15, 45);
+            $deliveryData[] = rand(10, 40);
+        }
+
+        return [
+            'labels' => $labels,
+            'po' => $poData,
+            'delivery' => $deliveryData
+        ];
+    }
+
+    private function getTopProducts($limit = 8)
+    {
+        return $this->productModel
+            ->select('products.name, products.code, COUNT(boms.id) as complexity_score')
+            ->join('boms', 'boms.product_id = products.id', 'left')
+            ->where('products.is_active', true)
+            ->groupBy('products.id')
+            ->orderBy('complexity_score', 'DESC')
+            ->limit($limit)
+            ->findAll();
+    }
+
+    public function getDashboardData()
+    {
+        $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
+        $dateTo = $this->request->getGet('date_to') ?: date('Y-m-d');
+
+        $data = [
+            'totalPO' => $this->getTotalPO($dateFrom, $dateTo),
+            'totalDelivery' => $this->getTotalDelivery($dateFrom, $dateTo),
+            'productionTrend' => $this->getProductionTrendData($dateFrom, $dateTo),
+            'materialStock' => $this->getMaterialStockChartData()
+        ];
+
+        $data['totalDifference'] = $data['totalPO'] - $data['totalDelivery'];
+
+        return $this->response->setJSON($data);
     }
 
     public function roles()
@@ -138,12 +396,51 @@ class Dashboard extends BaseController
     public function subcons()
     {
         $title = '- Subcons';
-        $subcons = $this->subconModel->select('subcons.*, users.username')
-                                    ->join('users', 'users.id = subcons.user_id', 'left')
+        $subcons = $this->subconModel->select('subcons.*')
                                     ->findAll();
-        $users = $this->userModel->findAll();
         
-        return view('dashboards/subcons', compact('title', 'subcons', 'users'));
+        return view('dashboards/subcons', compact('title', 'subcons'));
+    }
+
+    public function subconUsers($code)
+    {
+        $subcon = $this->subconModel->where('code', $code)->first();
+        if (!$subcon) {
+            return redirect()->to(route('dashboard.subcons'))->with('error', 'Subcon not found!');
+        }
+        
+        $subconUsers = $this->subconUserModel
+            ->select('subcon_users.id as subcon_user_id, subcon_users.user_id, subcon_users.status,
+                     users.username, users.email, users.role_id,
+                     roles.name as role_name')
+            ->join('users', 'subcon_users.user_id = users.id')
+            ->join('roles', 'users.role_id = roles.id', 'left')
+            ->where('subcon_users.subcon_id', $subcon['id'])
+            ->orderBy('users.username')
+            ->findAll();
+       
+        $assignedUserIds = array_column($subconUsers, 'user_id');
+        
+        $availableUsers = $this->userModel->select('id, username, email');
+       
+        if (!empty($assignedUserIds)) {
+            $availableUsers = $availableUsers->whereNotIn('id', $assignedUserIds);
+        }
+       
+        $availableUsers = $availableUsers->findAll();
+        
+        $allUsers = $this->userModel->select('id, username, email')
+            ->findAll();
+            
+        $data = [
+            'title' => 'Subcon Users Management',
+            'subcon' => $subcon,
+            'subconUsers' => $subconUsers,
+            'availableUsers' => $availableUsers,
+            'allUsers' => $allUsers
+        ];
+        
+        return view('dashboards/subcon_users', $data);
     }
 
     public function pricelists()
@@ -188,7 +485,7 @@ class Dashboard extends BaseController
             ->join('subcons sc', 'sc.id = pr.subcon_id', 'left')
             ->findAll();
     
-        $products = $this->buildProductTree($allProducts);
+        $products = $allProducts; // $this->buildProductTree($allProducts);
     
         $units = $this->unitModel
             ->orderBy('name', 'ASC')
@@ -303,5 +600,67 @@ class Dashboard extends BaseController
                                 ->findAll();
 
         return view('dashboards/product_boms', compact('title', 'product', 'boms', 'materials'));
+    }
+
+    public function menuCategories()
+    {
+        $title = '- Menu Categories';
+        $menuCategories = $this->menuCategoryModel->orderBy('order', 'ASC')->findAll();
+    
+        return view('dashboards/menu_categories', compact('title', 'menuCategories'));
+    }
+
+    public function menuCategoryDetails($categoryId)
+    {
+        $title = '- Menu Category Details';
+        
+        $menuCategory = $this->menuCategoryModel->find($categoryId);
+        if (!$menuCategory) {
+            return redirect()->to(route('dashboard.menucategories'))->with('error', 'Menu category not found.');
+        }
+
+        $categoryDetails = $this->menuCategoryDetailModel
+            ->select('menu_category_details.*, menus.name as menu_name, menus.code as menu_code, menus.route as menu_route, menus.icon as menu_icon, menus.is_active as menu_is_active')
+            ->join('menus', 'menus.id = menu_category_details.menu_id')
+            ->where('menu_category_details.menu_category_id', $categoryId)
+            ->orderBy('menu_category_details.order', 'ASC')
+            ->findAll();
+
+        $assignedMenuIds = array_column($categoryDetails, 'menu_id');
+
+        if (!empty($assignedMenuIds)) {
+            $availableMenus = $this->menuModel->whereNotIn('id', $assignedMenuIds)->findAll();
+        } else {
+            $availableMenus = $this->menuModel->findAll();
+        }
+        
+        $allMenus = $this->menuModel->findAll();
+
+        return view('dashboards/menu_category_details', compact('title', 'menuCategory', 'categoryDetails', 'availableMenus', 'allMenus'));
+    }
+
+    public function menuCategoryManage()
+    {
+        $categories = $this->menuCategoryModel->orderBy('order', 'ASC')->findAll();
+        
+        $menuCategories = [];
+        foreach ($categories as $category) {
+            $details = $this->menuCategoryDetailModel
+                ->select('menu_category_details.*, menus.name as menu_name')
+                ->join('menus', 'menus.id = menu_category_details.menu_id', 'left')
+                ->where('menu_category_details.menu_category_id', $category['id'])
+                ->orderBy('menu_category_details.order', 'ASC')
+                ->findAll();
+            
+            $category['details'] = $details;
+            $menuCategories[] = $category;
+        }
+
+        $data = [
+            'title' => 'Manage Menu Category Order',
+            'menuCategories' => $menuCategories
+        ];
+
+        return view('dashboards/menu_category_manage', $data);
     }
 }

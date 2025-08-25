@@ -86,7 +86,7 @@
 
 
 	<!-- Chart JS -->
-	<script src="<?= base_url('assets/dashboard/js/plugin/chart.js/chart.min.js') ?>"></script>
+	<!-- <script src="<?= base_url('assets/dashboard/js/plugin/chart.js/chart.min.js') ?>"></script> -->
 
 	<!-- jQuery Sparkline -->
 	<script src="<?= base_url('assets/dashboard/js/plugin/jquery.sparkline/jquery.sparkline.min.js') ?>"></script>
@@ -112,33 +112,5 @@
     
     <!-- Custom JS -->
     <?= $this->renderSection('scripts') ?>
-	<script>
-		$('#lineChart').sparkline([102,109,120,99,110,105,115], {
-			type: 'line',
-			height: '70',
-			width: '100%',
-			lineWidth: '2',
-			lineColor: 'rgba(255, 255, 255, .5)',
-			fillColor: 'rgba(255, 255, 255, .15)'
-		});
-
-		$('#lineChart2').sparkline([99,125,122,105,110,124,115], {
-			type: 'line',
-			height: '70',
-			width: '100%',
-			lineWidth: '2',
-			lineColor: 'rgba(255, 255, 255, .5)',
-			fillColor: 'rgba(255, 255, 255, .15)'
-		});
-
-		$('#lineChart3').sparkline([105,103,123,100,95,105,115], {
-			type: 'line',
-			height: '70',
-			width: '100%',
-			lineWidth: '2',
-			lineColor: 'rgba(255, 255, 255, .5)',
-			fillColor: 'rgba(255, 255, 255, .15)'
-		});
-	</script>
 </body>
 </html>

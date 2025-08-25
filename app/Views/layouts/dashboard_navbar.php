@@ -90,7 +90,7 @@
                                 <div class="avatar-lg"><img src="<?= base_url('assets/dashboard/img/profile.jpg') ?>" alt="image profile" class="avatar-img rounded"></div>
                                 <div class="u-text">
                                     <h4><?= session()->get('username') ?></h4>
-                                    <p class="text-muted"><?= session()->get('email') ?></p><a href="profile.html" class="btn btn-xs btn-secondary btn-sm">View Profile</a>
+                                    <p class="text-muted"><?= session()->get('email') ?></p><a href="<?= route('dashboard.profile') ?>" class="btn btn-xs btn-secondary btn-sm">View Profile</a>
                                 </div>
                             </div>
                         </li>
