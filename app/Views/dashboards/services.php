@@ -8,11 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Services Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system services</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addServiceModal">
-                    <i class="fa fa-plus"></i> Add Service
-                </button>
-            </div>
+            <?php if (user_permission('services.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addServiceModal">
+                        <i class="fa fa-plus"></i> Add Service
+                    </button>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -86,16 +88,20 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>', <?= $service['pricelist_id'] ?>)" 
-                                                    data-original-title="Edit Service">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-danger" 
-                                                    onclick="deleteService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>')" 
-                                                    data-original-title="Remove">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
+                                            <?php if (user_permission('services.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>', <?= $service['pricelist_id'] ?>)" 
+                                                        data-original-title="Edit Service">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+                                            <?php if (user_permission('services.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>')" 
+                                                        data-original-title="Remove">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -109,6 +115,7 @@
     </div>
 </div>
 
+<?php if (user_permission('services.create')) { ?>
 <div class="modal fade" id="addServiceModal" tabindex="-1" role="dialog" aria-labelledby="addServiceModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -142,7 +149,9 @@
         </div>
     </div>
 </div>
+<?php } ?>
 
+<?php if (user_permission('services.edit')) { ?>
 <div class="modal fade" id="editServiceModal" tabindex="-1" role="dialog" aria-labelledby="editServiceModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -176,7 +185,9 @@
         </div>
     </div>
 </div>
+<?php } ?>
 
+<?php if (user_permission('services.delete')) { ?>
 <div class="modal fade" id="deleteServiceModal" tabindex="-1" role="dialog" aria-labelledby="deleteServiceModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -197,6 +208,8 @@
         </div>
     </div>
 </div>
+<?php } ?>
+
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -234,5 +247,15 @@ function deleteService(id, name) {
     $('#confirmDeleteBtn').attr('href', '<?= route('services.delete', 0) ?>/' + id);
     $('#deleteServiceModal').modal('show');
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>

@@ -107,11 +107,13 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="settingPermissions(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')" 
-                                                    data-original-title="Setting Permissions">
-                                                <i class="fa fa-cogs"></i>
-                                            </button>
+                                            <?php if (user_permission('permissions.process')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="settingPermissions(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')" 
+                                                        data-original-title="Setting Permissions">
+                                                    <i class="fa fa-cogs"></i>
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -322,5 +324,15 @@ function buildPermissionsList(response) {
         }
     }, 100);
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>

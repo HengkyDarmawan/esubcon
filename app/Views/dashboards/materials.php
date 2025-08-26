@@ -8,11 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Materials Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage material inventory</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMaterialModal">
-                    <i class="fa fa-plus"></i> Add Material
-                </button>
-            </div>
+            <?php if (user_permission('materials.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMaterialModal">
+                        <i class="fa fa-plus"></i> Add Material
+                    </button>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -85,16 +87,21 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>', <?= $material['unit_id'] ?>)" 
-                                                    data-original-title="Edit Material">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-danger" 
-                                                    onclick="deleteMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>')" 
-                                                    data-original-title="Remove">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
+                                            <?php if (user_permission('materials.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>', <?= $material['unit_id'] ?>)" 
+                                                        data-original-title="Edit Material">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('materials.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>')" 
+                                                        data-original-title="Remove">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -108,94 +115,100 @@
     </div>
 </div>
 
-<div class="modal fade" id="addMaterialModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="addMaterialModalLabel">Add New Material</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+<?php if (user_permission('materials.create')) { ?>
+    <div class="modal fade" id="addMaterialModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addMaterialModalLabel">Add New Material</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('materials.create') ?>" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="name">Material Name</label>
+                            <input type="text" class="form-control" id="name" name="name" placeholder="Enter material name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="unit_id">Unit</label>
+                            <select class="form-control" id="unit_id" name="unit_id" required>
+                                <option value="">Select Unit</option>
+                                <?php foreach ($units as $unit): ?>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Add Material</button>
+                    </div>
+                </form>
             </div>
-            <form action="<?= route('materials.create') ?>" method="post">
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('materials.edit')) { ?>
+    <div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editMaterialModalLabel">Edit Material</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editMaterialForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="edit_name">Material Name</label>
+                            <input type="text" class="form-control" id="edit_name" name="name" placeholder="Enter material name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_unit_id">Unit</label>
+                            <select class="form-control" id="edit_unit_id" name="unit_id" required>
+                                <option value="">Select Unit</option>
+                                <?php foreach ($units as $unit): ?>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update Material</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('materials.delete')) { ?>
+    <div class="modal fade" id="deleteMaterialModal" tabindex="-1" role="dialog" aria-labelledby="deleteMaterialModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteMaterialModalLabel">Delete Material</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label for="name">Material Name</label>
-                        <input type="text" class="form-control" id="name" name="name" placeholder="Enter material name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="unit_id">Unit</label>
-                        <select class="form-control" id="unit_id" name="unit_id" required>
-                            <option value="">Select Unit</option>
-                            <?php foreach ($units as $unit): ?>
-                                <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+                    <p>Are you sure you want to delete material <strong id="deleteMaterialName"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Add Material</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
                 </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="editMaterialModalLabel">Edit Material</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form id="editMaterialForm" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="edit_name">Material Name</label>
-                        <input type="text" class="form-control" id="edit_name" name="name" placeholder="Enter material name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_unit_id">Unit</label>
-                        <select class="form-control" id="edit_unit_id" name="unit_id" required>
-                            <option value="">Select Unit</option>
-                            <?php foreach ($units as $unit): ?>
-                                <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update Material</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="deleteMaterialModal" tabindex="-1" role="dialog" aria-labelledby="deleteMaterialModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteMaterialModalLabel">Delete Material</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete material <strong id="deleteMaterialName"></strong>?</p>
-                <p class="text-danger">This action cannot be undone!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
             </div>
         </div>
     </div>
-</div>
+<?php } ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -233,5 +246,15 @@ function deleteMaterial(id, name) {
     $('#confirmDeleteBtn').attr('href', '<?= route('materials.delete', 0) ?>/' + id);
     $('#deleteMaterialModal').modal('show');
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>

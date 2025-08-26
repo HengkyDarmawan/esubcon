@@ -8,11 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Menu Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system menus</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMenuModal">
-                    <i class="fa fa-plus"></i> Add Menu
-                </button>
-            </div>
+            <?php if (user_permission('menu.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMenuModal">
+                        <i class="fa fa-plus"></i> Add Menu
+                    </button>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -95,21 +97,29 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-info btn-lg" 
-                                                    onclick="window.location.href='<?= route('menu.permissions', $menu['id']) ?>'" 
-                                                    data-original-title="Manage Permissions">
-                                                <i class="fa fa-key"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editMenu(<?= $menu['id'] ?>, '<?= esc($menu['name']) ?>', '<?= esc($menu['route']) ?>', '<?= esc($menu['icon']) ?>', <?= $menu['is_active'] ?>)" 
-                                                    data-original-title="Edit Menu">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-danger" 
-                                                    onclick="deleteMenu(<?= $menu['id'] ?>, '<?= esc($menu['name']) ?>')" 
-                                                    data-original-title="Remove">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
+                                            <?php if (user_permission('menu.process')) { ?>
+                                                <button type="button" class="btn btn-link btn-info btn-lg" 
+                                                        onclick="window.location.href='<?= route('menu.permissions', $menu['id']) ?>'" 
+                                                        data-original-title="Manage Permissions">
+                                                    <i class="fa fa-key"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('menu.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editMenu(<?= $menu['id'] ?>, '<?= esc($menu['name']) ?>', '<?= esc($menu['route']) ?>', '<?= esc($menu['icon']) ?>', <?= $menu['is_active'] ?>)" 
+                                                        data-original-title="Edit Menu">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('menu.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteMenu(<?= $menu['id'] ?>, '<?= esc($menu['name']) ?>')" 
+                                                        data-original-title="Remove">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -123,110 +133,116 @@
     </div>
 </div>
 
-<div class="modal fade" id="addMenuModal" tabindex="-1" role="dialog" aria-labelledby="addMenuModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="addMenuModalLabel">Add New Menu</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+<?php if (user_permission('menu.create')) { ?>
+    <div class="modal fade" id="addMenuModal" tabindex="-1" role="dialog" aria-labelledby="addMenuModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addMenuModalLabel">Add New Menu</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('menu.create') ?>" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="name">Menu Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="route">Route</label>
+                            <input type="text" class="form-control" id="route" name="route">
+                            <small class="form-text text-muted">Optional: Route name or URL</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="icon">Icon Class</label>
+                            <input type="text" class="form-control" id="icon" name="icon" placeholder="fas fa-dashboard">
+                            <small class="form-text text-muted">CSS class for the menu icon</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="is_active">Status</label>
+                            <select class="form-control" id="is_active" name="is_active" required>
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Add Menu</button>
+                    </div>
+                </form>
             </div>
-            <form action="<?= route('menu.create') ?>" method="post">
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('menu.edit')) { ?>
+    <div class="modal fade" id="editMenuModal" tabindex="-1" role="dialog" aria-labelledby="editMenuModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editMenuModalLabel">Edit Menu</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editMenuForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="edit_name">Menu Name</label>
+                            <input type="text" class="form-control" id="edit_name" name="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_route">Route</label>
+                            <input type="text" class="form-control" id="edit_route" name="route">
+                            <small class="form-text text-muted">Optional: Route name or URL</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_icon">Icon Class</label>
+                            <input type="text" class="form-control" id="edit_icon" name="icon">
+                            <small class="form-text text-muted">CSS class for the menu icon</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_is_active">Status</label>
+                            <select class="form-control" id="edit_is_active" name="is_active" required>
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update Menu</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('menu.delete')) { ?>
+    <div class="modal fade" id="deleteMenuModal" tabindex="-1" role="dialog" aria-labelledby="deleteMenuModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteMenuModalLabel">Delete Menu</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label for="name">Menu Name</label>
-                        <input type="text" class="form-control" id="name" name="name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="route">Route</label>
-                        <input type="text" class="form-control" id="route" name="route">
-                        <small class="form-text text-muted">Optional: Route name or URL</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="icon">Icon Class</label>
-                        <input type="text" class="form-control" id="icon" name="icon" placeholder="fas fa-dashboard">
-                        <small class="form-text text-muted">CSS class for the menu icon</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="is_active">Status</label>
-                        <select class="form-control" id="is_active" name="is_active" required>
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
-                    </div>
+                    <p>Are you sure you want to delete menu <strong id="deleteMenuName"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Add Menu</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <a href="#" id="confirmDeleteMenuBtn" class="btn btn-danger">Delete</a>
                 </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="editMenuModal" tabindex="-1" role="dialog" aria-labelledby="editMenuModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="editMenuModalLabel">Edit Menu</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form id="editMenuForm" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="edit_name">Menu Name</label>
-                        <input type="text" class="form-control" id="edit_name" name="name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_route">Route</label>
-                        <input type="text" class="form-control" id="edit_route" name="route">
-                        <small class="form-text text-muted">Optional: Route name or URL</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_icon">Icon Class</label>
-                        <input type="text" class="form-control" id="edit_icon" name="icon">
-                        <small class="form-text text-muted">CSS class for the menu icon</small>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_is_active">Status</label>
-                        <select class="form-control" id="edit_is_active" name="is_active" required>
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update Menu</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="deleteMenuModal" tabindex="-1" role="dialog" aria-labelledby="deleteMenuModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteMenuModalLabel">Delete Menu</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete menu <strong id="deleteMenuName"></strong>?</p>
-                <p class="text-danger">This action cannot be undone!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmDeleteMenuBtn" class="btn btn-danger">Delete</a>
             </div>
         </div>
     </div>
-</div>
+<?php } ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -266,5 +282,15 @@ function deleteMenu(id, name) {
     $('#confirmDeleteMenuBtn').attr('href', '<?= route('menu.delete', 0) ?>/' + id);
     $('#deleteMenuModal').modal('show');
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>

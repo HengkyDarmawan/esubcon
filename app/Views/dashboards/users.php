@@ -8,11 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Users Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system users</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUserModal">
-                    <i class="fa fa-plus"></i> Add User
-                </button>
-            </div>
+            <?php if (user_permission('users.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUserModal">
+                        <i class="fa fa-plus"></i> Add User
+                    </button>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -83,16 +85,21 @@
                                     <td><?= esc($user['telp'] ?? '-') ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>', '<?= esc($user['email']) ?>', <?= $user['role_id'] ?>, '<?= esc($user['telp']) ?>')" 
-                                                    data-original-title="Edit User">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-danger" 
-                                                    onclick="deleteUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>')" 
-                                                    data-original-title="Remove">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
+                                            <?php if (user_permission('users.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>', '<?= esc($user['email']) ?>', <?= $user['role_id'] ?>, '<?= esc($user['telp']) ?>')" 
+                                                        data-original-title="Edit User">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('users.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>')" 
+                                                        data-original-title="Remove">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -106,126 +113,133 @@
     </div>
 </div>
 
-<div class="modal fade" id="addUserModal" tabindex="-1" role="dialog" aria-labelledby="addUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="addUserModalLabel">Add New User</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+
+<?php if (user_permission('users.create')) { ?>
+    <div class="modal fade" id="addUserModal" tabindex="-1" role="dialog" aria-labelledby="addUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addUserModalLabel">Add New User</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('users.create') ?>" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="username">Username</label>
+                            <input type="text" class="form-control" id="username" name="username" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input type="email" class="form-control" id="email" name="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="password">Password</label>
+                            <input type="password" class="form-control" id="password" name="password" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="password">Confirm Password</label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="role_id">Role</label>
+                            <select class="form-control" id="role_id" name="role_id" required>
+                                <option value="">Select Role</option>
+                                <?php foreach ($roles as $role): ?>
+                                    <option value="<?= $role['id'] ?>"><?= esc($role['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="telp">Phone Number</label>
+                            <input type="text" class="form-control" id="telp" name="telp" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Add User</button>
+                    </div>
+                </form>
             </div>
-            <form action="<?= route('users.create') ?>" method="post">
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('users.edit')) { ?>
+    <div class="modal fade" id="editUserModal" tabindex="-1" role="dialog" aria-labelledby="editUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editUserModalLabel">Edit User</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editUserForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="edit_username">Username</label>
+                            <input type="text" class="form-control" id="edit_username" name="username" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_email">Email</label>
+                            <input type="email" class="form-control" id="edit_email" name="email" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_password">Password (leave empty to keep current)</label>
+                            <input type="password" class="form-control" id="edit_password" name="password">
+                        </div>
+                        <div class="form-group">
+                            <label for="password">Confirm Password</label>
+                            <input type="password" class="form-control" id="confirm_password" name="confirm_password">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_role_id">Role</label>
+                            <select class="form-control" id="edit_role_id" name="role_id" required>
+                                <option value="">Select Role</option>
+                                <?php foreach ($roles as $role): ?>
+                                    <option value="<?= $role['id'] ?>"><?= esc($role['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_telp">Phone Number</label>
+                            <input type="text" class="form-control" id="edit_telp" name="telp" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update User</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('users.delete')) { ?>
+    <div class="modal fade" id="deleteUserModal" tabindex="-1" role="dialog" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteUserModalLabel">Delete User</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label for="username">Username</label>
-                        <input type="text" class="form-control" id="username" name="username" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="email">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="password">Password</label>
-                        <input type="password" class="form-control" id="password" name="password" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="password">Confirm Password</label>
-                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="role_id">Role</label>
-                        <select class="form-control" id="role_id" name="role_id" required>
-                            <option value="">Select Role</option>
-                            <?php foreach ($roles as $role): ?>
-                                <option value="<?= $role['id'] ?>"><?= esc($role['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="telp">Phone Number</label>
-                        <input type="text" class="form-control" id="telp" name="telp" required>
-                    </div>
+                    <p>Are you sure you want to delete user <strong id="deleteUserName"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Add User</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
                 </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="editUserModal" tabindex="-1" role="dialog" aria-labelledby="editUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="editUserModalLabel">Edit User</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form id="editUserForm" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="edit_username">Username</label>
-                        <input type="text" class="form-control" id="edit_username" name="username" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_email">Email</label>
-                        <input type="email" class="form-control" id="edit_email" name="email" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_password">Password (leave empty to keep current)</label>
-                        <input type="password" class="form-control" id="edit_password" name="password">
-                    </div>
-                    <div class="form-group">
-                        <label for="password">Confirm Password</label>
-                        <input type="password" class="form-control" id="confirm_password" name="confirm_password">
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_role_id">Role</label>
-                        <select class="form-control" id="edit_role_id" name="role_id" required>
-                            <option value="">Select Role</option>
-                            <?php foreach ($roles as $role): ?>
-                                <option value="<?= $role['id'] ?>"><?= esc($role['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_telp">Phone Number</label>
-                        <input type="text" class="form-control" id="edit_telp" name="telp" required>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update User</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="deleteUserModal" tabindex="-1" role="dialog" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteUserModalLabel">Delete User</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete user <strong id="deleteUserName"></strong>?</p>
-                <p class="text-danger">This action cannot be undone!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
             </div>
         </div>
     </div>
-</div>
+<?php } ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -265,5 +279,15 @@ function deleteUser(id, username) {
     $('#confirmDeleteBtn').attr('href', '<?= route('users.delete', 0) ?>/' + id);
     $('#deleteUserModal').modal('show');
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>

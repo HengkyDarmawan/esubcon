@@ -8,11 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Menu Category Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage menu categories</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMenuCategoryModal">
-                    <i class="fa fa-plus"></i> Add Category
-                </button>
-            </div>
+            <?php if (user_permission('menucategories.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addMenuCategoryModal">
+                        <i class="fa fa-plus"></i> Add Category
+                    </button>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -56,9 +58,11 @@
                 <div class="card-header">
                     <div class="d-flex align-items-center">
                         <h4 class="card-title">Menu Categories List</h4>
-                        <button type="button" class="btn btn-secondary btn-round ml-auto" onclick="manageOrders()">
-                            <i class="fas fa-list"></i> Manage Orders
-                        </button>
+                        <?php if (user_permission('menucategories.manage')) { ?>
+                            <button type="button" class="btn btn-secondary btn-round ml-auto" onclick="manageOrders()">
+                                <i class="fas fa-list"></i> Manage Orders
+                            </button>
+                        <?php } ?>
                     </div>
                 </div>
                 <div class="card-body">
@@ -78,21 +82,27 @@
                                     <td><?= esc($category['name']) ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-info btn-lg" 
-                                                    onclick="window.location.href='<?= route('dashoard.menucategories.details', $category['id']) ?>'" 
-                                                    data-original-title="Manage Details">
-                                                <i class="fa fa-list"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editMenuCategory(<?= $category['id'] ?>, '<?= esc($category['name']) ?>')" 
-                                                    data-original-title="Edit Category">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-danger" 
-                                                    onclick="deleteMenuCategory(<?= $category['id'] ?>, '<?= esc($category['name']) ?>')" 
-                                                    data-original-title="Remove">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
+                                            <?php if (user_permission('menucategories.process')) { ?>
+                                                <button type="button" class="btn btn-link btn-info btn-lg" 
+                                                        onclick="window.location.href='<?= route('dashoard.menucategories.details', $category['id']) ?>'" 
+                                                        data-original-title="Manage Details">
+                                                    <i class="fa fa-list"></i>
+                                                </button>
+                                            <?php } ?>
+                                            <?php if (user_permission('menucategories.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editMenuCategory(<?= $category['id'] ?>, '<?= esc($category['name']) ?>')" 
+                                                        data-original-title="Edit Category">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+                                            <?php if (user_permission('menucategories.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteMenuCategory(<?= $category['id'] ?>, '<?= esc($category['name']) ?>')" 
+                                                        data-original-title="Remove">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -106,76 +116,84 @@
     </div>
 </div>
 
-<div class="modal fade" id="addMenuCategoryModal" tabindex="-1" role="dialog" aria-labelledby="addMenuCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="addMenuCategoryModalLabel">Add New Menu Category</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form action="<?= route('menucategories.create') ?>" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="name">Category Name</label>
-                        <input type="text" class="form-control" id="name" name="name" required>
+<?php if (user_permission('menucategories.create')) { ?>
+    <div class="modal fade" id="addMenuCategoryModal" tabindex="-1" role="dialog" aria-labelledby="addMenuCategoryModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addMenuCategoryModalLabel">Add New Menu Category</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('menucategories.create') ?>" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="name">Category Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
                     </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Add Category</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('menucategories.edit')) { ?>
+    <div class="modal fade" id="editMenuCategoryModal" tabindex="-1" role="dialog" aria-labelledby="editMenuCategoryModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editMenuCategoryModalLabel">Edit Menu Category</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editMenuCategoryForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="edit_name">Category Name</label>
+                            <input type="text" class="form-control" id="edit_name" name="name" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update Category</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('menucategories.delete')) { ?>
+    <div class="modal fade" id="deleteMenuCategoryModal" tabindex="-1" role="dialog" aria-labelledby="deleteMenuCategoryModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteMenuCategoryModalLabel">Delete Menu Category</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete category <strong id="deleteMenuCategoryName"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Add Category</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <a href="#" id="confirmDeleteMenuCategoryBtn" class="btn btn-danger">Delete</a>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
-</div>
+<?php } ?>
 
-<div class="modal fade" id="editMenuCategoryModal" tabindex="-1" role="dialog" aria-labelledby="editMenuCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="editMenuCategoryModalLabel">Edit Menu Category</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form id="editMenuCategoryForm" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="edit_name">Category Name</label>
-                        <input type="text" class="form-control" id="edit_name" name="name" required>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update Category</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 
-<div class="modal fade" id="deleteMenuCategoryModal" tabindex="-1" role="dialog" aria-labelledby="deleteMenuCategoryModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteMenuCategoryModalLabel">Delete Menu Category</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete category <strong id="deleteMenuCategoryName"></strong>?</p>
-                <p class="text-danger">This action cannot be undone!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmDeleteMenuCategoryBtn" class="btn btn-danger">Delete</a>
-            </div>
-        </div>
-    </div>
-</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -216,5 +234,15 @@ function deleteMenuCategory(id, name) {
 function manageOrders() {
     window.location.href = '<?= route('dashoard.menucategories.manage') ?>';
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>

@@ -8,11 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Products Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system products</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
-                    <i class="fa fa-plus"></i> Add Product
-                </button>
-            </div>
+            <?php if (user_permission('products.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
+                        <i class="fa fa-plus"></i> Add Product
+                    </button>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -111,31 +113,39 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editProduct(
-                                                        <?= $product['id'] ?>, 
-                                                        '<?= esc($product['code']) ?>', 
-                                                        '<?= esc($product['name']) ?>', 
-                                                        <?= $product['unit_id'] ?>, 
-                                                        <?= $product['pricelist_id'] ?: 'null' ?>, 
-                                                        <?= $product['is_active'] ? 'true' : 'false' ?>
-                                                    )" 
-                                                    data-original-title="Edit Product"
-                                                    title="Edit Product">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-danger" 
-                                                    onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['name']) ?>')" 
-                                                    data-original-title="Remove"
-                                                    title="Delete Product">
-                                                <i class="fa fa-trash"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-link btn-success" 
-                                                    onclick="addBom('<?= route('dashboard.product.boms', $product['code']) ?>')" 
-                                                    data-original-title="BOM"
-                                                    title="BOM">
-                                                <i class="fa fa-plus"></i> BOM
-                                            </button>
+                                            <?php if (user_permission('products.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editProduct(
+                                                            <?= $product['id'] ?>, 
+                                                            '<?= esc($product['code']) ?>', 
+                                                            '<?= esc($product['name']) ?>', 
+                                                            <?= $product['unit_id'] ?>, 
+                                                            <?= $product['pricelist_id'] ?: 'null' ?>, 
+                                                            <?= $product['is_active'] ? 'true' : 'false' ?>
+                                                        )" 
+                                                        data-original-title="Edit Product"
+                                                        title="Edit Product">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('products.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['name']) ?>')" 
+                                                        data-original-title="Remove"
+                                                        title="Delete Product">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('products.process')) { ?>
+                                                <button type="button" class="btn btn-link btn-success" 
+                                                        onclick="addBom('<?= route('dashboard.product.boms', $product['code']) ?>')" 
+                                                        data-original-title="BOM"
+                                                        title="BOM">
+                                                    <i class="fa fa-plus"></i> BOM
+                                                </button>
+                                            <?php } ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -149,130 +159,138 @@
     </div>
 </div>
 
-<div class="modal fade" id="addProductModal" tabindex="-1" role="dialog" aria-labelledby="addProductModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="addProductModalLabel">Add New Product</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+<?php if (user_permission('products.create')) { ?>
+    <div class="modal fade" id="addProductModal" tabindex="-1" role="dialog" aria-labelledby="addProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addProductModalLabel">Add New Product</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('products.create') ?>" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="name">Product Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="unit_id">Unit</label>
+                            <select class="form-control" id="unit_id" name="unit_id" required>
+                                <option value="">Select Unit</option>
+                                <?php foreach ($units as $unit): ?>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="pricelist_id">Pricelist</label>
+                            <select class="form-control" id="pricelist_id" name="pricelist_id">
+                                <option value="">Select Pricelist</option>
+                                <?php foreach ($pricelists as $pricelist): ?>
+                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> (<?= esc($pricelist['subcon_name']) ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="is_active">Status</label>
+                            <select class="form-control" id="is_active" name="is_active" required>
+                                <option value="1" selected>Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Add Product</button>
+                    </div>
+                </form>
             </div>
-            <form action="<?= route('products.create') ?>" method="post">
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('products.edit')) { ?>
+    <div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editProductModalLabel">Edit Product</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editProductForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="edit_code">Product Code</label>
+                            <input type="text" class="form-control" id="edit_code" name="code" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_name">Product Name</label>
+                            <input type="text" class="form-control" id="edit_name" name="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_unit_id">Unit</label>
+                            <select class="form-control" id="edit_unit_id" name="unit_id" required>
+                                <option value="">Select Unit</option>
+                                <?php foreach ($units as $unit): ?>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_pricelist_id">Pricelist (Optional)</label>
+                            <select class="form-control" id="edit_pricelist_id" name="pricelist_id">
+                                <option value="">Select Pricelist</option>
+                                <?php foreach ($pricelists as $pricelist): ?>
+                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> (<?= esc($pricelist['subcon_name']) ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_is_active">Status</label>
+                            <select class="form-control" id="edit_is_active" name="is_active" required>
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update Product</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('products.delete')) { ?>
+    <div class="modal fade" id="deleteProductModal" tabindex="-1" role="dialog" aria-labelledby="deleteProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteProductModalLabel">Delete Product</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
                 <div class="modal-body">
-                    <div class="form-group">
-                        <label for="name">Product Name</label>
-                        <input type="text" class="form-control" id="name" name="name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="unit_id">Unit</label>
-                        <select class="form-control" id="unit_id" name="unit_id" required>
-                            <option value="">Select Unit</option>
-                            <?php foreach ($units as $unit): ?>
-                                <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="pricelist_id">Pricelist</label>
-                        <select class="form-control" id="pricelist_id" name="pricelist_id">
-                            <option value="">Select Pricelist</option>
-                            <?php foreach ($pricelists as $pricelist): ?>
-                                <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> (<?= esc($pricelist['subcon_name']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="is_active">Status</label>
-                        <select class="form-control" id="is_active" name="is_active" required>
-                            <option value="1" selected>Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
-                    </div>
+                    <p>Are you sure you want to delete product <strong id="deleteProductName"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Add Product</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
-</div>
+<?php } ?>
 
-<div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="editProductModalLabel">Edit Product</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form id="editProductForm" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="edit_code">Product Code</label>
-                        <input type="text" class="form-control" id="edit_code" name="code" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_name">Product Name</label>
-                        <input type="text" class="form-control" id="edit_name" name="name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_unit_id">Unit</label>
-                        <select class="form-control" id="edit_unit_id" name="unit_id" required>
-                            <option value="">Select Unit</option>
-                            <?php foreach ($units as $unit): ?>
-                                <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_pricelist_id">Pricelist (Optional)</label>
-                        <select class="form-control" id="edit_pricelist_id" name="pricelist_id">
-                            <option value="">Select Pricelist</option>
-                            <?php foreach ($pricelists as $pricelist): ?>
-                                <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> (<?= esc($pricelist['subcon_name']) ?>)</option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_is_active">Status</label>
-                        <select class="form-control" id="edit_is_active" name="is_active" required>
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update Product</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 
-<div class="modal fade" id="deleteProductModal" tabindex="-1" role="dialog" aria-labelledby="deleteProductModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="deleteProductModalLabel">Delete Product</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete product <strong id="deleteProductName"></strong>?</p>
-                <p class="text-danger">This action cannot be undone!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
-            </div>
-        </div>
-    </div>
-</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -342,5 +360,15 @@ function deleteProduct(id, name) {
 function addBom(url) {
     window.location.href = url;
 }
+
+function checkAction() {
+    setInterval(() => {
+        const button = $('.form-button-action').find('button');
+        if (button.length <= 0) {
+            $('.form-button-action').html('~');
+        }
+    }, 1000);
+}
+checkAction();
 </script>
 <?= $this->endSection() ?>
