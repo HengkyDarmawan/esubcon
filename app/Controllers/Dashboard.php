@@ -446,8 +446,7 @@ class Dashboard extends BaseController
     public function pricelists()
     {
         $title = '- Pricelists';
-        $pricelists = $this->pricelistModel->select('pricelists.*, subcons.name as subcon_name')
-                                        ->join('subcons', 'subcons.id = pricelists.subcon_id', 'left')
+        $pricelists = $this->pricelistModel->select('pricelists.*')
                                         ->orderBy('pricelists.start_date', 'DESC')
                                         ->findAll();
         $subcons = $this->subconModel->findAll();
@@ -460,18 +459,17 @@ class Dashboard extends BaseController
         $title = '- Services';
         $services = $this->serviceModel->select('services.*, pr.price as pricelist_name, sc.name as subcon_name')
                                     ->join('pricelists pr', 'pr.id = services.pricelist_id', 'left')
-                                    ->join('subcons sc', 'sc.id = pr.subcon_id', 'left')
+                                    ->join('subcons sc', 'sc.id = services.subcon_id', 'left')
                                     ->findAll();
         $today = date('Y-m-d');
         $pricelists = $this->pricelistModel
-            ->select('pricelists.*, sc.name as subcon_name')
-            ->join('subcons sc', 'sc.id = pricelists.subcon_id', 'left')
+            ->select('pricelists.*')
             ->where('start_date <=', $today)
             ->where('end_date >=', $today)
-            ->orderBy('sc.name', 'ASC')
             ->findAll();
+        $subcons = $this->subconModel->findAll();
         
-        return view('dashboards/services', compact('title', 'services', 'pricelists'));
+        return view('dashboards/services', compact('title', 'services', 'pricelists','subcons'));
     }
 
     public function products()
@@ -482,10 +480,11 @@ class Dashboard extends BaseController
             ->join('units u', 'u.id = products.unit_id', 'left')
             ->join('pricelists pr', 'pr.id = products.pricelist_id', 'left')
             ->join('products pp', 'pp.id = products.parent_id', 'left')
-            ->join('subcons sc', 'sc.id = pr.subcon_id', 'left')
+            ->join('subcons sc', 'sc.id = products.subcon_id', 'left')
             ->findAll();
     
         $products = $allProducts; // $this->buildProductTree($allProducts);
+        $subcons = $this->subconModel->findAll();
     
         $units = $this->unitModel
             ->orderBy('name', 'ASC')
@@ -493,11 +492,9 @@ class Dashboard extends BaseController
     
         $today = date('Y-m-d');
         $pricelists = $this->pricelistModel
-            ->select('pricelists.*, sc.name as subcon_name')
-            ->join('subcons sc', 'sc.id = pricelists.subcon_id', 'left')
+            ->select('pricelists.*')
             ->where('start_date <=', $today)
             ->where('end_date >=', $today)
-            ->orderBy('sc.name', 'ASC')
             ->findAll();
     
         $parentProducts = $this->productModel
@@ -506,7 +503,7 @@ class Dashboard extends BaseController
             ->orderBy('name', 'ASC')
             ->findAll();
     
-        return view('dashboards/products', compact('title', 'products', 'units', 'pricelists', 'parentProducts'));
+        return view('dashboards/products', compact('title', 'products', 'units', 'pricelists', 'parentProducts','subcons'));
     }
 
     private function buildProductTree($products)
@@ -570,11 +567,13 @@ class Dashboard extends BaseController
     {
         $title = '- Materials';
         $materials = $this->materialModel
-            ->select('materials.*, units.name as unit_name')
+            ->select('materials.*, units.name as unit_name, sc.name as subcon_name')
             ->join('units', 'units.id = materials.unit_id', 'left')
+            ->join('subcons sc', 'sc.id = materials.subcon_id', 'left')
             ->findAll();
         $units = $this->unitModel->findAll();
-        return view('dashboards/materials', compact('title', 'materials', 'units'));
+        $subcons = $this->subconModel->findAll();
+        return view('dashboards/materials', compact('title', 'materials', 'units','subcons'));
     }
 
     public function productBoms($productCode)

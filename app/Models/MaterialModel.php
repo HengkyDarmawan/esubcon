@@ -12,7 +12,7 @@ class MaterialModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['code', 'name', 'quantity', 'unit_id'];
+    protected $allowedFields    = ['subcon_id', 'code', 'name', 'quantity', 'unit_id'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
@@ -56,6 +56,7 @@ class MaterialModel extends Model
             } else {
                 $newCode = 'MT000001';
             }
+            // echo json_encode($newCode);die;
 
             $data['data']['code'] = $newCode;
         }

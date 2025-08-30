@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\ServiceModel;
 use App\Models\PricelistModel;
+use App\Models\SubconModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -11,18 +12,21 @@ class Service extends BaseController
 {
     protected $serviceModel;
     protected $pricelistModel;
+    protected $subconModel;
     
     public function __construct()
     {
         $this->serviceModel = new ServiceModel();
         $this->pricelistModel = new PricelistModel();
+        $this->subconModel = new SubconModel();
     }
     
     public function create()
     {
         $validationRules = [
-            'name' => 'required|max_length[100]|is_unique[services.name]',
-            'pricelist_id' => 'required|numeric'
+            'name' => 'required|min_length[3]|max_length[100]|is_unique[services.name]',
+            'pricelist_id' => 'required|numeric',
+            'subcon_id'   => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -31,7 +35,8 @@ class Service extends BaseController
         
         $data = [
             'name' => $this->request->getPost('name'),
-            'pricelist_id' => $this->request->getPost('pricelist_id')
+            'pricelist_id' => $this->request->getPost('pricelist_id'),
+            'subcon_id' => $this->request->getPost('subcon_id'),
         ];
         
         if ($this->serviceModel->insert($data)) {
@@ -51,7 +56,8 @@ class Service extends BaseController
         
         $validationRules = [
             'name' => "required|min_length[3]|max_length[100]|is_unique[services.name,id,$id]",
-            'pricelist_id' => 'required|numeric'
+            'pricelist_id' => 'required|numeric',
+            'subcon_id'     => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -60,7 +66,8 @@ class Service extends BaseController
         
         $data = [
             'name' => $this->request->getPost('name'),
-            'pricelist_id' => $this->request->getPost('pricelist_id')
+            'pricelist_id' => $this->request->getPost('pricelist_id'),
+            'subcon_id' => $this->request->getPost('subcon_id'),
         ];
         
         if ($this->serviceModel->update($id, $data)) {

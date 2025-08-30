@@ -68,6 +68,7 @@
                                     <th>Name</th>
                                     <th>Unit</th>
                                     <th>Pricelist</th>
+                                    <th>Subcon</th>
                                     <th>Stock</th>
                                     <th>BOM</th>
                                     <th>Status</th>
@@ -98,6 +99,7 @@
                                             -
                                         <?php endif; ?>
                                     </td>
+                                    <td><?= esc($product['subcon_name'] ?? 'No Subcon') ?></td>
                                     <td>
                                         <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 0, ',', '.') ?></span>
                                     </td>
@@ -121,7 +123,8 @@
                                                             '<?= esc($product['name']) ?>', 
                                                             <?= $product['unit_id'] ?>, 
                                                             <?= $product['pricelist_id'] ?: 'null' ?>, 
-                                                            <?= $product['is_active'] ? 'true' : 'false' ?>
+                                                            <?= $product['is_active'] ? 'true' : 'false' ?>,
+                                                            <?= $product['subcon_id'] ?>, 
                                                         )" 
                                                         data-original-title="Edit Product"
                                                         title="Edit Product">
@@ -189,7 +192,16 @@
                             <select class="form-control" id="pricelist_id" name="pricelist_id">
                                 <option value="">Select Pricelist</option>
                                 <?php foreach ($pricelists as $pricelist): ?>
-                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> (<?= esc($pricelist['subcon_name']) ?>)</option>
+                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="subcon_id">Subcon</label>
+                            <select class="form-control" id="subcon_id" name="subcon_id" required>
+                                <option value="">Select Subcon</option>
+                                <?php foreach ($subcons as $subcon): ?>
+                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -245,7 +257,16 @@
                             <select class="form-control" id="edit_pricelist_id" name="pricelist_id">
                                 <option value="">Select Pricelist</option>
                                 <?php foreach ($pricelists as $pricelist): ?>
-                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> (<?= esc($pricelist['subcon_name']) ?>)</option>
+                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_subcon_id">Subcon</label>
+                            <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
+                                <option value="">Select Subcon</option>
+                                <?php foreach ($subcons as $subcon): ?>
+                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -341,12 +362,13 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editProduct(id, code, name, unitId, pricelistId, isActive) {
+function editProduct(id, code, name, unitId, pricelistId, isActive, subconId) {
     $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_unit_id').val(unitId);
     $('#edit_pricelist_id').val(pricelistId);
     $('#edit_is_active').val(isActive ? '1' : '0');
+    $('#edit_subcon_id').val(subconId);
     $('#editProductForm').attr('action', '<?= route('products.update', 0) ?>/' + id);
     $('#editProductModal').modal('show');
 }

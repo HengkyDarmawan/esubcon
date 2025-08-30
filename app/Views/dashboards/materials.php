@@ -70,6 +70,7 @@
                                     <th>Name</th>
                                     <th>Quantity</th>
                                     <th>Unit</th>
+                                    <th>Subcon</th>
                                     <th style="width: 10%">Action</th>
                                 </tr>
                             </thead>
@@ -85,6 +86,7 @@
                                     <td>
                                         <span class="badge badge-secondary"><?= esc($material['unit_name'] ?? 'N/A') ?></span>
                                     </td>
+                                    <td><?= esc($material['subcon_name'] ?? 'No Subcon') ?></td>
                                     <td>
                                         <div class="form-button-action">
                                             <?php if (user_permission('materials.edit')) { ?>
@@ -140,6 +142,15 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-group">
+                            <label for="subcon_id">Subcon</label>
+                            <select class="form-control" id="subcon_id" name="subcon_id" required>
+                                <option value="">Select Subcon</option>
+                                <?php foreach ($subcons as $subcon): ?>
+                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
@@ -173,6 +184,15 @@
                                 <option value="">Select Unit</option>
                                 <?php foreach ($units as $unit): ?>
                                     <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_subcon_id">Subcon</label>
+                            <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
+                                <option value="">Select Subcon</option>
+                                <?php foreach ($subcons as $subcon): ?>
+                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -234,9 +254,10 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editMaterial(id, name, unitId) {
+function editMaterial(id, name, unitId, subconId) {
     $('#edit_name').val(name);
     $('#edit_unit_id').val(unitId);
+    $('#edit_subcon_id').val(subconId);
     $('#editMaterialForm').attr('action', '<?= route('materials.update', 0) ?>/' + id);
     $('#editMaterialModal').modal('show');
 }

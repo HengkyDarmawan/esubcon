@@ -6,7 +6,7 @@
         <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
             <div>
                 <h2 class="text-white pb-2 fw-bold">Pricelist Management</h2>
-                <h5 class="text-white op-7 mb-2">Manage subcon pricelists</h5>
+                <h5 class="text-white op-7 mb-2">Manage pricelists</h5>
             </div>
             <?php if (user_permission('pricelists.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
@@ -66,7 +66,7 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Subcon</th>
+                                    <th>Name</th>
                                     <th>Price</th>
                                     <th>Start Date</th>
                                     <th>End Date</th>
@@ -78,7 +78,7 @@
                                 <?php foreach ($pricelists as $pricelist): ?>
                                 <tr>
                                     <td></td>
-                                    <td><?= esc($pricelist['subcon_name'] ?? 'No Subcon') ?></td>
+                                    <td><?= $pricelist['name'] ?></td>
                                     <td>Rp <?= number_format($pricelist['price'], 0, ',', '.') ?></td>
                                     <td><?= date('d/m/Y', strtotime($pricelist['start_date'])) ?></td>
                                     <td><?= date('d/m/Y', strtotime($pricelist['end_date'])) ?></td>
@@ -102,7 +102,7 @@
                                         <div class="form-button-action">
                                             <?php if (user_permission('pricelists.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editPricelist(<?= $pricelist['id'] ?>, <?= $pricelist['subcon_id'] ?>, '<?= $pricelist['price'] ?>', '<?= $pricelist['start_date'] ?>', '<?= $pricelist['end_date'] ?>')" 
+                                                        onclick="editPricelist(<?= $pricelist['id'] ?>, '<?= $pricelist['price'] ?>', '<?= $pricelist['start_date'] ?>', '<?= $pricelist['end_date'] ?>', '<?= $pricelist['name'] ?>')" 
                                                         data-original-title="Edit Pricelist">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -110,7 +110,7 @@
 
                                             <?php if (user_permission('pricelists.delete')) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deletePricelist(<?= $pricelist['id'] ?>, '<?= esc($pricelist['subcon_name']) ?>')" 
+                                                        onclick="deletePricelist(<?= $pricelist['id'] ?>)" 
                                                         data-original-title="Remove">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
@@ -141,13 +141,8 @@
                 <form action="<?= route('pricelists.create') ?>" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="subcon_id">Subcon</label>
-                            <select class="form-control" id="subcon_id" name="subcon_id" required>
-                                <option value="">Select Subcon</option>
-                                <?php foreach ($subcons as $subcon): ?>
-                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label for="name">Nama</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
                         </div>
                         <div class="form-group">
                             <label for="price">Price</label>
@@ -185,13 +180,8 @@
                 <form id="editPricelistForm" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="edit_subcon_id">Subcon</label>
-                            <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
-                                <option value="">Select Subcon</option>
-                                <?php foreach ($subcons as $subcon): ?>
-                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label for="edit_name">Nama</label>
+                            <input type="text" class="form-control" id="edit_name" name="name" required>
                         </div>
                         <div class="form-group">
                             <label for="edit_price">Price</label>
@@ -227,7 +217,7 @@
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete pricelist for <strong id="deletePricelistName"></strong>?</p>
+                    <p>Are you sure you want to delete pricelist?</p>
                     <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
@@ -280,8 +270,8 @@ $(document).ready(function() {
     });
 });
 
-function editPricelist(id, subconId, price, startDate, endDate) {
-    $('#edit_subcon_id').val(subconId);
+function editPricelist(id, price, startDate, endDate, name) {
+    $('#edit_name').val(name);
     $('#edit_price').val(price);
     $('#edit_start_date').val(startDate);
     $('#edit_end_date').val(endDate);
@@ -292,8 +282,7 @@ function editPricelist(id, subconId, price, startDate, endDate) {
     $('#editPricelistModal').modal('show');
 }
 
-function deletePricelist(id, subconName) {
-    $('#deletePricelistName').text(subconName);
+function deletePricelist(id) {
     $('#confirmDeleteBtn').attr('href', '<?= route('pricelists.delete', 0) ?>/' + id);
     $('#deletePricelistModal').modal('show');
 }

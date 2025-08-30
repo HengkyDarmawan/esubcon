@@ -12,7 +12,7 @@ class PricelistModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['subcon_id', 'price', 'start_date', 'end_date'];
+    protected $allowedFields    = ['price', 'start_date', 'end_date','name'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

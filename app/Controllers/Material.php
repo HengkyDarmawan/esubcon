@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\MaterialModel;
 use App\Models\UnitModel;
+use App\Models\SubconModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -11,18 +12,21 @@ class Material extends BaseController
 {
     protected $materialModel;
     protected $unitModel;
+    protected $subconModel;
     
     public function __construct()
     {
         $this->materialModel = new MaterialModel();
         $this->unitModel = new UnitModel();
+        $this->subconModel = new SubconModel();
     }
     
     public function create()
     {
         $validationRules = [
             'name' => 'required|max_length[50]',
-            'unit_id' => 'required|integer|is_not_unique[units.id]'
+            'unit_id' => 'required|integer|is_not_unique[units.id]',
+            'subcon_id'   => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -31,7 +35,8 @@ class Material extends BaseController
         
         $data = [
             'name' => $this->request->getPost('name'),
-            'unit_id' => $this->request->getPost('unit_id')
+            'unit_id' => $this->request->getPost('unit_id'),
+            'subcon_id' => $this->request->getPost('subcon_id'),
         ];
         
         if ($this->materialModel->insert($data)) {
@@ -51,19 +56,21 @@ class Material extends BaseController
         
         $validationRules = [
             'name' => "required|max_length[50]",
-            'unit_id' => 'required|integer|is_not_unique[units.id]'
+            'unit_id' => 'required|integer|is_not_unique[units.id]',
+            'subcon_id'     => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
-        
         $data = [
             'name' => $this->request->getPost('name'),
-            'unit_id' => $this->request->getPost('unit_id')
+            'unit_id' => $this->request->getPost('unit_id'),
+            'subcon_id' => $this->request->getPost('subcon_id'),
         ];
         
         if ($this->materialModel->update($id, $data)) {
+        // echo json_encode($this->materialModel->update($id, $data));die;
             addLogHistory(session()->get('user_id'), 'UPDATE', 'materials');
             return redirect()->to('/dashboard/materials')->with('success', 'Material updated successfully!');
         } else {

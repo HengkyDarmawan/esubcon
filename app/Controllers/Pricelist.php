@@ -3,35 +3,31 @@
 namespace App\Controllers;
 
 use App\Models\PricelistModel;
-use App\Models\SubconModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Pricelist extends BaseController
 {
     protected $pricelistModel;
-    protected $subconModel;
     
     public function __construct()
     {
         $this->pricelistModel = new PricelistModel();
-        $this->subconModel = new SubconModel();
     }
     
     public function create()
     {
         $validationRules = [
-            'subcon_id'   => 'required|numeric',
             'price'       => 'required|decimal',
+            'name'       => 'required',
             'start_date'  => 'required|valid_date[Y-m-d]',
-            'end_date'    => 'required|valid_date[Y-m-d]'
+            'end_date'    => 'required|valid_date[Y-m-d]',
         ];
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         
-        $subconId = $this->request->getPost('subcon_id');
         $startDate = $this->request->getPost('start_date');
         $endDate = $this->request->getPost('end_date');
         
@@ -39,13 +35,13 @@ class Pricelist extends BaseController
             return redirect()->back()->withInput()->with('error', 'End date must be greater than start date!');
         }
         
-        if ($this->checkDateOverlap($subconId, $startDate, $endDate)) {
-            return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
-        }
+        // if ($this->checkDateOverlap($subconId, $startDate, $endDate)) {
+        //     return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
+        // }
         
         $data = [
-            'subcon_id'  => $subconId,
             'price'      => $this->request->getPost('price'),
+            'name'      => $this->request->getPost('name'),
             'start_date' => $startDate,
             'end_date'   => $endDate
         ];
@@ -53,6 +49,7 @@ class Pricelist extends BaseController
         if ($this->pricelistModel->insert($data)) {
             addLogHistory(session()->get('user_id'), 'CREATE', 'pricelists');
             return redirect()->to('/dashboard/pricelists')->with('success', 'Pricelist created successfully!');
+        echo json_encode($this->request->getPost());die;
         } else {
             return redirect()->back()->withInput()->with('error', 'Failed to create pricelist!');
         }
@@ -66,8 +63,8 @@ class Pricelist extends BaseController
         }
         
         $validationRules = [
-            'subcon_id'   => 'required|numeric',
             'price'       => 'required|decimal',
+            'name'       => 'required',
             'start_date'  => 'required|valid_date[Y-m-d]',
             'end_date'    => 'required|valid_date[Y-m-d]'
         ];
@@ -76,7 +73,6 @@ class Pricelist extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         
-        $subconId = $this->request->getPost('subcon_id');
         $startDate = $this->request->getPost('start_date');
         $endDate = $this->request->getPost('end_date');
         
@@ -84,13 +80,13 @@ class Pricelist extends BaseController
             return redirect()->back()->withInput()->with('error', 'End date must be greater than start date!');
         }
         
-        if ($this->checkDateOverlap($subconId, $startDate, $endDate, $id)) {
-            return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
-        }
+        // if ($this->checkDateOverlap($subconId, $startDate, $endDate, $id)) {
+        //     return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
+        // }
         
         $data = [
-            'subcon_id'  => $subconId,
             'price'      => $this->request->getPost('price'),
+            'name'      => $this->request->getPost('name'),
             'start_date' => $startDate,
             'end_date'   => $endDate
         ];
