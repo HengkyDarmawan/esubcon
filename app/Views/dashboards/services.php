@@ -59,6 +59,17 @@
                     <div class="d-flex align-items-center">
                         <h4 class="card-title">Services List</h4>
                     </div>
+                    <?php if (session()->get('role') == 'admin'): ?>
+                        <form action="" class="row mt-2 ml-0">
+                            <select class="form-control col-sm-3" name="subcon_id">
+                                <option value="">Pilih Subcon</option>
+                                <?php foreach ($subcons as $subcon): ?>
+                                    <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-dark ml-3">Filter</button>
+                        </form>
+                    <?php endif ?>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">

@@ -456,11 +456,16 @@ class Dashboard extends BaseController
 
     public function services()
     {
+        $subconId = $this->request->getGet('subcon_id') ?? null;
         $title = '- Services';
         $services = $this->serviceModel->select('services.*, pr.price as pricelist_name, sc.name as subcon_name')
                                     ->join('pricelists pr', 'pr.id = services.pricelist_id', 'left')
-                                    ->join('subcons sc', 'sc.id = services.subcon_id', 'left')
-                                    ->findAll();
+                                    ->join('subcons sc', 'sc.id = services.subcon_id', 'left');
+        if ($subconId) {
+            $services = $services->where('sc. id',$subconId);
+        }
+        $services = $services->findAll();
+
         $today = date('Y-m-d');
         $pricelists = $this->pricelistModel
             ->select('pricelists.*')
@@ -474,14 +479,18 @@ class Dashboard extends BaseController
 
     public function products()
     {
+        $subconId = $this->request->getGet('subcon_id') ?? null;
         $title = '- Products';
         $allProducts = $this->productModel
             ->select('products.*, u.name as unit_name, pr.price as pricelist_name, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
             ->join('units u', 'u.id = products.unit_id', 'left')
             ->join('pricelists pr', 'pr.id = products.pricelist_id', 'left')
             ->join('products pp', 'pp.id = products.parent_id', 'left')
-            ->join('subcons sc', 'sc.id = products.subcon_id', 'left')
-            ->findAll();
+            ->join('subcons sc', 'sc.id = products.subcon_id', 'left');
+        if ($subconId) {
+            $allProducts = $allProducts->where('sc. id',$subconId);
+        }
+        $allProducts = $allProducts->findAll();
     
         $products = $allProducts; // $this->buildProductTree($allProducts);
         $subcons = $this->subconModel->findAll();
@@ -565,12 +574,17 @@ class Dashboard extends BaseController
 
     public function materials()
     {
+        $subconId = $this->request->getGet('subcon_id') ?? null;
         $title = '- Materials';
         $materials = $this->materialModel
             ->select('materials.*, units.name as unit_name, sc.name as subcon_name')
             ->join('units', 'units.id = materials.unit_id', 'left')
-            ->join('subcons sc', 'sc.id = materials.subcon_id', 'left')
-            ->findAll();
+            ->join('subcons sc', 'sc.id = materials.subcon_id', 'left');
+        if ($subconId) {
+            $materials = $materials->where('sc. id',$subconId);
+        }
+        $materials = $materials->findAll();
+
         $units = $this->unitModel->findAll();
         $subcons = $this->subconModel->findAll();
         return view('dashboards/materials', compact('title', 'materials', 'units','subcons'));

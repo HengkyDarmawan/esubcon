@@ -1,6 +1,8 @@
 <?= $this->extend('layouts/dashboard') ?>
 
 <?= $this->section('content') ?>
+<!-- Dashboard Admin  -->
+<?php if (session()->get('role') == 'admin'): ?>
 <div class="panel-header bg-primary-gradient">
     <div class="page-inner py-5">
         <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
@@ -272,6 +274,156 @@
         </div>
     </div>
 </div>
+
+<!-- Dashboard Penjahit  -->
+<?php elseif (session()->get('role') == 'penjahit'): ?>
+<div class="panel-header bg-primary-gradient">
+    <div class="page-inner py-5">
+        <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
+            <div>
+                <h2 class="text-white pb-2 fw-bold">Dashboard</h2>
+                <h5 class="text-white op-7 mb-2">Welcome to your dashboard, <b><?php echo session()->get('username'); ?>!</b></h5>
+            </div>
+            <div class="ml-md-auto py-2 py-md-0">
+                <div class="btn-group" role="group">
+                    <input type="date" id="dateFrom" class="form-control form-control-sm" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
+                    <input type="date" id="dateTo" class="form-control form-control-sm" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
+                    <button class="btn btn-secondary btn-sm" onclick="updateDashboard()">
+                        <i class="fa fa-refresh"></i> Update
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="page-inner mt--5">
+
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card card-stats card-dark bg-secondary-gradient card-round">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-icon">
+                            <div class="icon-big text-center icon-primary bubble-shadow-small">
+                                <i class="fas fa-boxes"></i>
+                            </div>
+                        </div>
+                        <div class="col col-stats ml-3 ml-sm-0">
+                            <div class="numbers">
+                                <p class="card-category">Products</p>
+                                <h4 class="card-title"><?= number_format($totalProducts) ?></h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card card-stats card-dark bg-secondary-gradient card-round">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-icon">
+                            <div class="icon-big text-center icon-secondary bubble-shadow-small">
+                                <i class="fas fa-cogs"></i>
+                            </div>
+                        </div>
+                        <div class="col col-stats ml-3 ml-sm-0">
+                            <div class="numbers">
+                                <p class="card-category">Services</p>
+                                <h4 class="card-title"><?= number_format($totalServices) ?></h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card card-stats card-dark bg-secondary-gradient card-round">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-icon">
+                            <div class="icon-big text-center icon-secondary bubble-shadow-small">
+                                <i class="fas fa-cogs"></i>
+                            </div>
+                        </div>
+                        <div class="col col-stats ml-3 ml-sm-0">
+                            <div class="numbers">
+                                <p class="card-category">Material</p>
+                                <h4 class="card-title"><?= number_format($totalServices) ?></h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-head-row">
+                        <div class="card-title">Product</div>
+                        <div class="card-tools">
+                            <a href="#" class="btn btn-info btn-border btn-round btn-sm mr-2">
+                                <span class="btn-label"><i class="fa fa-pencil"></i></span>
+                                Export
+                            </a>
+                            <a href="#" class="btn btn-info btn-border btn-round btn-sm">
+                                <span class="btn-label"><i class="fa fa-print"></i></span>
+                                Print
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="min-height: 375px">
+                        <canvas id="productionTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-head-row">
+                        <div class="card-title">Service</div>
+                        <div class="card-tools">
+                            <a href="#" class="btn btn-info btn-border btn-round btn-sm mr-2">
+                                <span class="btn-label"><i class="fa fa-pencil"></i></span>
+                                Export
+                            </a>
+                            <a href="#" class="btn btn-info btn-border btn-round btn-sm">
+                                <span class="btn-label"><i class="fa fa-print"></i></span>
+                                Print
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="min-height: 375px">
+                        <canvas id="serviceTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Material</div>
+                    <div class="card-category">Inventory by Material Type</div>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" style="min-height: 400px">
+                        <canvas id="materialStockChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
@@ -439,6 +591,55 @@
 
     const productionCtx = document.getElementById('productionTrendChart').getContext('2d');
     new Chart(productionCtx, {
+        type: 'line',
+        data: {
+            labels: dashboardData.productionTrend.labels,
+            datasets: [{
+                label: 'Purchase Orders',
+                data: dashboardData.productionTrend.po,
+                borderColor: '#1f77b4',
+                backgroundColor: 'rgba(31, 119, 180, 0.1)',
+                tension: 0.4,
+                fill: true
+            }, {
+                label: 'Deliveries',
+                data: dashboardData.productionTrend.delivery,
+                borderColor: '#ff7f0e',
+                backgroundColor: 'rgba(255, 127, 14, 0.1)',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        color: 'rgba(0,0,0,0.1)'
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    position: 'top',
+                },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                }
+            }
+        }
+    });
+
+    const serviceCtx = document.getElementById('serviceTrendChart').getContext('2d');
+    new Chart(serviceCtx, {
         type: 'line',
         data: {
             labels: dashboardData.productionTrend.labels,
