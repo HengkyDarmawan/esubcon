@@ -676,4 +676,11 @@ class Dashboard extends BaseController
 
         return view('dashboards/menu_category_manage', $data);
     }
+
+    public function transactions()
+    {
+        $title = '- Transactions';
+        
+        return view('dashboards/transactions', compact('title'));
+    }
 }

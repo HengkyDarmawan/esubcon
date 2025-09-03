@@ -52,6 +52,8 @@ $routes->group('dashboard', [
     $routes->get('products', 'Dashboard::products', ['as' => 'dashboard.products', 'filter' => 'permission:products.view']);
     $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms', 'filter' => 'permission:products.process']);
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
+    
+    $routes->get('transactions', 'Transaction::index', ['as' => 'dashboard.transactions', 'filter' => 'permission:transactions.view']);
 
     $routes->get('profile', 'Dashboard::profile', ['as' => 'dashboard.profile']);
     $routes->post('profile', 'Dashboard::profileUpdate');
@@ -165,4 +167,61 @@ $routes->group('material', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Material::create', ['as' => 'materials.create', 'filter' => 'permission:materials.create']);
     $routes->post('update/(:num)', 'Material::update/$1', ['as' => 'materials.update', 'filter' => 'permission:materials.edit']);
     $routes->get('delete/(:num)', 'Material::delete/$1', ['as' => 'materials.delete', 'filter' => 'permission:materials.delete']);
+});
+
+// Transactions
+$routes->group('transactions', ['filter' => 'auth'], function($routes) {
+    
+    // View transaction detail
+    $routes->get('view/(:num)', 'Transaction::view/$1', [
+        'as' => 'transactions.view',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Edit transaction
+    $routes->get('edit/(:num)', 'Transaction::edit/$1', [
+        'as' => 'transactions.edit',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Update transaction
+    $routes->post('update/(:num)', 'Transaction::update/$1', [
+        'as' => 'transactions.update',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Delete transaction
+    $routes->get('delete/(:num)', 'Transaction::delete/$1', [
+        'as' => 'transactions.delete',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Update status
+    $routes->post('update-status/(:num)', 'Transaction::updateStatus/$1', [
+        'as' => 'transactions.updateStatus',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Import Excel routes
+    $routes->post('import', 'Transaction::import', [
+        'as' => 'transactions.import',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Save imported data
+    $routes->post('save', 'Transaction::save', [
+        'as' => 'transactions.save',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Cancel import
+    $routes->get('cancel-import', 'Transaction::cancelImport', [
+        'as' => 'transactions.cancelImport',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
+    // Download template
+    $routes->get('download-template', 'Transaction::downloadTemplate', [
+        'as' => 'transactions.downloadTemplate'
+    ]);
 });
