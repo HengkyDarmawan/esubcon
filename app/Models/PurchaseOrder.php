@@ -87,8 +87,9 @@ class PurchaseOrder extends Model
             
             $details = $this->db->table('purchase_order_details pod')
                                ->join('products p', 'p.id = pod.product_id')
+                               ->join('pricelists pr', 'pr.id = p.pricelist_id')
                                ->where('pod.purchase_order_id', $poId)
-                               ->select('pod.quantity, p.price')
+                               ->select('pod.quantity, pr.price')
                                ->get()
                                ->getResultArray();
             

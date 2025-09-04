@@ -74,7 +74,7 @@ class PurchaseOrderDetail extends Model
                              po.po_number,
                              po.po_date,
                              po.status as po_status,
-                             (pod.quantity * p.price) as line_total')
+                             (pod.quantity * pr.price) as line_total')
                    ->join('products p', 'p.id = pod.product_id')
                    ->join('pricelists pr', 'pr.id = p.pricelist_id')
                    ->join('units u', 'u.id = p.unit_id', 'left')
