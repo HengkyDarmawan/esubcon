@@ -175,7 +175,7 @@ class PurchaseOrder extends Model
 
     public function updateStatus($id, $status)
     {
-        $validStatuses = ['draft', 'pending', 'approved', 'completed', 'cancelled'];
+        $validStatuses = ['draft', 'pending', 'cancelled', 'check_stock', 'delivery_item_to_subcon', 'item_accepted_subcon', 'process_production', 'delivery', 'accept_delivery', 'completed'];
         
         if (!in_array($status, $validStatuses)) {
             return false;

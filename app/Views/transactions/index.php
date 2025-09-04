@@ -181,7 +181,7 @@
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-right">
-                                        <strong><?= number_format($transaction['total_amount'] ?? 0, 2) ?></strong>
+                                        <strong><?= number_format($transaction['total_amount'] ?? 0, 0) ?></strong>
                                     </td>
                                     <td>
                                         <div class="form-button-action">
@@ -209,27 +209,66 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('transactions.view') && $transaction['status'] !== 'approved') { ?>
+                                            <?php if (user_permission('transactions.view') && $transaction['status'] !== 'cancelled' && $transaction['status'] !== 'completed') { ?>
                                                 <div class="dropdown">
                                                     <button class="btn btn-link btn-secondary btn-lg" type="button" data-toggle="dropdown">
                                                         <i class="fa fa-ellipsis-v"></i>
                                                     </button>
                                                     <div class="dropdown-menu">
-                                                        <?php if ($transaction['status'] !== 'pending'): ?>
+                                                        <?php if ($transaction['status'] == 'draft'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'check_stock')">
+                                                                <i class="fa fa-clock text-info"></i> check_stock
+                                                            </a>
                                                             <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'pending')">
-                                                                <i class="fa fa-clock text-info"></i> Set Pending
+                                                                <i class="fa fa-clock text-info"></i> pending
                                                             </a>
-                                                        <?php endif; ?>
-                                                        <?php if ($transaction['status'] !== 'approved'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'approved')">
-                                                                <i class="fa fa-check text-success"></i> Approve
-                                                            </a>
-                                                        <?php endif; ?>
-                                                        <?php if ($transaction['status'] !== 'rejected'): ?>
                                                             <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'rejected')">
-                                                                <i class="fa fa-times text-danger"></i> Reject
+                                                                <i class="fa fa-clock text-info"></i> rejected
                                                             </a>
                                                         <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'pending'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'check_stock')">
+                                                                <i class="fa fa-check text-success"></i> check_stock
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'check_stock'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'delivery_item_to_subcon')">
+                                                                <i class="fa fa-times text-danger"></i> delivery_item_to_subcon
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'delivery_item_to_subcon'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'item_accepted_subcon')">
+                                                                <i class="fa fa-times text-danger"></i> item_accepted_subcon
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'item_accepted_subcon'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'process_production')">
+                                                                <i class="fa fa-times text-danger"></i> process_production
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'process_production'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'delivery')">
+                                                                <i class="fa fa-times text-danger"></i> delivery
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'delivery'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'accept_delivery')">
+                                                                <i class="fa fa-times text-danger"></i> accept_delivery
+                                                            </a>
+                                                        <?php endif; ?>
+
+                                                        <?php if ($transaction['status'] == 'accept_delivery'): ?>
+                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'completed')">
+                                                                <i class="fa fa-times text-danger"></i> completed
+                                                            </a>
+                                                        <?php endif; ?>
+
                                                     </div>
                                                 </div>
                                             <?php } ?>

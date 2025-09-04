@@ -182,8 +182,8 @@
                                             <td><?= esc($detail['unit_name']) ?></td>
                                             <td class="text-right"><?= number_format($detail['quantity'], 0) ?></td>
                                             <td><?= $detail['delivery_schedule'] ? date('d/m/Y', strtotime($detail['delivery_schedule'])) : 'Not specified' ?></td>
-                                            <td class="text-right"><?= number_format($detail['product_price'] ?? 0, 2) ?></td>
-                                            <td class="text-right"><strong><?= number_format($detail['total_price'] ?? 0, 2) ?></strong></td>
+                                            <td class="text-right"><?= number_format($detail['product_price'] ?? 0, 0) ?></td>
+                                            <td class="text-right"><strong><?= number_format($detail['total_price'] ?? 0, 0) ?></strong></td>
                                             <td>
                                                 <?php if ($detail['status'] === 'pending'): ?>
                                                     <span class="badge badge-info">Pending</span>
@@ -208,17 +208,17 @@
                                 <tfoot>
                                     <tr class="table-light">
                                         <th colspan="7" class="text-right">Subtotal:</th>
-                                        <th class="text-right"><?= number_format($transaction['subtotal'] ?? $subtotal, 2) ?></th>
+                                        <th class="text-right"><?= number_format($transaction['subtotal'] ?? $subtotal, 0) ?></th>
                                         <th></th>
                                     </tr>
                                     <tr class="table-light">
-                                        <th colspan="7" class="text-right">Tax (<?= number_format($transaction['tax_percentage'] ?? 11, 2) ?>%):</th>
-                                        <th class="text-right"><?= number_format($transaction['tax_amount'] ?? ($subtotal * 0.11), 2) ?></th>
+                                        <th colspan="7" class="text-right">Tax (<?= number_format($transaction['tax_percentage'] ?? 11, 0) ?>%):</th>
+                                        <th class="text-right"><?= number_format($transaction['tax_amount'] ?? ($subtotal * 0.11), 0) ?></th>
                                         <th></th>
                                     </tr>
                                     <tr class="table-success">
                                         <th colspan="7" class="text-right">Grand Total:</th>
-                                        <th class="text-right"><?= number_format($transaction['total_amount'] ?? ($subtotal * 1.11), 2) ?></th>
+                                        <th class="text-right"><?= number_format($transaction['total_amount'] ?? ($subtotal * 1.11), 0) ?></th>
                                         <th></th>
                                     </tr>
                                 </tfoot>

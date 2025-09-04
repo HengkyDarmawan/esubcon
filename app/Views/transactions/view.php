@@ -121,7 +121,7 @@
                                 </tr>
                                 <tr>
                                     <td><strong>Tax Percentage:</strong></td>
-                                    <td><?= number_format($transaction['tax_percentage'] ?? 11, 2) ?>%</td>
+                                    <td><?= number_format($transaction['tax_percentage'] ?? 11, 0) ?>%</td>
                                 </tr>
                             </table>
                         </div>
@@ -180,8 +180,8 @@
                                         <td><?= esc($detail['unit_name']) ?></td>
                                         <td class="text-right"><?= number_format($detail['quantity'], 0) ?></td>
                                         <td><?= $detail['delivery_schedule'] ? date('d/m/Y', strtotime($detail['delivery_schedule'])) : 'Not specified' ?></td>
-                                        <td class="text-right"><?= number_format($detail['unit_price'] ?? 0, 2) ?></td>
-                                        <td class="text-right"><strong><?= number_format($detail['total_price'] ?? 0, 2) ?></strong></td>
+                                        <td class="text-right"><?= number_format($detail['unit_price'] ?? 0, 0) ?></td>
+                                        <td class="text-right"><strong><?= number_format($detail['total_price'] ?? 0, 0) ?></strong></td>
                                         <td>
                                             <?php if ($detail['status'] === 'pending'): ?>
                                                 <span class="badge badge-info">Pending</span>
@@ -206,17 +206,17 @@
                             <tfoot>
                                 <tr class="table-light">
                                     <th colspan="7" class="text-right">Subtotal:</th>
-                                    <th class="text-right"><?= number_format($transaction['subtotal'] ?? $subtotal, 2) ?></th>
+                                    <th class="text-right"><?= number_format($transaction['subtotal'] ?? $subtotal, 0) ?></th>
                                     <th></th>
                                 </tr>
                                 <tr class="table-light">
-                                    <th colspan="7" class="text-right">Tax (<?= number_format($transaction['tax_percentage'] ?? 11, 2) ?>%):</th>
-                                    <th class="text-right"><?= number_format($transaction['tax_amount'] ?? ($subtotal * 0.11), 2) ?></th>
+                                    <th colspan="7" class="text-right">Tax (<?= number_format($transaction['tax_percentage'] ?? 11, 0) ?>%):</th>
+                                    <th class="text-right"><?= number_format($transaction['tax_amount'] ?? ($subtotal * 0.11), 0) ?></th>
                                     <th></th>
                                 </tr>
                                 <tr class="table-success">
                                     <th colspan="7" class="text-right">Grand Total:</th>
-                                    <th class="text-right"><?= number_format($transaction['total_amount'] ?? ($subtotal * 1.11), 2) ?></th>
+                                    <th class="text-right"><?= number_format($transaction['total_amount'] ?? ($subtotal * 1.11), 0) ?></th>
                                     <th></th>
                                 </tr>
                             </tfoot>
@@ -236,22 +236,61 @@
                     <h4 class="card-title">Actions</h4>
                 </div>
                 <div class="card-body text-center">
-                    <?php if ($transaction['status'] !== 'pending'): ?>
+                    <?php if ($transaction['status'] == 'draft'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'check_stock')">
+                            <i class="fa fa-check"></i> check_stock
+                        </button>
                         <button type="button" class="btn btn-info btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'pending')">
                             <i class="fa fa-clock"></i> Set as Pending
                         </button>
+                        <button type="button" class="btn btn-danger btn-lg" onclick="updateStatus(<?= $transaction['id'] ?>, 'rejected')">
+                            <i class="fa fa-times"></i> Reject
+                        </button>
+                    <?php endif; ?>
+
+                    <?php if ($transaction['status'] == 'pending'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'check_stock')">
+                            <i class="fa fa-check"></i> check_stock
+                        </button>
                     <?php endif; ?>
                     
-                    <?php if ($transaction['status'] !== 'approved'): ?>
-                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'approved')">
-                            <i class="fa fa-check"></i> Approve
+                    <?php if ($transaction['status'] == 'check_stock'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'delivery_item_to_subcon')">
+                            <i class="fa fa-check"></i> delivery_item_to_subcon
+                        </button>
+                    <?php endif; ?>
+                    
+                    <?php if ($transaction['status'] == 'delivery_item_to_subcon'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'item_accepted_subcon')">
+                            <i class="fa fa-check"></i> item_accepted_subcon
+                        </button>
+                    <?php endif; ?>
+                    
+                    <?php if ($transaction['status'] == 'item_accepted_subcon'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'process_production')">
+                            <i class="fa fa-check"></i> process_production
+                        </button>
+                    <?php endif; ?>
+                    
+                    <?php if ($transaction['status'] == 'process_production'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'delivery')">
+                            <i class="fa fa-check"></i> delivery
+                        </button>
+                    <?php endif; ?>
+                    
+                    <?php if ($transaction['status'] == 'delivery'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'accept_delivery')">
+                            <i class="fa fa-check"></i> accept_delivery
+                        </button>
+                    <?php endif; ?>
+                    
+                    <?php if ($transaction['status'] == 'accept_delivery'): ?>
+                        <button type="button" class="btn btn-success btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'completed')">
+                            <i class="fa fa-check"></i> completed
                         </button>
                     <?php endif; ?>
                     
                     <?php if ($transaction['status'] !== 'rejected'): ?>
-                        <button type="button" class="btn btn-danger btn-lg" onclick="updateStatus(<?= $transaction['id'] ?>, 'rejected')">
-                            <i class="fa fa-times"></i> Reject
-                        </button>
                     <?php endif; ?>
                 </div>
             </div>

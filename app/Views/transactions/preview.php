@@ -126,8 +126,8 @@
                                     <td><?= esc($detail['unit']) ?></td>
                                     <td class="text-right"><?= number_format($detail['quantity'], 0) ?></td>
                                     <td><?= esc($detail['delivery_schedule']) ?></td>
-                                    <td class="text-right"><?= number_format($detail['price'], 2) ?></td>
-                                    <td class="text-right"><strong><?= number_format($detail['total'], 2) ?></strong></td>
+                                    <td class="text-right"><?= number_format($detail['price'], 0) ?></td>
+                                    <td class="text-right"><strong><?= number_format($detail['total'], 0) ?></strong></td>
                                 </tr>
                                 <?php $totalAmount += $detail['total']; ?>
                                 <?php endforeach; ?>
@@ -135,15 +135,15 @@
                             <tfoot>
                                 <tr class="table-info">
                                     <th colspan="7" class="text-right">Subtotal:</th>
-                                    <th class="text-right"><?= number_format($data['header']['subtotal'] ?? $totalAmount, 2) ?></th>
+                                    <th class="text-right"><?= number_format($data['header']['subtotal'] ?? $totalAmount, 0) ?></th>
                                 </tr>
                                 <tr class="table-info">
                                     <th colspan="7" class="text-right">Tax (<?= $data['header']['tax_percentage'] ?? 11 ?>%):</th>
-                                    <th class="text-right"><?= number_format($data['header']['tax_amount'] ?? ($totalAmount * 0.11), 2) ?></th>
+                                    <th class="text-right"><?= number_format($data['header']['tax_amount'] ?? ($totalAmount * 0.11), 0) ?></th>
                                 </tr>
                                 <tr class="table-success">
                                     <th colspan="7" class="text-right">Grand Total:</th>
-                                    <th class="text-right"><?= number_format($data['header']['total_amount'] ?? ($totalAmount * 1.11), 2) ?></th>
+                                    <th class="text-right"><?= number_format($data['header']['total_amount'] ?? ($totalAmount * 1.11), 0) ?></th>
                                 </tr>
                             </tfoot>
                         </table>
