@@ -310,11 +310,11 @@
                                                         <?php foreach ($detail['stock']['minus']['materials'] as $material): ?>
                                                             <tr class="<?= $material['minus'] > 0 ? 'table-danger' : '' ?>">
                                                                 <td><?= esc($material['material_name']) ?></td>
-                                                                <td class="text-center"><?= number_format($material['needs'], 2) ?></td>
-                                                                <td class="text-center"><?= number_format($material['available'], 2) ?></td>
+                                                                <td class="text-center"><?= number_format($material['needs'], 0) ?></td>
+                                                                <td class="text-center"><?= number_format($material['available'], 0) ?></td>
                                                                 <td class="text-center">
                                                                     <?php if ($material['minus'] > 0): ?>
-                                                                        <strong class="text-danger"><?= number_format($material['minus'], 2) ?></strong>
+                                                                        <strong class="text-danger"><?= number_format($material['minus'], 0) ?></strong>
                                                                     <?php else: ?>
                                                                         <span class="text-success">-</span>
                                                                     <?php endif; ?>
