@@ -41,7 +41,7 @@
         </div>
     <?php endif; ?>
 
-    
+
     <?php if (!empty($materialOrders) && $transaction['status'] !== 'draft'): ?>
         <div class="alert alert-info alert-dismissible fade show" role="alert">
             <h5><i class="fa fa-info-circle"></i> Material Orders Created</h5>
@@ -260,7 +260,7 @@
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        
+                                        <!-- <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
                                            class="btn btn-sm btn-primary" title="View Details">
                                             <i class="fa fa-eye"></i>
                                         </a> -->
@@ -280,7 +280,7 @@
     </div>
     <?php endif; ?>
 
-    
+
     <?php if (user_permission('transactions.view') && $transaction['status'] !== 'draft' && empty($materialOrders)): ?>
     <div class="row">
         <div class="col-md-12">
@@ -301,7 +301,7 @@
     </div>
     <?php endif; ?>
 
-    
+
     <?php if (user_permission('transactions.view') && !in_array($transaction['status'], ['completed', 'cancelled', 'rejected'])): ?>
     <div class="row">
         <div class="col-md-12">
