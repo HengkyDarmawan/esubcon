@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+class MaterialOrderModel extends Model
+{
+    protected $table = 'material_orders';
+    protected $primaryKey = 'id';
+    protected $useAutoIncrement = true;
+    protected $returnType = 'array';
+    protected $useSoftDeletes = false;
+    protected $protectFields = true;
+    
+    protected $allowedFields = [
+        'order_number',
+        'purchase_order_id',
+        'supplier_name',
+        'supplier_contact',
+        'order_date',
+        'expected_delivery',
+        'status',
+        'total_amount',
+        'notes',
+        'created_by',
+        'approved_by',
+        'approved_at'
+    ];
+    
+    protected $useTimestamps = true;
+    protected $dateFormat = 'datetime';
+    protected $createdField = 'created_at';
+    protected $updatedField = 'updated_at';
+    
+    protected $validationRules = [
+    ];
+    
+    protected $validationMessages = [
+    ];
+    
+    protected $skipValidation = false;
+    protected $cleanValidationRules = true;
+    
+    protected $allowCallbacks = true;
+    protected $beforeInsert = ['generateOrderNumber'];
+    protected $afterInsert = [];
+    protected $beforeUpdate = [];
+    protected $afterUpdate = [];
+    protected $beforeFind = [];
+    protected $afterFind = [];
+    protected $beforeDelete = [];
+    protected $afterDelete = [];
+    
+    protected function generateOrderNumber(array $data)
+    {
+        if (empty($data['data']['order_number'])) {
+            $data['data']['order_number'] = 'MO-' . date('Ymd') . '-' . str_pad($this->getNextSequence(), 4, '0', STR_PAD_LEFT);
+        }
+        
+        return $data;
+    }
+    
+    protected function getNextSequence()
+    {
+        $today = date('Y-m-d');
+        $count = $this->where('DATE(created_at)', $today)->countAllResults();
+        return $count + 1;
+    }
+    
+    public function getMaterialOrderWithDetails($id)
+    {
+        $order = $this->select('material_orders.*, purchase_orders.po_number, users.username as created_by_name')
+                     ->join('purchase_orders', 'purchase_orders.id = material_orders.purchase_order_id', 'left')
+                     ->join('users', 'users.id = material_orders.created_by', 'left')
+                     ->find($id);
+        
+        if ($order) {
+            $detailModel = new MaterialOrderDetailModel();
+            $order['details'] = $detailModel->getDetailsByOrderId($id);
+        }
+        
+        return $order;
+    }
+    
+    public function getOrdersByPO($purchaseOrderId)
+    {
+        return $this->where('purchase_order_id', $purchaseOrderId)
+                   ->orderBy('created_at', 'DESC')
+                   ->findAll();
+    }
+    
+    public function getMaterialOrderStats()
+    {
+        return [
+            'total' => $this->countAll(),
+            'pending' => $this->where('status', 'pending')->countAllResults(),
+            'ordered' => $this->where('status', 'ordered')->countAllResults(),
+            'delivered' => $this->where('status', 'delivered')->countAllResults(),
+            'cancelled' => $this->where('status', 'cancelled')->countAllResults(),
+        ];
+    }
+    
+    public function updateStatus($id, $status, $approvedBy = null)
+    {
+        $data = ['status' => $status];
+        
+        if ($status === 'ordered' && $approvedBy) {
+            $data['approved_by'] = $approvedBy;
+            $data['approved_at'] = date('Y-m-d H:i:s');
+        }
+        
+        return $this->update($id, $data);
+    }
+}

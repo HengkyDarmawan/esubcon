@@ -6,6 +6,10 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderDetail;
 use App\Models\ProductModel;
 use App\Models\UnitModel;
+use App\Models\BomModel;
+use App\Models\MaterialModel;
+use App\Models\MaterialOrderModel;
+use App\Models\MaterialOrderDetailModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -17,6 +21,10 @@ class Transaction extends BaseController
     protected $purchaseOrderDetailModel;
     protected $productModel;
     protected $unitModel;
+    protected $bomModel;
+    protected $materialModel;
+    protected $materialOrderModel;
+    protected $materialOrderDetailModel;
 
     public function __construct()
     {
@@ -24,6 +32,10 @@ class Transaction extends BaseController
         $this->purchaseOrderDetailModel = new PurchaseOrderDetail();
         $this->productModel = new ProductModel();
         $this->unitModel = new UnitModel();
+        $this->bomModel = new BomModel();
+        $this->materialModel = new MaterialModel();
+        $this->materialOrderModel = new MaterialOrderModel();
+        $this->materialOrderDetailModel = new MaterialOrderDetailModel();
     }
 
     public function index()
@@ -174,6 +186,7 @@ class Transaction extends BaseController
                         'delivery_schedule' => $this->parseDate($row[4] ?? ''),
                         'price'        => $this->parseNumber($row[5] ?? 0),
                         'total'        => $this->parseNumber($row[6] ?? 0),
+                        'stock'  => $this->checkProductStock($product['id'], $this->parseNumber($row[3] ?? 0))
                     ];
 
                     if ($detail['quantity'] > 0) {
@@ -213,6 +226,49 @@ class Transaction extends BaseController
         ];
     }
 
+    protected function checkProductStock($productId, $quantity)
+    {
+        $product = $this->productModel->find($productId);
+
+        $minus = 0;
+        if ($product['quantity'] < $quantity) {
+            $minus = $quantity - $product['quantity'];
+        }
+
+        $bom = $this->bomModel->where('product_id', $productId)->get()->getResultArray();
+
+        $materials = [];
+
+        if ($bom && $minus > 0) {
+            foreach ($bom as $b) {
+                $materialNeeds = $b['material_quantity'] * $minus;
+                $availableMaterial = $this->materialModel->where('id', $b['material_id'])->first()['quantity'];
+                $minusMaterial = 0;
+
+                if ($availableMaterial < $materialNeeds) {
+                    $minusMaterial = $materialNeeds - $availableMaterial;
+                }
+
+                $materials[] = [
+                    'material_id' => $b['material_id'],
+                    'material_name' => $this->materialModel->find($b['material_id'])['name'],
+                    'needs' => $materialNeeds,
+                    'available' => $availableMaterial,
+                    'minus' => $minusMaterial
+                ];
+            }
+        }
+
+        return [
+            'available' => $product['quantity'],
+            'required' => $quantity,
+            'minus' => [
+                'quantity' => $minus,
+                'materials' => $materials
+            ]
+        ];
+    }
+    
     protected function parseDate($dateString)
     {
         if (empty($dateString)) {
@@ -270,6 +326,8 @@ class Transaction extends BaseController
                 throw new \Exception('Failed to create purchase order');
             }
 
+            $needMaterialOrder = false;
+            
             foreach ($importData['details'] as $detail) {
                 $product = $this->findOrCreateProduct($detail);
                 
@@ -282,6 +340,21 @@ class Transaction extends BaseController
                 ];
 
                 $this->purchaseOrderDetailModel->insert($detailData);
+                
+                
+                if ($detail['stock']['minus']['quantity'] > 0 && !empty($detail['stock']['minus']['materials'])) {
+                    foreach ($detail['stock']['minus']['materials'] as $material) {
+                        if ($material['minus'] > 0) {
+                            $needMaterialOrder = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            
+            if ($needMaterialOrder && !$isDraft) {
+                $this->createMaterialOrder($poId, $importData['details']);
             }
 
             $this->purchaseOrderModel->transComplete();
@@ -293,12 +366,63 @@ class Transaction extends BaseController
             session()->remove('import_data');
 
             $message = $isDraft ? 'Purchase Order saved as draft successfully!' : 'Purchase Order created successfully!';
+            if ($needMaterialOrder && !$isDraft) {
+                $message .= ' Material order has been created automatically.';
+            }
+            
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
         } catch (\Exception $e) {
             log_message('error', 'Transaction save error: ' . $e->getMessage());
             return redirect()->route('dashboard.transactions')->with('error', 'Error saving transaction: ' . $e->getMessage());
         }
+    }
+
+    protected function createMaterialOrder($purchaseOrderId, $details)
+    {
+        log_message('info', 'Creating material order for PO ' . $purchaseOrderId);
+        
+        $materialNeeds = $this->materialOrderDetailModel->getMaterialNeedsByPO($purchaseOrderId);
+        
+        if (empty($materialNeeds)) {
+            return;
+        }
+
+        
+        $materialOrderData = [
+            'purchase_order_id' => $purchaseOrderId,
+            'order_date' => date('Y-m-d'),
+            'status' => 'pending',
+            'created_by' => session()->get('user_id') ?? 1,
+            'notes' => 'Auto-generated from PO due to material shortage'
+        ];
+
+        $db = \Config\Database::connect();
+
+        $materialOrderId = $this->materialOrderModel->insert($materialOrderData);
+        if (!$materialOrderId) {
+            $dbError = $db->error();   
+            log_message('error', 'DB Insert Error: ' . json_encode($dbError));
+        }
+
+        
+        $totalAmount = 0;
+        foreach ($materialNeeds as $materialNeed) {
+            $detailData = [
+                'material_order_id' => $materialOrderId,
+                'material_id' => $materialNeed['material_id'],
+                'product_id' => $materialNeed['product_id'],
+                'quantity_needed' => $materialNeed['quantity_needed'],
+                'quantity_ordered' => $materialNeed['quantity_ordered'],
+                'unit_price' => 0,
+                'total_price' => 0,
+                'status' => 'pending'
+            ];
+
+            $this->materialOrderDetailModel->insert($detailData);
+        }
+
+        return $materialOrderId;
     }
 
     protected function findOrCreateProduct($detail)
@@ -328,9 +452,38 @@ class Transaction extends BaseController
             return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
         }
 
+        $materialOrders = [];
+        if ($transaction['status'] != 'draft') {
+            $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        }
+
         return view('transactions/view', [
-            'transaction' => $transaction
+            'transaction' => $transaction,
+            'materialOrders' => $materialOrders
         ]);
+    }
+
+    public function createMaterialOrderManual($id)
+    {
+        $transaction = $this->purchaseOrderModel->find($id);
+        if (!$transaction) {
+            return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
+        }
+
+        try {
+            $details = $this->purchaseOrderDetailModel->where('purchase_order_id', $id)->findAll();
+            $materialOrderId = $this->createMaterialOrder($id, $details);
+            
+            if ($materialOrderId) {
+                return redirect()->back()->with('success', 'Material order created successfully!');
+            } else {
+                return redirect()->back()->with('info', 'No material shortage found for this purchase order.');
+            }
+
+        } catch (\Exception $e) {
+            log_message('error', 'Manual material order creation error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error creating material order: ' . $e->getMessage());
+        }
     }
 
     public function edit($id)
@@ -425,18 +578,18 @@ class Transaction extends BaseController
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
 
-        // Header
+        
         $sheet->setCellValue('A1', 'PURCHASE ORDER');
         $sheet->mergeCells('A1:G1');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
         $sheet->getStyle('A1')->getAlignment()->setHorizontal('center');
         
-        // Company
+        
         $sheet->setCellValue('A2', 'PT. IRC INOAC INDONESIA');
         $sheet->setCellValue('A3', 'Jl. Hayam Wuruk No.8 Wisma Hayam Wuruk Lt. 7');
         $sheet->setCellValue('A4', 'Telepon : (021) 3500909, Factory : (021) 5903929');
         
-        // PO
+        
         $sheet->setCellValue('A6', 'No.');
         $sheet->setCellValue('B6', 'Tanggal/Date');
         $sheet->setCellValue('C6', '251003732');
@@ -454,7 +607,7 @@ class Transaction extends BaseController
         $sheet->setCellValue('A10', 'Pembayaran/Payment Term');
         $sheet->setCellValue('B10', '30 days');
 
-        // TableHeader
+        
         $sheet->setCellValue('A12', 'KODE BARANG/CODE ITEMS');
         $sheet->setCellValue('B12', 'NAMA BARANG / DESCRIPTION');
         $sheet->setCellValue('C12', 'SATUAN/UNIT');
@@ -463,7 +616,7 @@ class Transaction extends BaseController
         $sheet->setCellValue('F12', 'HARGA SATUAN/PRICE/UNIT');
         $sheet->setCellValue('G12', 'JUMLAH/TOTAL PRICE');
 
-        // Sample
+        
         $sampleData = [
             ['FCS-613.0', 'WV17670-RUBBER FOOT', 'PIECE', '9800', '30/09/2025', '2398.00', '23500400.00'],
             ['FCS-662.1', 'ZS74820-RUBBER SHEET F', 'PIECE', '2000', '30/09/2025', '1191.00', '2382000.00'],
@@ -484,7 +637,7 @@ class Transaction extends BaseController
             $row++;
         }
 
-        // Total
+        
         $totalRow = $row + 2;
         $sheet->setCellValue('F' . $totalRow, 'Total Harga/Total Price Before Tax');
         $sheet->setCellValue('G' . $totalRow, '1308354630.00');
@@ -495,7 +648,7 @@ class Transaction extends BaseController
         $sheet->setCellValue('F' . ($totalRow + 2), 'Jumlah / Total');
         $sheet->setCellValue('G' . ($totalRow + 2), '1452273639.30');
 
-        // CSS
+        
         $sheet->getColumnDimension('A')->setWidth(15);
         $sheet->getColumnDimension('B')->setWidth(35);
         $sheet->getColumnDimension('C')->setWidth(10);

@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+class MaterialOrderDetailModel extends Model
+{
+    protected $table = 'material_order_details';
+    protected $primaryKey = 'id';
+    protected $useAutoIncrement = true;
+    protected $returnType = 'array';
+    protected $useSoftDeletes = false;
+    protected $protectFields = true;
+    
+    protected $allowedFields = [
+        'material_order_id',
+        'material_id',
+        'product_id',
+        'quantity_needed',
+        'quantity_ordered',
+        'quantity_received',
+        'unit_price',
+        'total_price',
+        'status',
+        'notes'
+    ];
+    
+    protected $useTimestamps = true;
+    protected $dateFormat = 'datetime';
+    protected $createdField = 'created_at';
+    protected $updatedField = 'updated_at';
+    
+    protected $validationRules = [
+    ];
+    
+    protected $skipValidation = false;
+    protected $cleanValidationRules = true;
+    
+    protected $allowCallbacks = true;
+    protected $beforeInsert = ['calculateTotal'];
+    protected $beforeUpdate = ['calculateTotal'];
+    
+    protected function calculateTotal(array $data)
+    {
+        if (isset($data['data']['quantity_ordered']) && isset($data['data']['unit_price'])) {
+            $data['data']['total_price'] = $data['data']['quantity_ordered'] * $data['data']['unit_price'];
+        }
+        
+        return $data;
+    }
+    
+    public function getDetailsByOrderId($orderId)
+    {
+        return $this->select('material_order_details.*, materials.name as material_name, materials.code as material_code, units.name as unit, products.name as product_name, products.code as product_code')
+                   ->join('materials', 'materials.id = material_order_details.material_id')
+                   ->join('units', 'units.id = materials.unit_id', 'left')
+                   ->join('products', 'products.id = material_order_details.product_id', 'left')
+                   ->where('material_order_id', $orderId)
+                   ->findAll();
+    }
+    
+    public function updateReceived($id, $quantityReceived)
+    {
+        $detail = $this->find($id);
+        if (!$detail) return false;
+        
+        $newReceived = $detail['quantity_received'] + $quantityReceived;
+        $status = 'partial';
+        
+        if ($newReceived >= $detail['quantity_ordered']) {
+            $status = 'completed';
+            $newReceived = $detail['quantity_ordered'];
+        }
+        
+        return $this->update($id, [
+            'quantity_received' => $newReceived,
+            'status' => $status
+        ]);
+    }
+    
+    public function getMaterialNeedsByPO($purchaseOrderId)
+    {
+        $bomModel = new BomModel();
+        $productModel = new ProductModel();
+        $purchaseOrderDetailModel = new PurchaseOrderDetail();
+        
+        
+        $poDetails = $purchaseOrderDetailModel->where('purchase_order_id', $purchaseOrderId)->findAll();
+        $materialNeeds = [];
+        
+        foreach ($poDetails as $poDetail) {
+            $product = $productModel->find($poDetail['product_id']);
+            
+            
+            if ($product['quantity'] < $poDetail['quantity']) {
+                $shortage = $poDetail['quantity'] - $product['quantity'];
+                
+                
+                $bomItems = $bomModel->where('product_id', $poDetail['product_id'])->findAll();
+                
+                foreach ($bomItems as $bomItem) {
+                    $materialNeeded = $bomItem['material_quantity'] * $shortage;
+                    
+                    if (isset($materialNeeds[$bomItem['material_id']])) {
+                        $materialNeeds[$bomItem['material_id']]['quantity_needed'] += $materialNeeded;
+                    } else {
+                        $materialNeeds[$bomItem['material_id']] = [
+                            'material_id' => $bomItem['material_id'],
+                            'product_id' => $poDetail['product_id'],
+                            'quantity_needed' => $materialNeeded,
+                            'quantity_ordered' => $materialNeeded 
+                        ];
+                    }
+                }
+            }
+        }
+        
+        return $materialNeeds;
+    }
+}

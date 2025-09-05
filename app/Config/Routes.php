@@ -225,3 +225,24 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'as' => 'transactions.downloadTemplate'
     ]);
 });
+
+// Material Orders Routes
+$routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', 'filter' => 'auth'], function($routes) {
+    $routes->get('/', 'MaterialOrder::index', ['as' => 'dashboard.material_orders']);
+    $routes->get('view/(:num)', 'MaterialOrder::view/$1', ['as' => 'dashboard.material_orders.view']);
+    $routes->get('edit/(:num)', 'MaterialOrder::edit/$1', ['as' => 'dashboard.material_orders.edit']);
+    $routes->post('update/(:num)', 'MaterialOrder::update/$1', ['as' => 'dashboard.material_orders.update']);
+    $routes->post('update-status/(:num)', 'MaterialOrder::updateStatus/$1', ['as' => 'dashboard.material_orders.updateStatus']);
+    $routes->post('delete/(:num)', 'MaterialOrder::delete/$1', ['as' => 'dashboard.material_orders.delete']);
+    
+    // Receipt routes
+    $routes->get('create-receipt/(:num)', 'MaterialOrder::createReceipt/$1', ['as' => 'dashboard.material_orders.createReceipt']);
+    $routes->post('save-receipt/(:num)', 'MaterialOrder::saveReceipt/$1', ['as' => 'dashboard.material_orders.saveReceipt']);
+    $routes->get('view-receipt/(:num)', 'MaterialOrder::viewReceipt/$1', ['as' => 'dashboard.material_orders.viewReceipt']);
+    
+    // Reports
+    $routes->get('reports', 'MaterialOrder::reports', ['as' => 'dashboard.material_orders.reports']);
+});
+
+// Additional route for manual material order creation from transaction
+$routes->post('dashboard/transactions/create-material-order/(:num)', 'Transaction::createMaterialOrderManual/$1', ['as' => 'dashboard.transactions.createMaterialOrder']);
