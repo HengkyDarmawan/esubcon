@@ -22,6 +22,12 @@ class Pricelist extends BaseController
             'name'       => 'required',
             'start_date'  => 'required|valid_date[Y-m-d]',
             'end_date'    => 'required|valid_date[Y-m-d]',
+            'berat_bahan_pcs'       => 'required|decimal',
+            'harga_proses_pcs'       => 'required|decimal',
+            'harga_check'       => 'required|decimal',
+            'harga_pack'       => 'required|decimal',
+            'harga_reject'       => 'required|decimal',
+            'oh_cost'       => 'required|decimal'
         ];
         
         if (!$this->validate($validationRules)) {
@@ -43,7 +49,16 @@ class Pricelist extends BaseController
             'price'      => $this->request->getPost('price'),
             'name'      => $this->request->getPost('name'),
             'start_date' => $startDate,
-            'end_date'   => $endDate
+            'end_date'   => $endDate,
+            'berat_bahan_pcs'      => $this->request->getPost('berat_bahan_pcs'),
+            'harga_material_pcs_incld_waste_5'      => $this->request->getPost('harga_material_pcs_incld_waste_5'),
+            'harga_proses_pcs'      => $this->request->getPost('harga_proses_pcs'),
+            'harga_check'      => $this->request->getPost('harga_check'),
+            'harga_pack'      => $this->request->getPost('harga_pack'),
+            'harga_reject'      => $this->request->getPost('harga_reject'),
+            'oh_cost'      => $this->request->getPost('oh_cost'),
+            'total_price_per_pcs'      => $this->request->getPost('total_price_per_pcs'),
+            'grand_total_price_per_pcs'      => $this->request->getPost('grand_total_price_per_pcs'),
         ];
         
         if ($this->pricelistModel->insert($data)) {
@@ -66,7 +81,14 @@ class Pricelist extends BaseController
             'price'       => 'required|decimal',
             'name'       => 'required',
             'start_date'  => 'required|valid_date[Y-m-d]',
-            'end_date'    => 'required|valid_date[Y-m-d]'
+            'end_date'    => 'required|valid_date[Y-m-d]',
+            'berat_bahan_pcs'       => 'required|decimal',
+            'harga_proses_pcs'       => 'required|decimal',
+            'harga_check'       => 'required|decimal',
+            'harga_pack'       => 'required|decimal',
+            'harga_reject'       => 'required|decimal',
+            'oh_cost'       => 'required|decimal',
+            'grand_total_price_per_pcs'       => 'required|decimal',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -88,7 +110,16 @@ class Pricelist extends BaseController
             'price'      => $this->request->getPost('price'),
             'name'      => $this->request->getPost('name'),
             'start_date' => $startDate,
-            'end_date'   => $endDate
+            'end_date'   => $endDate,
+            'berat_bahan_pcs'      => $this->request->getPost('berat_bahan_pcs'),
+            'harga_material_pcs_incld_waste_5'      => $this->request->getPost('harga_material_pcs_incld_waste_5'),
+            'harga_proses_pcs'      => $this->request->getPost('harga_proses_pcs'),
+            'harga_check'      => $this->request->getPost('harga_check'),
+            'harga_pack'      => $this->request->getPost('harga_pack'),
+            'harga_reject'      => $this->request->getPost('harga_reject'),
+            'oh_cost'      => $this->request->getPost('oh_cost'),
+            'total_price_per_pcs'      => $this->request->getPost('total_price_per_pcs'),
+            'grand_total_price_per_pcs'      => $this->request->getPost('grand_total_price_per_pcs'),
         ];
         
         if ($this->pricelistModel->update($id, $data)) {

@@ -324,6 +324,7 @@ class Dashboard extends BaseController
         $title = '- Users';
         $users = $this->userModel->select('users.*, roles.name as role_name')
                                  ->join('roles', 'roles.id = users.role_id', 'left')
+                                 ->orderBy('id', 'DESC')
                                  ->findAll();
         $roles = $this->roleModel->findAll();
         
@@ -388,7 +389,7 @@ class Dashboard extends BaseController
     public function units()
     {
         $title = '- Units';
-        $units = $this->unitModel->findAll();
+        $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
 
         return view('dashboards/units', compact('title', 'units'));
     }
@@ -397,7 +398,8 @@ class Dashboard extends BaseController
     {
         $title = '- Subcons';
         $subcons = $this->subconModel->select('subcons.*')
-                                    ->findAll();
+        ->orderBy('id', 'DESC')
+        ->findAll();
         
         return view('dashboards/subcons', compact('title', 'subcons'));
     }
@@ -447,7 +449,7 @@ class Dashboard extends BaseController
     {
         $title = '- Pricelists';
         $pricelists = $this->pricelistModel->select('pricelists.*')
-                                        ->orderBy('pricelists.start_date', 'DESC')
+                                        ->orderBy('id', 'DESC')
                                         ->findAll();
         $subcons = $this->subconModel->findAll();
         
@@ -464,7 +466,7 @@ class Dashboard extends BaseController
         if ($subconId) {
             $services = $services->where('sc. id',$subconId);
         }
-        $services = $services->findAll();
+        $services = $services->orderBy('id', 'DESC')->findAll();
 
         $today = date('Y-m-d');
         $pricelists = $this->pricelistModel
@@ -490,7 +492,7 @@ class Dashboard extends BaseController
         if ($subconId) {
             $allProducts = $allProducts->where('sc. id',$subconId);
         }
-        $allProducts = $allProducts->findAll();
+        $allProducts = $allProducts->orderBy('id', 'DESC')->findAll();
     
         $products = $allProducts; // $this->buildProductTree($allProducts);
         $subcons = $this->subconModel->findAll();
@@ -583,7 +585,7 @@ class Dashboard extends BaseController
         if ($subconId) {
             $materials = $materials->where('sc. id',$subconId);
         }
-        $materials = $materials->findAll();
+        $materials = $materials->orderBy('id', 'DESC')->findAll();
 
         $units = $this->unitModel->findAll();
         $subcons = $this->subconModel->findAll();

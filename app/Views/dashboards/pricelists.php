@@ -100,9 +100,14 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
+                                            <button type="button" class="btn btn-link btn-info btn-lg" 
+                                                    onclick="detailPricelist('<?= number_format($pricelist['price'], 0, ',', '.') ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['name'] ?>','<?= $pricelist['code_compd'] ?>','<?= number_format($pricelist['berat_bahan_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_material_pcs_incld_waste_5'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_proses_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_check'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_pack'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_reject'], 0, ',', '.') ?>','<?= number_format($pricelist['oh_cost'], 0, ',', '.') ?>','<?= number_format($pricelist['total_price_per_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['grand_total_price_per_pcs'], 0, ',', '.') ?>')" 
+                                                    data-original-title="Detail Pricelist">
+                                                <i class="fa fa-eye"></i>
+                                            </button>
                                             <?php if (user_permission('pricelists.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editPricelist(<?= $pricelist['id'] ?>, '<?= $pricelist['price'] ?>', '<?= $pricelist['start_date'] ?>', '<?= $pricelist['end_date'] ?>', '<?= $pricelist['name'] ?>')" 
+                                                        onclick="editPricelist('<?= $pricelist['id'] ?>', '<?= explode('.00',$pricelist['price'])[0] ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['name'] ?>','<?= $pricelist['code_compd'] ?>','<?= explode('.00',$pricelist['berat_bahan_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_material_pcs_incld_waste_5'])[0] ?>','<?= explode('.00',$pricelist['harga_proses_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_check'])[0] ?>','<?= explode('.00',$pricelist['harga_pack'])[0] ?>','<?= explode('.00',$pricelist['harga_reject'])[0] ?>','<?= explode('.00',$pricelist['oh_cost'])[0] ?>','<?= explode('.00',$pricelist['total_price_per_pcs'])[0] ?>','<?= explode('.00',$pricelist['grand_total_price_per_pcs'])[0] ?>')" 
                                                         data-original-title="Edit Pricelist">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -145,8 +150,44 @@
                             <input type="text" class="form-control" id="name" name="name" required>
                         </div>
                         <div class="form-group">
-                            <label for="price">Price</label>
+                            <label for="price">Harga Compd (Kg) </label>
                             <input type="number" step="0.01" class="form-control" id="price" name="price" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="berat_bahan_pcs">Berat Bahan/pcs (Gr)</label>
+                            <input type="number" step="0.01" class="form-control" id="berat_bahan_pcs" name="berat_bahan_pcs" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="harga_material_pcs_incld_waste_5">Harga Material/Pcs Incld Waste (5%)</label>
+                            <input type="number" step="0.01" class="form-control" id="harga_material_pcs_incld_waste_5" name="harga_material_pcs_incld_waste_5" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="harga_proses_pcs">Harga Proses/Pcs</label>
+                            <input type="number" step="0.01" class="form-control" id="harga_proses_pcs" name="harga_proses_pcs" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="harga_check">Harga Check</label>
+                            <input type="number" step="0.01" class="form-control" id="harga_check" name="harga_check" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="harga_pack">Harga Pack</label>
+                            <input type="number" step="0.01" class="form-control" id="harga_pack" name="harga_pack" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="harga_reject">Harga Reject</label>
+                            <input type="number" step="0.01" class="form-control" id="harga_reject" name="harga_reject" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="oh_cost">OH Cost</label>
+                            <input type="number" step="0.01" class="form-control" id="oh_cost" name="oh_cost" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="total_price_per_pcs">Total Price Per-pcs </label>
+                            <input type="number" step="0.01" class="form-control" id="total_price_per_pcs" name="total_price_per_pcs" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="grand_total_price_per_pcs">Grand Total Price Per-pcs </label>
+                            <input type="number" step="0.01" class="form-control" id="grand_total_price_per_pcs" name="grand_total_price_per_pcs" required>
                         </div>
                         <div class="form-group">
                             <label for="start_date">Start Date</label>
@@ -184,8 +225,48 @@
                             <input type="text" class="form-control" id="edit_name" name="name" required>
                         </div>
                         <div class="form-group">
-                            <label for="edit_price">Price</label>
+                            <label for="edit_price">Code Compd </label>
+                            <input type="text" class="form-control" id="edit_code_compd" name="code_compd" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_price">Harga Compd (Kg) </label>
                             <input type="number" step="0.01" class="form-control" id="edit_price" name="price" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_berat_bahan_pcs">Berat Bahan/pcs (Gr)</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_berat_bahan_pcs" name="berat_bahan_pcs" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_harga_material_pcs_incld_waste_5">Harga Material/Pcs Incld Waste (5%)</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_harga_material_pcs_incld_waste_5" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_harga_proses_pcs">Harga Proses/Pcs</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_harga_proses_pcs" name="harga_proses_pcs" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_harga_check">Harga Check</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_harga_check" name="harga_check" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_harga_pack">Harga Pack</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_harga_pack" name="harga_pack" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_harga_reject">Harga Reject</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_harga_reject" name="harga_reject" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_oh_cost">OH Cost</label>
+                            <input type="number" step="0.01" class="form-control" id="edit_oh_cost" name="oh_cost" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_total_price_per_pcs">Total Price Per-pcs </label>
+                            <input type="number" step="0.01" class="form-control" id="edit_total_price_per_pcs" name="total_price_per_pcs" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_grand_total_price_per_pcs">Grand Total Price Per-pcs </label>
+                            <input type="number" step="0.01" class="form-control" id="edit_grand_total_price_per_pcs" name="grand_total_price_per_pcs" required>
                         </div>
                         <div class="form-group">
                             <label for="edit_start_date">Start Date</label>
@@ -205,6 +286,80 @@
         </div>
     </div>
 <?php } ?>
+
+<div class="modal fade" id="detailPricelistModal" tabindex="-1" role="dialog" aria-labelledby="detailPricelistModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detailPricelistModalLabel">Detail Pricelist</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit_name">Nama</label>
+                    <input type="text" class="form-control" id="detail_name" name="name" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Code Compd</label>
+                    <input type="text" class="form-control" id="detail_code_compd" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Harga Compd (Kg) </label>
+                    <input type="number" class="form-control" id="detail_price" name="price" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Berat Bahan/pcs (Gr)</label>
+                    <input type="number" class="form-control" id="detail_berat_bahan_pcs" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Harga Material/Pcs Incld Waste (5%)</label>
+                    <input type="number" class="form-control" id="detail_harga_material_pcs_incld_waste_5" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Harga Proses/Pcs</label>
+                    <input type="number" class="form-control" id="detail_harga_proses_pcs" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Harga Check</label>
+                    <input type="number" class="form-control" id="detail_harga_check" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Harga Pack</label>
+                    <input type="number" class="form-control" id="detail_harga_pack" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Harga Reject</label>
+                    <input type="number" class="form-control" id="detail_harga_reject" readonly>
+                </div>
+                <div class="form-group">
+                    <label>OH Cost</label>
+                    <input type="number" class="form-control" id="detail_oh_cost" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Total Price Per-pcs </label>
+                    <input type="number" class="form-control" id="detail_total_price_per_pcs" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Grand Total Price Per-pcs </label>
+                    <input type="number" class="form-control" id="detail_grand_total_price_per_pcs" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Start Date</label>
+                    <input type="date" class="form-control" id="detail_start_date" readonly>
+                </div>
+                <div class="form-group">
+                    <label>End Date</label>
+                    <input type="date" class="form-control" id="detail_end_date" readonly>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <?php if (user_permission('pricelists.delete')) { ?>
     <div class="modal fade" id="deletePricelistModal" tabindex="-1" role="dialog" aria-labelledby="deletePricelistModalLabel" aria-hidden="true">
@@ -270,14 +425,44 @@ $(document).ready(function() {
     });
 });
 
-function editPricelist(id, price, startDate, endDate, name) {
-    $('#edit_name').val(name);
+function detailPricelist(price, start_date, end_date, name, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs) {
+    $('#detail_price').val(price);
+    $('#detail_start_date').val(start_date);
+    $('#detail_end_date').val(end_date);
+    $('#detail_name').val(name);
+    $('#detail_code_compd').val(code_compd);
+    $('#detail_berat_bahan_pcs').val(berat_bahan_pcs);
+    $('#detail_harga_material_pcs_incld_waste_5').val(harga_material_pcs_incld_waste_5);
+    $('#detail_harga_proses_pcs').val(harga_proses_pcs);
+    $('#detail_harga_check').val(harga_check);
+    $('#detail_harga_pack').val(harga_pack);
+    $('#detail_harga_reject').val(harga_reject);
+    $('#detail_oh_cost').val(oh_cost);
+    $('#detail_total_price_per_pcs').val(total_price_per_pcs);
+    $('#detail_grand_total_price_per_pcs').val(grand_total_price_per_pcs);
+    $('#detail_price').keyup();
+    
+    $('#detailPricelistModal').modal('show');
+}
+
+function editPricelist(id, price, start_date, end_date, name, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs) {
     $('#edit_price').val(price);
-    $('#edit_start_date').val(startDate);
-    $('#edit_end_date').val(endDate);
+    $('#edit_start_date').val(start_date);
+    $('#edit_end_date').val(end_date);
+    $('#edit_name').val(name);
+    $('#edit_code_compd').val(code_compd);
+    $('#edit_berat_bahan_pcs').val(berat_bahan_pcs);
+    $('#edit_harga_material_pcs_incld_waste_5').val(harga_material_pcs_incld_waste_5);
+    $('#edit_harga_proses_pcs').val(harga_proses_pcs);
+    $('#edit_harga_check').val(harga_check);
+    $('#edit_harga_pack').val(harga_pack);
+    $('#edit_harga_reject').val(harga_reject);
+    $('#edit_oh_cost').val(oh_cost);
+    $('#edit_total_price_per_pcs').val(total_price_per_pcs);
+    $('#edit_grand_total_price_per_pcs').val(grand_total_price_per_pcs);
+    $('#edit_price').keyup();
     $('#editPricelistForm').attr('action', '<?= route('pricelists.update', 0) ?>/' + id);
     
-    $('#edit_end_date').attr('min', startDate);
     
     $('#editPricelistModal').modal('show');
 }
@@ -295,6 +480,97 @@ function checkAction() {
         }
     }, 1000);
 }
+
+
+$("#price, #berat_bahan_pcs").keyup(function(){
+    let price       = parseFloat($("#price").val()) || 0;
+    let berat_bahan_pcs       = parseFloat($("#berat_bahan_pcs").val()) || 0;
+    let harga_proses_pcs      = parseFloat($("#harga_proses_pcs").val()) || 0;
+    let harga_check       = parseFloat($("#harga_check").val()) || 0;
+    let harga_pack        = parseFloat($("#harga_pack").val()) || 0;
+    let harga_reject      = parseFloat($("#harga_reject").val()) || 0;
+    let oh_cost     = parseFloat($("#oh_cost").val()) || 0;
+
+    let vall = (price * berat_bahan_pcs) / 1000 * 1.05
+    $("#harga_material_pcs_incld_waste_5").val(vall.toFixed(4))
+
+    vall = vall+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
+    $("#total_price_per_pcs").val(vall.toFixed(4))
+})
+
+$("#edit_price, #edit_berat_bahan_pcs").keyup(function(){
+    let price       = parseFloat($("#edit_price").val()) || 0;
+    let berat_bahan_pcs       = parseFloat($("#edit_berat_bahan_pcs").val()) || 0;
+    let harga_proses_pcs      = parseFloat($("#edit_harga_material_pcs_incld_waste_5").val()) || 0;
+    let harga_check       = parseFloat($("#edit_harga_proses_pcs").val()) || 0;
+    let harga_pack        = parseFloat($("#edit_harga_check").val()) || 0;
+    let harga_reject      = parseFloat($("#edit_harga_pack").val()) || 0;
+    let oh_cost     = parseFloat($("#edit_harga_reject").val()) || 0;
+
+    let vall = (price * berat_bahan_pcs) / 1000 * 1.05
+    $("#edit_harga_material_pcs_incld_waste_5").val(vall.toFixed(4))
+
+    vall = vall+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
+    $("#edit_total_price_per_pcs").val(vall.toFixed(4))
+})
+
+$("#detail_price, #detail_berat_bahan_pcs").keyup(function(){
+    let price       = parseFloat($("#detail_price").val()) || 0;
+    let berat_bahan_pcs       = parseFloat($("#detail_berat_bahan_pcs").val()) || 0;
+    let harga_proses_pcs      = parseFloat($("#detail_harga_material_pcs_incld_waste_5").val()) || 0;
+    let harga_check       = parseFloat($("#detail_harga_proses_pcs").val()) || 0;
+    let harga_pack        = parseFloat($("#detail_harga_check").val()) || 0;
+    let harga_reject      = parseFloat($("#detail_harga_pack").val()) || 0;
+    let oh_cost     = parseFloat($("#detail_harga_reject").val()) || 0;
+
+    let vall = (price * berat_bahan_pcs) / 1000 * 1.05
+    $("#detail_harga_material_pcs_incld_waste_5").val(vall.toFixed(4))
+
+    vall = vall+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
+    $("#detail_total_price_per_pcs").val(vall.toFixed(4))
+})
+
+
+$("#price, #berat_bahan_pcs, #harga_proses_pcs, #harga_check, #harga_pack, #harga_reject, #oh_cost").keyup(function(){
+    let price       = parseFloat($("#price").val()) || 0;
+    let berat_bahan_pcs       = parseFloat($("#berat_bahan_pcs").val()) || 0;
+    let harga_proses_pcs      = parseFloat($("#harga_proses_pcs").val()) || 0;
+    let harga_check       = parseFloat($("#harga_check").val()) || 0;
+    let harga_pack        = parseFloat($("#harga_pack").val()) || 0;
+    let harga_reject      = parseFloat($("#harga_reject").val()) || 0;
+    let oh_cost     = parseFloat($("#oh_cost").val()) || 0;
+
+    let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
+    $("#total_price_per_pcs").val(vall.toFixed(4))
+})
+
+$("#edit_price, #edit_berat_bahan_pcs, #edit_harga_proses_pcs, #edit_harga_check, #edit_harga_pack, #edit_harga_reject, #edit_oh_cost").keyup(function(){
+    let price       = parseFloat($("#edit_price").val()) || 0;
+    let berat_bahan_pcs       = parseFloat($("#edit_berat_bahan_pcs").val()) || 0;
+    let harga_proses_pcs      = parseFloat($("#edit_harga_material_pcs_incld_waste_5").val()) || 0;
+    let harga_check       = parseFloat($("#edit_harga_proses_pcs").val()) || 0;
+    let harga_pack        = parseFloat($("#edit_harga_check").val()) || 0;
+    let harga_reject      = parseFloat($("#edit_harga_pack").val()) || 0;
+    let oh_cost     = parseFloat($("#edit_harga_reject").val()) || 0;
+
+    let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
+    $("#edit_total_price_per_pcs").val(vall.toFixed(4))
+})
+
+$("#detail_price, #detail_berat_bahan_pcs, #detail_harga_proses_pcs, #detail_harga_check, #detail_harga_pack, #detail_harga_reject, #detail_oh_cost").keyup(function(){
+    let price       = parseFloat($("#detail_price").val()) || 0;
+    let berat_bahan_pcs       = parseFloat($("#detail_berat_bahan_pcs").val()) || 0;
+    let harga_proses_pcs      = parseFloat($("#detail_harga_material_pcs_incld_waste_5").val()) || 0;
+    let harga_check       = parseFloat($("#detail_harga_proses_pcs").val()) || 0;
+    let harga_pack        = parseFloat($("#detail_harga_check").val()) || 0;
+    let harga_reject      = parseFloat($("#detail_harga_pack").val()) || 0;
+    let oh_cost     = parseFloat($("#detail_harga_reject").val()) || 0;
+
+    let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
+    $("#detail_total_price_per_pcs").val(vall.toFixed(4))
+})
+
+
 checkAction();
 </script>
 <?= $this->endSection() ?>

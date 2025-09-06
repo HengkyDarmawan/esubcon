@@ -12,7 +12,7 @@ class PricelistModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['price', 'start_date', 'end_date','name'];
+    protected $allowedFields    = ['price', 'start_date', 'end_date', 'name', 'code_compd', 'berat_bahan_pcs', 'harga_material_pcs_incld_waste_5', 'harga_proses_pcs', 'harga_check', 'harga_pack', 'harga_reject', 'oh_cost', 'total_price_per_pcs', 'grand_total_price_per_pcs'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
@@ -35,7 +35,7 @@ class PricelistModel extends Model
 
     // Callbacks
     protected $allowCallbacks = true;
-    protected $beforeInsert   = [];
+    protected $beforeInsert = ['generateCode'];
     protected $afterInsert    = [];
     protected $beforeUpdate   = [];
     protected $afterUpdate    = [];
@@ -43,4 +43,24 @@ class PricelistModel extends Model
     protected $afterFind      = [];
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
+
+    protected function generateCode(array $data)
+    {
+        if (! isset($data['data']['code_compd']) || empty($data['data']['code_compd'])) {
+            $last = $this->orderBy('id', 'DESC')->first();
+
+            if ($last) {
+                $lastCode = $last['code_compd'];
+                $number = (int) substr($lastCode, 2);
+                $newCode = 'PR' . str_pad($number + 1, 6, '0', STR_PAD_LEFT);
+            } else {
+                $newCode = 'PR000001';
+            }
+            // echo json_encode($newCode);die;
+
+            $data['data']['code_compd'] = $newCode;
+        }
+
+        return $data;
+    }
 }
