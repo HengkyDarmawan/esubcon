@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+use CodeIgniter\Model;
+
+class Transactions extends Model
+{
+    protected $table            = 'transactions';
+    protected $primaryKey       = 'id';
+    protected $useAutoIncrement = true;
+    protected $returnType       = 'array';
+    protected $useSoftDeletes   = false;
+    protected $protectFields    = true;
+    protected $allowedFields    = [
+        'code',
+        'name_sj',
+        'status_sj',
+        'status_accept_item',
+        'status_production',
+        'status_fg',
+        'status_bill',
+        'date',
+        'created_by',
+        'updated_by',
+        'vendor',
+        'subcon_id',
+    ];
+
+    // Dates
+    protected $useTimestamps = true;
+    protected $dateFormat    = 'datetime';
+    protected $createdField  = 'created_at';
+    protected $updatedField  = 'updated_at';
+    protected $deletedField  = 'deleted_at';
+
+    // Validation
+    protected $validationRules = [];
+    protected $validationMessages = [];
+
+    protected $skipValidation       = false;
+    protected $cleanValidationRules = true;
+
+    // Callbacks
+    protected $allowCallbacks = true;
+    protected $beforeInsert   = [];
+    protected $afterInsert    = [];
+    protected $beforeUpdate   = [];
+    protected $afterUpdate    = [];
+    protected $beforeFind     = [];
+    protected $afterFind      = [];
+    protected $beforeDelete   = [];
+    protected $afterDelete    = [];
+
+    public function getWithDetails($id)
+    {
+        $data = $this->db->table('transactions')->where('id', $id)->get()->getFirstRow('array');
+        $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
+
+        return $data;
+    }
+
+    public function getPOStats()
+    {
+        $builder = $this->builder();
+        
+        // if ($startDate && $endDate) {
+        //     $builder->where('po_date >=', $startDate)
+        //            ->where('po_date <=', $endDate);
+        // }
+        
+        return [
+            'total_pos' => $builder->countAllResults(false),
+            'status_sj' => $builder->where('status_sj', '1')->countAllResults(false),
+            'status_bill' => $builder->where('status_bill', '1')->countAllResults(false),
+        ];
+    }
+
+    public function updateStatus($id, $status)
+    {
+        $validStatuses = ['draft', 'pending', 'cancelled', 'check_stock', 'delivery_item_to_subcon', 'item_accepted_subcon', 'process_production', 'delivery', 'accept_delivery', 'completed'];
+        
+        if (!in_array($status, $validStatuses)) {
+            return false;
+        }
+        
+        return $this->update($id, [
+            'status' => $status,
+            'is_draft' => $status === 'draft'
+        ]);
+    }
+}

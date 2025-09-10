@@ -65,7 +65,14 @@
                                     <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <select class="form-control col-sm-3 ml-3" name="product_id">
+                                <option value="">Pilih Product</option>
+                                <?php foreach ($products as $product): ?>
+                                    <option <?= $product['id'] == service('request')->getGet('product_id') ? 'selected' : '' ?> value="<?= $product['id'] ?>"><?= esc($product['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
                             <button type="submit" class="btn btn-dark ml-3">Filter</button>
+                            <a href="<?= base_url('dashboard/products') ?>" class="btn btn-primary ml-3">Reset</a>
                         </form>
                     <?php endif ?>
                 </div>
@@ -101,14 +108,8 @@
                                     </td>
                                     <td><?= esc($product['unit_name'] ?? '-') ?></td>
                                     <td>
-                                        <?php if ($product['pricelist_name']): ?>
-                                            Rp <?= number_format($product['pricelist_name'], 0, ',', '.') ?>
-                                            <?php if ($product['subcon_name']): ?>
-                                                <br><small class="text-muted">(<?= esc($product['subcon_name']) ?>)</small>
-                                            <?php endif; ?>
-                                        <?php else: ?>
-                                            -
-                                        <?php endif; ?>
+                                        <?= $product['pricelist_code'] ?>
+                                        <br><small class="text-muted">Rp <?= number_format($product['grand_total_price_per_pcs'], 0) ?></small>
                                     </td>
                                     <td><?= esc($product['subcon_name'] ?? 'No Subcon') ?></td>
                                     <td>
@@ -203,7 +204,7 @@
                             <select class="form-control" id="pricelist_id" name="pricelist_id">
                                 <option value="">Select Pricelist</option>
                                 <?php foreach ($pricelists as $pricelist): ?>
-                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> </option>
+                                    <option value="<?= $pricelist['id'] ?>"><?= $pricelist['code'] ?> </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -268,7 +269,7 @@
                             <select class="form-control" id="edit_pricelist_id" name="pricelist_id">
                                 <option value="">Select Pricelist</option>
                                 <?php foreach ($pricelists as $pricelist): ?>
-                                    <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?> </option>
+                                    <option value="<?= $pricelist['id'] ?>"><?= $pricelist['code'] ?> </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>

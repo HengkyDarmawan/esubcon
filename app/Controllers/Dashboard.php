@@ -448,7 +448,8 @@ class Dashboard extends BaseController
     public function pricelists()
     {
         $title = '- Pricelists';
-        $pricelists = $this->pricelistModel->select('pricelists.*')
+        $pricelists = $this->pricelistModel->select('pricelists.*, sc.name as subcon_name')
+                                        ->join('subcons sc', 'sc.id = pricelists.subcon_id', 'left')
                                         ->orderBy('id', 'DESC')
                                         ->findAll();
         $subcons = $this->subconModel->findAll();
@@ -482,15 +483,21 @@ class Dashboard extends BaseController
     public function products()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
+        $productId = $this->request->getGet('product_id') ?? null;
+
         $title = '- Products';
         $allProducts = $this->productModel
-            ->select('products.*, u.name as unit_name, pr.price as pricelist_name, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
+            ->select('products.*, u.name as unit_name, pr.code as pricelist_code, pr.grand_total_price_per_pcs, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
             ->join('units u', 'u.id = products.unit_id', 'left')
             ->join('pricelists pr', 'pr.id = products.pricelist_id', 'left')
             ->join('products pp', 'pp.id = products.parent_id', 'left')
             ->join('subcons sc', 'sc.id = products.subcon_id', 'left');
+
         if ($subconId) {
-            $allProducts = $allProducts->where('sc. id',$subconId);
+            $allProducts = $allProducts->where('sc.id',$subconId);
+        }
+        if ($productId) {
+            $allProducts = $allProducts->where('products.id',$productId);
         }
         $allProducts = $allProducts->orderBy('id', 'DESC')->findAll();
     

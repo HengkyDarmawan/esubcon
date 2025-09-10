@@ -13,7 +13,7 @@
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#importModal">
                         <i class="fa fa-upload"></i> Import Excel
                     </button>
-                    <a href="<?= route('transactions.downloadTemplate') ?>" class="btn btn-white btn-border btn-round">
+                    <a href="<?= base_url('files/Template-import.xlsx') ?>" class="btn btn-white btn-border btn-round">
                         <i class="fa fa-download"></i> Download Template
                     </a>
                 </div>
@@ -69,26 +69,7 @@
                         <div class="col col-stats ml-3 ml-sm-0">
                             <div class="numbers">
                                 <p class="card-category">Total POs</p>
-                                <h4 class="card-title"><?= $stats['total'] ?? 0 ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-md-3">
-            <div class="card card-stats card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-warning bubble-shadow-small">
-                                <i class="flaticon-file"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Draft</p>
-                                <h4 class="card-title"><?= $stats['draft'] ?? 0 ?></h4>
+                                <h4 class="card-title"><?= $stats['total_pos'] ?? 0 ?></h4>
                             </div>
                         </div>
                     </div>
@@ -119,14 +100,33 @@
                 <div class="card-body">
                     <div class="row align-items-center">
                         <div class="col-icon">
+                            <div class="icon-big text-center icon-warning bubble-shadow-small">
+                                <i class="flaticon-time"></i>
+                            </div>
+                        </div>
+                        <div class="col col-stats ml-3 ml-sm-0">
+                            <div class="numbers">
+                                <p class="card-category">SJ</p>
+                                <h4 class="card-title"><?= $stats['status_sj'] ?? 0 ?></h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-md-3">
+            <div class="card card-stats card-round">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-icon">
                             <div class="icon-big text-center icon-success bubble-shadow-small">
                                 <i class="flaticon-success"></i>
                             </div>
                         </div>
                         <div class="col col-stats ml-3 ml-sm-0">
                             <div class="numbers">
-                                <p class="card-category">Approved</p>
-                                <h4 class="card-title"><?= $stats['approved'] ?? 0 ?></h4>
+                                <p class="card-category">Finish</p>
+                                <h4 class="card-title"><?= $stats['status_bill'] ?? 0 ?></h4>
                             </div>
                         </div>
                     </div>
@@ -150,38 +150,23 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>PO Number</th>
-                                    <th>PR Number</th>
+                                    <th>Code</th>
+                                    <th>Date</th>
                                     <th>Vendor</th>
-                                    <th>PO Date</th>
                                     <th>Status</th>
-                                    <th>Total Amount</th>
                                     <th style="width: 15%">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($transactions as $transaction): ?>
+                                <?php foreach ($transactions as $no => $transaction): ?>
                                 <tr>
-                                    <td></td>
-                                    <td><strong><?= esc($transaction['po_number']) ?></strong></td>
-                                    <td><?= esc($transaction['pr_number']) ?></td>
-                                    <td><?= esc($transaction['buyer_name']) ?></td>
-                                    <td><?= date('d/m/Y', strtotime($transaction['po_date'])) ?></td>
+                                    <td><?= $no+1 ?></td>
+                                    <td><strong><?= esc($transaction['code']) ?></strong></td>
+                                    <!-- <td><?= date('d/m/Y', strtotime($transaction['date'])) ?></td> -->
+                                    <td><?= esc($transaction['date']) ?></td>
+                                    <td><?= esc($transaction['vendor']) ?></td>
                                     <td>
-                                        <?php if ($transaction['status'] === 'draft'): ?>
-                                            <span class="badge badge-warning">Draft</span>
-                                        <?php elseif ($transaction['status'] === 'pending'): ?>
-                                            <span class="badge badge-info">Pending</span>
-                                        <?php elseif ($transaction['status'] === 'approved'): ?>
-                                            <span class="badge badge-success">Approved</span>
-                                        <?php elseif ($transaction['status'] === 'rejected'): ?>
-                                            <span class="badge badge-danger">Rejected</span>
-                                        <?php else: ?>
-                                            <span class="badge badge-secondary"><?= ucfirst($transaction['status']) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-right">
-                                        <strong><?= number_format($transaction['total_amount'] ?? 0, 0) ?></strong>
+                                        <span class="badge badge-info">Pending</span>
                                     </td>
                                     <td>
                                         <div class="form-button-action">
@@ -194,84 +179,14 @@
                                             <?php } ?>
 
                                             <?php if (user_permission('transactions.view')) { ?>
-                                                <a href="<?= route('transactions.edit', $transaction['id']) ?>" 
-                                                   class="btn btn-link btn-primary btn-lg" 
-                                                   data-original-title="Edit Transaction">
-                                                    <i class="fa fa-edit"></i>
-                                                </a>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('transactions.view')) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['po_number']) ?>')" 
+                                                        onclick="deleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
                                                         data-original-title="Remove">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('transactions.view') && $transaction['status'] !== 'cancelled' && $transaction['status'] !== 'completed') { ?>
-                                                <div class="dropdown">
-                                                    <button class="btn btn-link btn-secondary btn-lg" type="button" data-toggle="dropdown">
-                                                        <i class="fa fa-ellipsis-v"></i>
-                                                    </button>
-                                                    <div class="dropdown-menu">
-                                                        <?php if ($transaction['status'] == 'draft'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'check_stock')">
-                                                                <i class="fa fa-clock text-info"></i> check_stock
-                                                            </a>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'pending')">
-                                                                <i class="fa fa-clock text-info"></i> pending
-                                                            </a>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'rejected')">
-                                                                <i class="fa fa-clock text-info"></i> rejected
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'pending'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'check_stock')">
-                                                                <i class="fa fa-check text-success"></i> check_stock
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'check_stock'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'delivery_item_to_subcon')">
-                                                                <i class="fa fa-times text-danger"></i> delivery_item_to_subcon
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'delivery_item_to_subcon'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'item_accepted_subcon')">
-                                                                <i class="fa fa-times text-danger"></i> item_accepted_subcon
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'item_accepted_subcon'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'process_production')">
-                                                                <i class="fa fa-times text-danger"></i> process_production
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'process_production'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'delivery')">
-                                                                <i class="fa fa-times text-danger"></i> delivery
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'delivery'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'accept_delivery')">
-                                                                <i class="fa fa-times text-danger"></i> accept_delivery
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                        <?php if ($transaction['status'] == 'accept_delivery'): ?>
-                                                            <a class="dropdown-item" href="#" onclick="updateStatus(<?= $transaction['id'] ?>, 'completed')">
-                                                                <i class="fa fa-times text-danger"></i> completed
-                                                            </a>
-                                                        <?php endif; ?>
-
-                                                    </div>
-                                                </div>
-                                            <?php } ?>
+                                            
                                         </div>
                                     </td>
                                 </tr>

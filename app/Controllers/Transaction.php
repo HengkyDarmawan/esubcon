@@ -4,7 +4,10 @@ namespace App\Controllers;
 
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderDetail;
+use App\Models\Transactions;
+use App\Models\TransactionDetail;
 use App\Models\ProductModel;
+use App\Models\SubconModel;
 use App\Models\UnitModel;
 use App\Models\BomModel;
 use App\Models\MaterialModel;
@@ -19,23 +22,29 @@ class Transaction extends BaseController
 {
     protected $purchaseOrderModel;
     protected $purchaseOrderDetailModel;
+    protected $transactionModel;
+    protected $transactionDetailModel;
     protected $productModel;
     protected $unitModel;
     protected $bomModel;
     protected $materialModel;
     protected $materialOrderModel;
     protected $materialOrderDetailModel;
+    protected $subconModel;
 
     public function __construct()
     {
         $this->purchaseOrderModel = new PurchaseOrder();
         $this->purchaseOrderDetailModel = new PurchaseOrderDetail();
+        $this->transactionModel = new Transactions();
+        $this->transactionDetailModel = new TransactionDetail();
         $this->productModel = new ProductModel();
         $this->unitModel = new UnitModel();
         $this->bomModel = new BomModel();
         $this->materialModel = new MaterialModel();
         $this->materialOrderModel = new MaterialOrderModel();
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
+        $this->subconModel = new SubconModel();
     }
 
     public function index()
@@ -43,18 +52,18 @@ class Transaction extends BaseController
         $perPage = $this->request->getGet('per_page') ?? 20;
         $search = $this->request->getGet('search');
         
-        $builder = $this->purchaseOrderModel;
+        $builder = $this->transactionModel;
         
         if ($search) {
-            $builder->like('po_number', $search)
-                   ->orLike('pr_number', $search)
-                   ->orLike('buyer_name', $search);
+            $builder->like('code', $search)
+                   ->orLike('date', $search)
+                   ->orLike('name_sj', $search);
         }
         
         $transactions = $builder->orderBy('created_at', 'DESC')->paginate($perPage);
-        $pager = $this->purchaseOrderModel->pager;
+        $pager = $this->transactionModel->pager;
         
-        $stats = $this->purchaseOrderModel->getPOStats();
+        $stats = $this->transactionModel->getPOStats();
         
         return view('transactions/index', [
             'transactions' => $transactions,
@@ -113,112 +122,44 @@ class Transaction extends BaseController
     {
         $header = [];
         $details = [];
-        $rowIndex = 0;
 
         foreach ($data as $row) {
-            $rowIndex++;
-            
             if (empty(array_filter($row))) {
                 continue;
             }
 
-            if (strpos($row[0] ?? '', 'No.') !== false && strpos($row[1] ?? '', 'Tanggal') !== false) {
-                if (isset($row[2])) {
-                    $header['po_number'] = trim($row[2]);
-                }
-                if (isset($row[3])) {
-                    $header['po_date'] = $this->parseDate($row[3]);
-                }
+            if (strpos($row[0] ?? '', 'No :') !== false) {
+                $header['code'] = explode(' : ', $row[0])[1];
+                $header['vendor'] = explode('/', $row[0])[2];
                 continue;
             }
-
-            if (strpos($row[0] ?? '', 'PR No.') !== false) {
-                if (isset($row[2])) {
-                    $header['pr_number'] = trim($row[2]);
-                }
-                continue;
-            }
-
-            if (strpos($row[0] ?? '', 'Vendor') !== false) {
-                $vendorInfo = '';
-                for ($i = 1; $i < count($row); $i++) {
-                    if (!empty($row[$i])) {
-                        $vendorInfo .= $row[$i] . ' ';
-                    }
-                }
-                $header['buyer_name'] = trim($vendorInfo);
-                continue;
-            }
-
-            if (strpos($row[0] ?? '', 'Pengiriman ke') !== false || strpos($row[0] ?? '', 'Delivery to') !== false) {
-                $deliveryAddress = '';
-                for ($i = 1; $i < count($row); $i++) {
-                    if (!empty($row[$i])) {
-                        $deliveryAddress .= $row[$i] . ' ';
-                    }
-                }
-                $header['delivery_address'] = trim($deliveryAddress);
-                continue;
-            }
-
-            if (strpos($row[0] ?? '', 'Pembayaran') !== false || strpos($row[0] ?? '', 'Payment Term') !== false) {
-                if (isset($row[1])) {
-                    $header['payment_terms'] = trim($row[1]);
-                }
-                continue;
-            }
-
-            if (count($row) >= 7 && !empty($row[0])) {
-                if (stripos($row[0], 'KODE') !== false || stripos($row[1], 'NAMA') !== false) {
+            
+            if (count($row) >= 8 && !empty($row[0])) {
+                if (stripos(trim($row[0]), 'NO.') !== false) {
+                    $header['date'] = explode(' : ', trim($row[4]))[1];
                     continue;
                 }
 
-                $product = $this->productModel->where('code', trim($row[0]))->first();
+                $product = $this->productModel->where('code', trim($row[1]))->first();
 
                 if ($product) {
                     $detail = [
                         'product_id'   => $product['id'],
                         'product_code' => $product['code'],
                         'product_name' => $product['name'],
-                        'unit'         => $this->unitModel->find($product['unit_id'])['name'],
-                        'unit_id'         => $product['unit_id'],
-                        'quantity'     => $this->parseNumber($row[3] ?? 0),
-                        'delivery_schedule' => $this->parseDate($row[4] ?? ''),
-                        'price'        => $this->parseNumber($row[5] ?? 0),
-                        'total'        => $this->parseNumber($row[6] ?? 0),
-                        'stock'  => $this->checkProductStock($product['id'], $this->parseNumber($row[3] ?? 0))
+                        'description'  => $row[3],
+                        'balance'      => $this->parseNumber($row[36] ?? 0),
+                        'qty'          => $this->parseNumber($row[2] ?? 0),
+                        'total'        => $this->parseNumber($row[35] ?? 0),
+                        'detail'       => ($this->parseNumber($row[4])).'--'.($this->parseNumber($row[5])).'--'.($this->parseNumber($row[6])).'--'.($this->parseNumber($row[7])).'--'.($this->parseNumber($row[8])).'--'.($this->parseNumber($row[9])).'--'.($this->parseNumber($row[10])).'--'.($this->parseNumber($row[11])).'--'.($this->parseNumber($row[12])).'--'.($this->parseNumber($row[13])).'--'.($this->parseNumber($row[14])).'--'.($this->parseNumber($row[15])).'--'.($this->parseNumber($row[16])).'--'.($this->parseNumber($row[17])).'--'.($this->parseNumber($row[18])).'--'.($this->parseNumber($row[19])).'--'.($this->parseNumber($row[20])).'--'.($this->parseNumber($row[21])).'--'.($this->parseNumber($row[22])).'--'.($this->parseNumber($row[23])).'--'.($this->parseNumber($row[24])).'--'.($this->parseNumber($row[25])).'--'.($this->parseNumber($row[26])).'--'.($this->parseNumber($row[27])).'--'.($this->parseNumber($row[28])).'--'.($this->parseNumber($row[29])).'--'.($this->parseNumber($row[30])).'--'.($this->parseNumber($row[31])).'--'.($this->parseNumber($row[32])).'--'.($this->parseNumber($row[33])).'--'.($this->parseNumber($row[34]))
                     ];
 
-                    if ($detail['quantity'] > 0) {
+                    if ($detail['qty'] > 0) {
                         $details[] = $detail;
                     }
                 }
             }
-            
-            if (strpos($row[0] ?? '', 'Total Harga') !== false || strpos($row[0] ?? '', 'Total Price Before Tax') !== false) {
-                if (isset($row[1])) {
-                    $header['subtotal'] = $this->parseNumber($row[1]);
-                }
-            }
-
-            if (strpos($row[0] ?? '', 'P P N') !== false || strpos($row[0] ?? '', 'V A T') !== false) {
-                if (isset($row[1])) {
-                    $header['tax_amount'] = $this->parseNumber($row[1]);
-                }
-            }
-
-            if (strpos($row[0] ?? '', 'Jumlah') !== false && strpos($row[0] ?? '', 'Total') !== false) {
-                if (isset($row[1])) {
-                    $header['total_amount'] = $this->parseNumber($row[1]);
-                }
-            }
         }
-
-        $header['po_date'] = $header['po_date'] ?? date('Y-m-d');
-        $header['currency'] = $header['currency'] ?? 'IDR';
-        $header['tax_percentage'] = $header['tax_percentage'] ?? 11.00;
-        $header['status'] = 'draft';
-        $header['is_draft'] = true;
 
         return [
             'header' => $header,
@@ -310,65 +251,53 @@ class Transaction extends BaseController
             return redirect()->route('dashboard.transactions')->with('error', 'No import data found. Please import again.');
         }
 
-        $action = $this->request->getPost('action');
-        $isDraft = ($action === 'save_draft');
-
         try {
-            $this->purchaseOrderModel->transStart();
-
+            $this->transactionModel->transStart();
+            $subcon_name = str_replace('_', ' ', $importData['header']['vendor']);
+            $subcon = $this->subconModel->where('name',$subcon_name)->get()->getFirstRow();
+                
             $headerData = $importData['header'];
-            $headerData['is_draft'] = $isDraft;
-            $headerData['status'] = $isDraft ? 'draft' : 'pending';
+            $headerData['created_by'] = session()->get('user_id');
+            $headerData['updated_by'] = session()->get('user_id');
+            $headerData['name_sj'] = '0';
+            $headerData['status_sj'] = '0';
+            $headerData['status_accept_item'] = '0';
+            $headerData['status_production'] = '0';
+            $headerData['status_fg'] = '0';
+            $headerData['status_bill'] = '0';
+            $headerData['subcon_id'] = $subcon->id;
 
-            $poId = $this->purchaseOrderModel->insert($headerData);
+
+            $poId = $this->transactionModel->insert($headerData);
             
             if (!$poId) {
-                throw new \Exception('Failed to create purchase order');
+                throw new \Exception('Failed to create schedule');
             }
 
-            $needMaterialOrder = false;
-            
-            foreach ($importData['details'] as $detail) {
-                $product = $this->findOrCreateProduct($detail);
-                
-                $detailData = [
-                    'purchase_order_id' => $poId,
-                    'product_id' => $product['id'],
-                    'quantity' => $detail['quantity'],
-                    'delivery_schedule' => $detail['delivery_schedule'],
-                    'status' => 'pending'
+            $importDetail = [];
+            foreach ($importData['details'] as $value) {
+                $importDetail[] = [
+                    'transaction_id' => (int) $poId,
+                    'code'           => $value['product_code'],
+                    'qty'            => (int) $value['qty'],
+                    'description'    => $value['description'],
+                    'total'          => (int) $value['total'],
+                    'balance'        => $value['balance'],
+                    'created_by'     => (int) session()->get('user_id'),
+                    'updated_by'     => (int) session()->get('user_id'),
+                    'product_id'     => (int) $value['product_id'],
+                    'product_code'   => $value['product_code'],
+                    'product_name'   => $value['product_name'],
+                    'detail'         => $value['detail'],
                 ];
-
-                $this->purchaseOrderDetailModel->insert($detailData);
-                
-                
-                if ($detail['stock']['minus']['quantity'] > 0 && !empty($detail['stock']['minus']['materials'])) {
-                    foreach ($detail['stock']['minus']['materials'] as $material) {
-                        if ($material['minus'] > 0) {
-                            $needMaterialOrder = true;
-                            break;
-                        }
-                    }
-                }
             }
 
+            $resultInsert = $this->transactionDetailModel->insertBatch($importDetail);
             
-            if ($needMaterialOrder && !$isDraft) {
-                $this->createMaterialOrder($poId, $importData['details']);
-            }
-
-            $this->purchaseOrderModel->transComplete();
-
-            if ($this->purchaseOrderModel->transStatus() === false) {
-                throw new \Exception('Transaction failed');
-            }
-            
+            $this->transactionModel->transComplete();
             session()->remove('import_data');
 
-            $message = $isDraft ? 'Purchase Order saved as draft successfully!' : 'Purchase Order created successfully!';
-            if ($needMaterialOrder && !$isDraft) {
-                $message .= ' Material order has been created automatically.';
-            }
+            $message = 'Schedule saved successfully!';
             
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
@@ -446,20 +375,14 @@ class Transaction extends BaseController
 
     public function view($id)
     {
-        $transaction = $this->purchaseOrderModel->getPOWithDetails($id);
+        $transaction = $this->transactionModel->getWithDetails($id);
         
         if (empty($transaction)) {
             return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
         }
 
-        $materialOrders = [];
-        if ($transaction['status'] != 'draft') {
-            $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
-        }
-
         return view('transactions/view', [
-            'transaction' => $transaction,
-            'materialOrders' => $materialOrders
+            'transaction' => $transaction
         ]);
     }
 
@@ -535,19 +458,19 @@ class Transaction extends BaseController
 
     public function delete($id)
     {
-        $transaction = $this->purchaseOrderModel->find($id);
+        $transaction = $this->transactionModel->find($id);
         if (!$transaction) {
             return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
         }
 
         try {
-            $this->purchaseOrderModel->transStart();
+            $this->transactionModel->transStart();
 
-            $this->purchaseOrderDetailModel->where('purchase_order_id', $id)->delete();
+            $this->transactionDetailModel->where('transaction_id', $id)->delete();
             
-            $this->purchaseOrderModel->delete($id);
+            $this->transactionModel->delete($id);
 
-            $this->purchaseOrderModel->transComplete();
+            $this->transactionModel->transComplete();
 
             return redirect()->route('dashboard.transactions')->with('success', 'Transaction deleted successfully!');
 

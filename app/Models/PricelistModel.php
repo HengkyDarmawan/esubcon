@@ -12,7 +12,7 @@ class PricelistModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['price', 'start_date', 'end_date', 'name', 'code_compd', 'berat_bahan_pcs', 'harga_material_pcs_incld_waste_5', 'harga_proses_pcs', 'harga_check', 'harga_pack', 'harga_reject', 'oh_cost', 'total_price_per_pcs', 'grand_total_price_per_pcs'];
+    protected $allowedFields    = ['price', 'start_date', 'end_date', 'code', 'subcon_id' , 'code_compd', 'berat_bahan_pcs', 'harga_material_pcs_incld_waste_5', 'harga_proses_pcs', 'harga_check', 'harga_pack', 'harga_reject', 'oh_cost', 'total_price_per_pcs', 'grand_total_price_per_pcs'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
@@ -35,7 +35,7 @@ class PricelistModel extends Model
 
     // Callbacks
     protected $allowCallbacks = true;
-    protected $beforeInsert = ['generateCode'];
+    protected $beforeInsert = [];
     protected $afterInsert    = [];
     protected $beforeUpdate   = [];
     protected $afterUpdate    = [];

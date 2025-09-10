@@ -45,6 +45,16 @@ class Product extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         
+        $get_check = $this->productModel
+            ->getWhere([
+                'name' => $this->request->getPost('name'),
+                'subcon_id' => $this->request->getPost('subcon_id'),
+            ])
+            ->getRowArray();
+        if ($get_check) {
+            return redirect()->back()->withInput()->with('errors', ['Nama Produk tidak boleh sama per subcon']);
+        }
+        
         $data = [
             'name'         => $this->request->getPost('name'),
             'unit_id'      => $this->request->getPost('unit_id'),

@@ -19,7 +19,8 @@ class Pricelist extends BaseController
     {
         $validationRules = [
             'price'       => 'required|decimal',
-            'name'       => 'required',
+            'code'       => 'required',
+            'subcon_id'       => 'required',
             'start_date'  => 'required|valid_date[Y-m-d]',
             'end_date'    => 'required|valid_date[Y-m-d]',
             'berat_bahan_pcs'       => 'required|decimal',
@@ -37,9 +38,9 @@ class Pricelist extends BaseController
         $startDate = $this->request->getPost('start_date');
         $endDate = $this->request->getPost('end_date');
         
-        if ($endDate <= $startDate) {
-            return redirect()->back()->withInput()->with('error', 'End date must be greater than start date!');
-        }
+        // if ($endDate <= $startDate) {
+        //     return redirect()->back()->withInput()->with('error', 'End date must be greater than start date!');
+        // }
         
         // if ($this->checkDateOverlap($subconId, $startDate, $endDate)) {
         //     return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
@@ -47,7 +48,8 @@ class Pricelist extends BaseController
         
         $data = [
             'price'      => $this->request->getPost('price'),
-            'name'      => $this->request->getPost('name'),
+            'code'      => $this->request->getPost('code'),
+            'subcon_id'      => $this->request->getPost('subcon_id'),
             'start_date' => $startDate,
             'end_date'   => $endDate,
             'berat_bahan_pcs'      => $this->request->getPost('berat_bahan_pcs'),
@@ -79,7 +81,8 @@ class Pricelist extends BaseController
         
         $validationRules = [
             'price'       => 'required|decimal',
-            'name'       => 'required',
+            'code'       => 'required',
+            'subcon_id'       => 'required',
             'start_date'  => 'required|valid_date[Y-m-d]',
             'end_date'    => 'required|valid_date[Y-m-d]',
             'berat_bahan_pcs'       => 'required|decimal',
@@ -98,9 +101,9 @@ class Pricelist extends BaseController
         $startDate = $this->request->getPost('start_date');
         $endDate = $this->request->getPost('end_date');
         
-        if ($endDate <= $startDate) {
-            return redirect()->back()->withInput()->with('error', 'End date must be greater than start date!');
-        }
+        // if ($endDate <= $startDate) {
+        //     return redirect()->back()->withInput()->with('error', 'End date must be greater than start date!');
+        // }
         
         // if ($this->checkDateOverlap($subconId, $startDate, $endDate, $id)) {
         //     return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
@@ -108,7 +111,8 @@ class Pricelist extends BaseController
         
         $data = [
             'price'      => $this->request->getPost('price'),
-            'name'      => $this->request->getPost('name'),
+            'code'      => $this->request->getPost('code'),
+            'subcon_id'      => $this->request->getPost('subcon_id'),
             'start_date' => $startDate,
             'end_date'   => $endDate,
             'berat_bahan_pcs'      => $this->request->getPost('berat_bahan_pcs'),
