@@ -17,15 +17,7 @@ class AddColumnsToTransactions2 extends Migration
                 'type'       => 'VARCHAR',
                 'constraint' => 150,
             ],
-            'product_id' => [
-                'type'       => 'INT',
-                'unsigned' => true,
-            ],
-            'product_code' => [
-                'type'       => 'INT',
-                'unsigned' => true,
-            ],
-            'product_name' => [
+            'subcon_id' => [
                 'type'       => 'INT',
                 'unsigned' => true,
             ],
@@ -84,6 +76,18 @@ class AddColumnsToTransactions2 extends Migration
                 'constraint' => 500,
                 'unsigned' => true,
             ],
+            'product_id' => [
+                'type'       => 'INT',
+                'unsigned' => true,
+            ],
+            'product_code' => [
+                'type'       => 'VARCHAR',
+                'constraint' => 150,
+            ],
+            'product_name' => [
+                'type'       => 'VARCHAR',
+                'constraint' => 150,
+            ],  
             'created_by' => [
                 'type'       => 'INT',
                 'unsigned' => true,
