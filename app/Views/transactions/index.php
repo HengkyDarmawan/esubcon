@@ -177,13 +177,11 @@
                                                     <i class="fa fa-eye"></i>
                                                 </a>
                                             <?php } ?>
-                                            <?php if (user_permission('transactions.material')) { ?>
-                                                <a href="<?= route('transactions.material', $transaction['id']) ?>" 
-                                                   class="btn btn-link btn-info btn-lg" 
-                                                   data-original-title="View Transaction">
-                                                    <i class="fa fa-box"></i>
-                                                </a>
-                                            <?php } ?>
+                                            <a href="<?= route('transactions.material', $transaction['id']) ?>" 
+                                               class="btn btn-link btn-info btn-lg" 
+                                               data-original-title="View Transaction">
+                                                <i class="fa fa-box"></i>
+                                            </a>
 
                                             <?php if (user_permission('transactions.view')) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
