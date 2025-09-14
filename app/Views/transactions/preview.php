@@ -156,66 +156,68 @@
                             <tbody>
                                 <?php $save = true ?>
                                 <?php foreach ($data['details'] as $index => $detail): ?>
-                                <?php 
-                                    if($detail['product_name'] == null)
-                                        $save = false;
-                                ?>
-                                <tr>
-                                    <td><?= $index + 1 ?></td>
-                                    <td><strong><?= esc($detail['product_code']) ?></strong></td>
-                                    <td>
-                                        <?php if ($detail['product_name'] == null): ?>
-                                            <span class="badge badge-danger">Product doesn't exist</span>
-                                        <?php else: ?>
-                                            <strong><?= esc($detail['product_name']) ?></strong>
-                                        <?php endif ?>
-                                    </td>
-                                    <td><strong><?= esc($detail['description']) ?></strong></td>
-                                    <td class="d-flex align-items-center">
-                                        <strong><?= number_format($detail['qty'], 0) ?></strong>
-                                        <?php if ($detail['product_name'] != null): ?>
-                                            <button type="button" class="btn btn-sm btn-warning ml-2" 
-                                                    data-toggle="modal" 
-                                                    data-target="#stockModal<?= $index ?>"
-                                                    title="View Stock Details">
-                                                <i class="fa fa-exclamation-triangle"></i>
-                                            </button>
-                                        <?php endif ?>
-                                    </td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[0], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[1], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[2], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[3], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[4], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[5], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[6], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[7], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[8], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[9], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[10], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[11], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[12], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[13], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[14], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[15], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[16], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[17], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[18], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[19], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[20], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[21], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[22], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[23], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[24], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[25], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[26], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[27], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[28], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[29], 0) ?></td>
-                                    <td><?= number_format(explode('--',$detail['detail'])[30], 0) ?></td>
-                                    <td><strong><?= number_format($detail['total'], 0) ?></strong></td>
-                                    <td><strong><?= number_format($detail['balance'], 0) ?></strong></td>
-                                </tr>
+                                    <?php if (count(explode('--',$detail['detail'])) > 0): ?> 
+                                    <?php 
+                                        if($detail['product_name'] == null)
+                                            $save = false;
+                                    ?>
+                                    <tr>
+                                        <td><?= $index + 1 ?></td>
+                                        <td><strong><?= esc($detail['product_code']) ?></strong></td>
+                                        <td>
+                                            <?php if ($detail['product_name'] == null): ?>
+                                                <span class="badge badge-danger">Product doesn't exist</span>
+                                            <?php else: ?>
+                                                <strong><?= esc($detail['product_name']) ?></strong>
+                                            <?php endif ?>
+                                        </td>
+                                        <td><strong><?= esc($detail['description']) ?></strong></td>
+                                        <td class="d-flex align-items-center">
+                                            <strong><?= number_format($detail['qty'], 0) ?></strong>
+                                            <?php if ($detail['product_name'] != null): ?>
+                                                <button type="button" class="btn btn-sm btn-warning ml-2" 
+                                                        data-toggle="modal" 
+                                                        data-target="#stockModal<?= $index ?>"
+                                                        title="View Stock Details">
+                                                    <i class="fa fa-exclamation-triangle"></i>
+                                                </button>
+                                            <?php endif ?>
+                                        </td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[0], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[1], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[2], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[3], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[4], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[5], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[6], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[7], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[8], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[9], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[10], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[11], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[12], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[13], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[14], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[15], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[16], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[17], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[18], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[19], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[20], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[21], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[22], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[23], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[24], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[25], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[26], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[27], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[28], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[29], 0) ?></td>
+                                        <td><?= number_format(explode('--',$detail['detail'])[30], 0) ?></td>
+                                        <td><strong><?= number_format($detail['total'], 0) ?></strong></td>
+                                        <td><strong><?= number_format($detail['balance'], 0) ?></strong></td>
+                                    </tr>
+                                    <?php endif ?>
                                 <?php endforeach; ?>
                             </tbody>
                         </table>
