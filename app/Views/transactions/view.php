@@ -41,18 +41,6 @@
         </div>
     <?php endif; ?>
 
-
-    <?php if (!empty($materialOrders) && $transaction['status'] !== 'draft'): ?>
-        <div class="alert alert-info alert-dismissible fade show" role="alert">
-            <h5><i class="fa fa-info-circle"></i> Material Orders Created</h5>
-            <p><strong><?= count($materialOrders) ?> material order(s) have been created for this Schdule.</strong></p>
-            <p class="mb-0">Material orders are automatically created when there is insufficient material stock to fulfill the production requirements.</p>
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
-        </div>
-    <?php endif; ?>
-
     <div class="row mt--2">
         <div class="col-md-12">
             <div class="card">
@@ -145,7 +133,15 @@
                                     <td><strong><?= esc($detail['product_code']) ?></strong></td>
                                     <td><strong><?= esc($detail['product_name']) ?></strong></td>
                                     <td><strong><?= esc($detail['description']) ?></strong></td>
-                                    <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
+                                    <td class="d-flex justify-content-center align-items-center">
+                                        <strong><?= number_format($detail['qty'], 0) ?></strong>
+                                        <button type="button" class="btn btn-sm btn-warning ml-2" 
+                                                data-toggle="modal" 
+                                                data-target="#stockModal<?= $index ?>"
+                                                title="View Stock Details">
+                                            <i class="fa fa-exclamation-triangle"></i>
+                                        </button>
+                                    </td>
                                     <td><?= number_format(explode('--',$detail['detail'])[0], 0) ?></td>
                                     <td><?= number_format(explode('--',$detail['detail'])[1], 0) ?></td>
                                     <td><?= number_format(explode('--',$detail['detail'])[2], 0) ?></td>
@@ -188,82 +184,144 @@
             </div>
         </div>
     </div>
-
-    
-    <?php if (!empty($materialOrders) && $transaction['status'] !== 'draft'): ?>
-    <!-- <div class="row">
-        <div class="col-md-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <h4 class="card-title">Related Material Orders</h4>
-                        <div>
-                            <span class="badge badge-info"><?= count($materialOrders) ?> orders</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="table-responsive">
-                        <table class="table table-striped table-hover">
-                            <thead>
-                                <tr>
-                                    <th width="5%">#</th>
-                                    <th width="15%">Order Number</th>
-                                    <th>Supplier</th>
-                                    <th width="12%">Order Date</th>
-                                    <th width="12%">Expected Delivery</th>
-                                    <th width="12%">Total Amount</th>
-                                    <th width="10%">Status</th>
-                                    <th width="8%">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($materialOrders as $index => $materialOrder): ?>
-                                <tr>
-                                    <td><?= $index + 1 ?></td>
-                                    <td><strong><?= esc($materialOrder['order_number']) ?></strong></td>
-                                    <td><?= esc($materialOrder['supplier_name'] ?? 'Not assigned') ?></td>
-                                    <td><?= date('d/m/Y', strtotime($materialOrder['order_date'])) ?></td>
-                                    <td><?= $materialOrder['expected_delivery'] ? date('d/m/Y', strtotime($materialOrder['expected_delivery'])) : 'Not specified' ?></td>
-                                    <td><?= number_format($materialOrder['total_amount'] ?? 0, 0) ?></td>
-                                    <td>
-                                        <?php if ($materialOrder['status'] === 'pending'): ?>
-                                            <span class="badge badge-warning">Pending</span>
-                                        <?php elseif ($materialOrder['status'] === 'ordered'): ?>
-                                            <span class="badge badge-info">Ordered</span>
-                                        <?php elseif ($materialOrder['status'] === 'delivered'): ?>
-                                            <span class="badge badge-success">Delivered</span>
-                                        <?php elseif ($materialOrder['status'] === 'cancelled'): ?>
-                                            <span class="badge badge-danger">Cancelled</span>
-                                        <?php else: ?>
-                                            <span class="badge badge-secondary"><?= ucfirst($materialOrder['status']) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
-                                           class="btn btn-sm btn-primary" title="View Details">
-                                            <i class="fa fa-eye"></i>
-                                        </a>
-                                        <a href="#" 
-                                           class="btn btn-sm btn-primary" title="View Details">
-                                            <i class="fa fa-eye"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div> -->
-    <?php endif; ?>
 </div>
 
 <form id="updateStatusForm" method="post" style="display: none;">
     <input type="hidden" id="statusInput" name="status">
 </form>
+
+<?php
+    $globalStock = [];
+    foreach ($transaction['details'][0]['boms'] as $idx => $mat) {
+        $globalStock[$idx] = $mat['material_quantity_real'];
+    }
+?>
+
+<?php foreach ($transaction['details'] as $index => $detail): ?>
+    <div class="modal fade" id="stockModal<?= $index ?>" tabindex="-1" role="dialog" aria-labelledby="stockModalLabel<?= $index ?>" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+            <div class="modal-content">
+                
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title mb-0" id="stockModalLabel<?= $index ?>">
+                        Stock Details - <?= esc($detail['product'] ? $detail['product']['name'] : '') ?>
+                    </h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                
+                <div class="modal-body">
+                    <div class="row">
+                        
+                        
+                        <div class="col-md-5 mb-3">
+                            <div class="card shadow-sm">
+                                <div class="card-header py-2">
+                                    <h6 class="mb-0">Product Stock Information</h6>
+                                </div>
+                                <div class="card-body p-2">
+                                    <table class="table table-sm mb-0">
+                                        <tr>
+                                            <td>Available Stock:</td>
+                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0) ?></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Required Quantity:</td>
+                                            <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
+                                        </tr>
+                                        <tr class="table-warning">
+                                            <td>Shortage:</td>
+                                            <td><strong><?= number_format((($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1, 0) ?></strong></td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        
+                        <div class="col-md-7 mb-3">
+                            <div class="card shadow-sm">
+                                <div class="card-header py-2">
+                                    <h6 class="mb-0">Material Requirements</h6>
+                                </div>
+                                <div class="card-body p-2">
+                                    <?php if (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty'] < 0): ?>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered mb-0">
+                                                <thead class="thead-light">
+                                                    <tr>
+                                                        <th>Material</th>
+                                                        <th class="text-center">Needed</th>
+                                                        <th class="text-center">Available</th>
+                                                        <th class="text-center">Shortage</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <?php foreach ($detail['boms'] as $index_bom => $material): ?>
+                                                        <?php
+                                                            $available_before = $globalStock[$index_bom];
+
+                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity_real'] * -1;
+
+                                                            $shortage = 0;
+                                                            $available_after = $available_before;
+
+                                                            if ($needed > 0) {
+                                                                if ($needed <= $available_before) {
+                                                                    $available_after = $available_before - $needed;
+                                                                } else {
+                                                                    $shortage = $needed - $available_before;
+                                                                    $available_after = 0;
+                                                                }
+                                                            }
+
+                                                            $globalStock[$index_bom] = $available_after;
+                                                        ?>
+                                                        <tr>
+                                                            <td><?= esc($material['material_name']) ?></td>
+                                                            <td class="text-center"><?= number_format($needed, 0) ?></td>
+                                                            <td class="text-center"><?= number_format($available_before, 0) ?></td>
+                                                            <td class="text-center">
+                                                                <?php if ($shortage > 0): ?>
+                                                                    <strong class="text-danger"><?= number_format($shortage, 0) ?></strong>
+                                                                <?php else: ?>
+                                                                    <span class="text-success">-</span>
+                                                                <?php endif; ?>
+                                                            </td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    <?php else: ?>
+                                        <p class="text-muted mb-0">No BOM materials defined for this product.</p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                        <i class="fa fa-times"></i> Close
+                    </button>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+<?php endforeach ?>
+
+<?= $this->endSection() ?>
+
+<?= $this->section('styles') ?>
+    <style>
+        .modal-xl{
+            max-width:1140px
+        }
+    </style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>

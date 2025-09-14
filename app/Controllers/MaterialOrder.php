@@ -8,6 +8,7 @@ use App\Models\MaterialReceiptModel;
 use App\Models\MaterialReceiptDetailModel;
 use App\Models\MaterialModel;
 use App\Models\PurchaseOrder;
+use App\Models\Transactions;
 
 class MaterialOrder extends BaseController
 {
@@ -17,6 +18,7 @@ class MaterialOrder extends BaseController
     protected $materialReceiptDetailModel;
     protected $materialModel;
     protected $purchaseOrderModel;
+    protected $transactionModel;
 
     public function __construct()
     {
@@ -26,6 +28,7 @@ class MaterialOrder extends BaseController
         $this->materialReceiptDetailModel = new MaterialReceiptDetailModel();
         $this->materialModel = new MaterialModel();
         $this->purchaseOrderModel = new PurchaseOrder();
+        $this->transactionModel = new Transactions();
     }
 
     public function index()

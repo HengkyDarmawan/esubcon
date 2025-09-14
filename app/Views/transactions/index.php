@@ -177,6 +177,13 @@
                                                     <i class="fa fa-eye"></i>
                                                 </a>
                                             <?php } ?>
+                                            <?php if (user_permission('transactions.material')) { ?>
+                                                <a href="<?= route('transactions.material', $transaction['id']) ?>" 
+                                                   class="btn btn-link btn-info btn-lg" 
+                                                   data-original-title="View Transaction">
+                                                    <i class="fa fa-box"></i>
+                                                </a>
+                                            <?php } ?>
 
                                             <?php if (user_permission('transactions.view')) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
@@ -217,7 +224,7 @@
                             <input type="file" class="form-control-file" id="excel_file" name="excel_file" accept=".xlsx,.xls" required>
                             <small class="form-text text-muted">
                                 Upload Excel file containing purchase order data. 
-                                <a href="<?= route('transactions.downloadTemplate') ?>" target="_blank">Download template</a>
+                                <a href="<?= base_url('files/Template-import.xlsx') ?>" target="_blank">Download template</a>
                             </small>
                         </div>
                         <div class="alert alert-info">

@@ -204,7 +204,7 @@
     <div class="floating-bg bg-1"></div>
     <div class="floating-bg bg-2"></div>
     
-    <div class="container">
+    <div class="container" style="margin-top: 100px !important;">
         <div class="login-container">
             <div class="login-header">
                 <img src="<?= base_url('assets/dashboard/img/icon.svg'); ?>" width="100" alt="Logo" class="mb-3">

@@ -141,12 +141,23 @@ class Transaction extends BaseController
                 }
 
                 $product = $this->productModel->where('code', trim($row[1]))->first();
+                $boms = [];
+                if($product){
+                    $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
+                        ->join('materials', 'materials.id = boms.material_id')
+                        ->join('units', 'units.id = materials.unit_id', 'left')
+                        ->where('boms.product_id', $product['id'])
+                        ->orderBy('materials.name', 'ASC')
+                        ->findAll();
+                }
 
-                if ($product) {
+                // if ($product) {
                     $detail = [
-                        'product_id'   => $product['id'],
-                        'product_code' => $product['code'],
-                        'product_name' => $product['name'],
+                        'boms'         => $boms,
+                        'product'      => $product,
+                        'product_id'   => $product ? $product['id'] : '',
+                        'product_code' => $row[1],
+                        'product_name' => $product ? $product['name'] : '',
                         'description'  => $row[3],
                         'balance'      => $this->parseNumber($row[36] ?? 0),
                         'qty'          => $this->parseNumber($row[2] ?? 0),
@@ -154,10 +165,10 @@ class Transaction extends BaseController
                         'detail'       => ($this->parseNumber($row[4])).'--'.($this->parseNumber($row[5])).'--'.($this->parseNumber($row[6])).'--'.($this->parseNumber($row[7])).'--'.($this->parseNumber($row[8])).'--'.($this->parseNumber($row[9])).'--'.($this->parseNumber($row[10])).'--'.($this->parseNumber($row[11])).'--'.($this->parseNumber($row[12])).'--'.($this->parseNumber($row[13])).'--'.($this->parseNumber($row[14])).'--'.($this->parseNumber($row[15])).'--'.($this->parseNumber($row[16])).'--'.($this->parseNumber($row[17])).'--'.($this->parseNumber($row[18])).'--'.($this->parseNumber($row[19])).'--'.($this->parseNumber($row[20])).'--'.($this->parseNumber($row[21])).'--'.($this->parseNumber($row[22])).'--'.($this->parseNumber($row[23])).'--'.($this->parseNumber($row[24])).'--'.($this->parseNumber($row[25])).'--'.($this->parseNumber($row[26])).'--'.($this->parseNumber($row[27])).'--'.($this->parseNumber($row[28])).'--'.($this->parseNumber($row[29])).'--'.($this->parseNumber($row[30])).'--'.($this->parseNumber($row[31])).'--'.($this->parseNumber($row[32])).'--'.($this->parseNumber($row[33])).'--'.($this->parseNumber($row[34]))
                     ];
 
-                    if ($detail['qty'] > 0) {
                         $details[] = $detail;
-                    }
-                }
+                    // if ($detail['qty'] > 0) {
+                    // }
+                // }
             }
         }
 
@@ -307,49 +318,64 @@ class Transaction extends BaseController
         }
     }
 
-    protected function createMaterialOrder($purchaseOrderId, $details)
+    protected function createMaterialOrder($transactionId)
     {
-        log_message('info', 'Creating material order for PO ' . $purchaseOrderId);
-        
-        $materialNeeds = $this->materialOrderDetailModel->getMaterialNeedsByPO($purchaseOrderId);
-        
-        if (empty($materialNeeds)) {
-            return;
+        $transaction = $this->transactionModel->getWithDetails($transactionId);
+        $materialOrders = $this->materialOrderModel->getOrdersByPO($transactionId);
+
+
+        $globalStock = [];
+        foreach ($transaction['details'][0]['boms'] as $idx => $mat) {
+            $globalStock[$idx] = $mat['material_quantity_real'];
         }
 
-        
-        $materialOrderData = [
-            'purchase_order_id' => $purchaseOrderId,
-            'order_date' => date('Y-m-d'),
-            'status' => 'pending',
-            'created_by' => session()->get('user_id') ?? 1,
-            'notes' => 'Auto-generated from PO due to material shortage'
-        ];
+        foreach ($transaction['details'] as $index => $detail):
+            foreach ($detail['boms'] as $index_bom => $material):
+                $available_before = $globalStock[$index_bom];
 
-        $db = \Config\Database::connect();
+                $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity_real'] * -1;
 
-        $materialOrderId = $this->materialOrderModel->insert($materialOrderData);
-        if (!$materialOrderId) {
-            $dbError = $db->error();   
-            log_message('error', 'DB Insert Error: ' . json_encode($dbError));
-        }
+                $shortage = 0;
+                $available_after = $available_before;
 
-        
-        $totalAmount = 0;
-        foreach ($materialNeeds as $materialNeed) {
-            $detailData = [
-                'material_order_id' => $materialOrderId,
-                'material_id' => $materialNeed['material_id'],
-                'product_id' => $materialNeed['product_id'],
-                'quantity_needed' => $materialNeed['quantity_needed'],
-                'quantity_ordered' => $materialNeed['quantity_ordered'],
-                'unit_price' => 0,
-                'total_price' => 0,
-                'status' => 'pending'
-            ];
+                if ($needed > 0) {
+                    if ($needed <= $available_before) {
+                        $available_after = $available_before - $needed;
+                    } else {
+                        $shortage = $needed - $available_before;
+                        $available_after = 0;
+                    }
+                }
 
-            $this->materialOrderDetailModel->insert($detailData);
-        }
+                $globalStock[$index_bom] = $available_after;
+
+                if ($shortage > 0) {
+                    //insert
+                    $materialOrderData = [
+                        'purchase_order_id' => $transactionId,
+                        'supplier_name' => '',
+                        'supplier_contact' => '',
+                        'order_date' => date('Y-m-d'),
+                        'status' => 'pending',
+                        'created_by' => session()->get('user_id') ?? 1,
+                        'notes' => 'Auto-generated from PO due to material shortage',
+                    ];
+                    $materialOrderId = $this->materialOrderModel->insert($materialOrderData);
+
+                    $detailData = [
+                        'material_order_id' => $materialOrderId,
+                        'product_id' => $detail['product']['id'],
+                        'material_id' => $material['material_id'],
+                        'quantity_needed' => $needed,
+                        'quantity_ordered' => $shortage,
+                        'quantity_received' => 0,
+                        'total_price' => $shortage,
+                        'status' => 'pending',
+                    ];
+                    $this->materialOrderDetailModel->insert($detailData);
+                }
+            endforeach;
+        endforeach;
 
         return $materialOrderId;
     }
@@ -382,19 +408,34 @@ class Transaction extends BaseController
         }
 
         return view('transactions/view', [
-            'transaction' => $transaction
+            'transaction' => $transaction,
+        ]);
+    }
+
+    public function material($id)
+    {
+        $transaction = $this->transactionModel->getWithDetails($id);
+        $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        
+        if (empty($transaction)) {
+            return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
+        }
+
+        return view('transactions/material', [
+            'transaction' => $transaction,
+            'materialOrders' => $materialOrders,
         ]);
     }
 
     public function createMaterialOrderManual($id)
     {
-        $transaction = $this->purchaseOrderModel->find($id);
+        $transaction = $this->transactionModel->find($id);
         if (!$transaction) {
             return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
         }
 
         try {
-            $details = $this->purchaseOrderDetailModel->where('purchase_order_id', $id)->findAll();
+            $details = $this->transactionDetailModel->where('transaction_id', $id)->findAll();
             $materialOrderId = $this->createMaterialOrder($id, $details);
             
             if ($materialOrderId) {

@@ -57,6 +57,20 @@ class Transactions extends Model
         $data = $this->db->table('transactions')->where('id', $id)->get()->getFirstRow('array');
         $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
 
+        foreach ($data['details'] as $no => $value) {
+            $product = $this->db->table('products')->where('id', $value['product_id'])->get()->getFirstRow('array');
+            $boms = $this->db->table('boms')
+                ->select('boms.*, materials.id as material_id, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
+                ->join('materials', 'materials.id = boms.material_id')
+                ->join('units', 'units.id = materials.unit_id', 'left')
+                ->where('boms.product_id', $product['id'])
+                ->orderBy('materials.name', 'ASC')
+                ->get()
+                ->getResultArray();
+            $data['details'][$no]['boms'] = $boms;
+            $data['details'][$no]['product'] = $product;
+        }
+
         return $data;
     }
 

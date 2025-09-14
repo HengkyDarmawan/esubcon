@@ -79,22 +79,22 @@ class MaterialOrderDetailModel extends Model
         ]);
     }
     
-    public function getMaterialNeedsByPO($purchaseOrderId)
+    public function getMaterialNeedsByPO($transactionId)
     {
         $bomModel = new BomModel();
         $productModel = new ProductModel();
-        $purchaseOrderDetailModel = new PurchaseOrderDetail();
+        $transactionDetailModel = new transactionDetail();
         
         
-        $poDetails = $purchaseOrderDetailModel->where('purchase_order_id', $purchaseOrderId)->findAll();
+        $poDetails = $transactionDetailModel->where('transaction_id', $transactionId)->findAll();
         $materialNeeds = [];
         
         foreach ($poDetails as $poDetail) {
             $product = $productModel->find($poDetail['product_id']);
             
             
-            if ($product['quantity'] < $poDetail['quantity']) {
-                $shortage = $poDetail['quantity'] - $product['quantity'];
+            if ($product['quantity'] < $poDetail['qty']) {
+                $shortage = $poDetail['qty'] - $product['quantity'];
                 
                 
                 $bomItems = $bomModel->where('product_id', $poDetail['product_id'])->findAll();

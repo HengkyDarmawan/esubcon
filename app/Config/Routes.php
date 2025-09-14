@@ -177,6 +177,11 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'as' => 'transactions.view',
         'filter' => 'permission:transactions.view'
     ]);
+    // View transaction detail
+    $routes->get('material/(:num)', 'Transaction::material/$1', [
+        'as' => 'transactions.material',
+        'filter' => 'permission:transactions.material'
+    ]);
     
     // Edit transaction
     $routes->get('edit/(:num)', 'Transaction::edit/$1', [

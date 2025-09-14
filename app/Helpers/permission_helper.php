@@ -21,6 +21,7 @@ if (! function_exists('permission_options')) {
             'archive',
             'restore',
             'manage',
+            'material',
         ];
     }
 }

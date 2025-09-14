@@ -114,8 +114,8 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Product_code</th>
-                                    <th>Product_name</th>
+                                    <th>Product Code</th>
+                                    <th>Product Name</th>
                                     <th>Description</th>
                                     <th>Qty</th>
                                     <th>1</th>
@@ -154,13 +154,34 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                <?php $save = true ?>
                                 <?php foreach ($data['details'] as $index => $detail): ?>
+                                <?php 
+                                    if($detail['product_name'] == null)
+                                        $save = false;
+                                ?>
                                 <tr>
                                     <td><?= $index + 1 ?></td>
                                     <td><strong><?= esc($detail['product_code']) ?></strong></td>
-                                    <td><strong><?= esc($detail['product_name']) ?></strong></td>
+                                    <td>
+                                        <?php if ($detail['product_name'] == null): ?>
+                                            <span class="badge badge-danger">Product doesn't exist</span>
+                                        <?php else: ?>
+                                            <strong><?= esc($detail['product_name']) ?></strong>
+                                        <?php endif ?>
+                                    </td>
                                     <td><strong><?= esc($detail['description']) ?></strong></td>
-                                    <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
+                                    <td class="d-flex align-items-center">
+                                        <strong><?= number_format($detail['qty'], 0) ?></strong>
+                                        <?php if ($detail['product_name'] != null): ?>
+                                            <button type="button" class="btn btn-sm btn-warning ml-2" 
+                                                    data-toggle="modal" 
+                                                    data-target="#stockModal<?= $index ?>"
+                                                    title="View Stock Details">
+                                                <i class="fa fa-exclamation-triangle"></i>
+                                            </button>
+                                        <?php endif ?>
+                                    </td>
                                     <td><?= number_format(explode('--',$detail['detail'])[0], 0) ?></td>
                                     <td><?= number_format(explode('--',$detail['detail'])[1], 0) ?></td>
                                     <td><?= number_format(explode('--',$detail['detail'])[2], 0) ?></td>
@@ -207,22 +228,173 @@
     <div class="row">
         <div class="col-md-12">
             <div class="card">
-                <div class="card-body text-center">
-                    <a href="<?= route_to('transactions.cancelImport') ?>" class="btn btn-secondary btn-lg mr-3">
-                        <i class="fa fa-times"></i> Cancel
-                    </a>
-                    <form action="<?= route_to('transactions.save') ?>" method="post" class="d-inline">
-                        <input type="hidden" name="action" value="save_draft">
-                        <button type="submit" class="btn btn-info btn-lg">
-                            <i class="fa fa-save"></i> Save
-                        </button>
-                    </form>
-                </div>
+                <?php if ($save == true): ?>
+                    <div class="card-body text-center">
+                        <a href="<?= route_to('transactions.cancelImport') ?>" class="btn btn-secondary btn-lg mr-3">
+                            <i class="fa fa-times"></i> Cancel
+                        </a>
+                        <form action="<?= route_to('transactions.save') ?>" method="post" class="d-inline">
+                            <input type="hidden" name="action" value="save_draft">
+                            <button type="submit" class="btn btn-info btn-lg">
+                                <i class="fa fa-save"></i> Save
+                            </button>
+                        </form>
+                    </div>
+                <?php else: ?>
+                    <div class="card-body text-center">
+                        <div class="alert alert-danger text-danger font-weight-bold h3">
+                            There is a missing product
+                        </div>
+                        <a href="<?= route_to('transactions.cancelImport') ?>" class="btn btn-secondary btn-lg mr-3">
+                            <i class="fa fa-times"></i> Cancel
+                        </a>
+                        <a href="<?= route_to('dashboard.products') ?>" class="btn btn-danger btn-lg mr-3">
+                            <i class="fa fa-arrow-left"></i> Go to menu Product
+                        </a>
+                    </div>
+                <?php endif ?>
             </div>
         </div>
     </div>
 </div>
 
+<?php
+    $globalStock = [];
+    foreach ($data['details'][0]['boms'] as $idx => $mat) {
+        $globalStock[$idx] = $mat['material_quantity_real'];
+    }
+?>
+
+<?php foreach ($data['details'] as $index => $detail): ?>
+    <div class="modal fade" id="stockModal<?= $index ?>" tabindex="-1" role="dialog" aria-labelledby="stockModalLabel<?= $index ?>" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+            <div class="modal-content">
+                
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title mb-0" id="stockModalLabel<?= $index ?>">
+                        Stock Details - <?= esc($detail['product'] ? $detail['product']['name'] : '') ?>
+                    </h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                
+                <div class="modal-body">
+                    <div class="row">
+                        <?php  
+                            $shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+                            if ($shortage < 0) {
+                                $shortage = 0;
+                            }
+                        ?>
+                        
+                        <div class="col-md-5 mb-3">
+                            <div class="card shadow-sm">
+                                <div class="card-header py-2">
+                                    <h6 class="mb-0">Product Stock Information</h6>
+                                </div>
+                                <div class="card-body p-2">
+                                    <table class="table table-sm mb-0">
+                                        <tr>
+                                            <td>Available Stock:</td>
+                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0) ?></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Required Quantity:</td>
+                                            <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
+                                        </tr>
+                                        <tr class="table-warning">
+                                            <td>Shortage:</td>
+                                            <td><strong><?= number_format($shortage, 0) ?></strong></td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        
+                        <div class="col-md-7 mb-3">
+                            <div class="card shadow-sm">
+                                <div class="card-header py-2">
+                                    <h6 class="mb-0">Material Requirements</h6>
+                                </div>
+                                <div class="card-body p-2">
+                                    <?php if (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty'] < 0): ?>
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered mb-0">
+                                                <thead class="thead-light">
+                                                    <tr>
+                                                        <th>Material</th>
+                                                        <th class="text-center">Needed</th>
+                                                        <th class="text-center">Available</th>
+                                                        <th class="text-center">Shortage</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <?php foreach ($detail['boms'] as $index_bom => $material): ?>
+                                                        <?php
+                                                            $available_before = $globalStock[$index_bom];
+
+                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity_real'] * -1;
+
+                                                            $shortage = 0;
+                                                            $available_after = $available_before;
+
+                                                            if ($needed > 0) {
+                                                                if ($needed <= $available_before) {
+                                                                    $available_after = $available_before - $needed;
+                                                                } else {
+                                                                    $shortage = $needed - $available_before;
+                                                                    $available_after = 0;
+                                                                }
+                                                            }
+
+                                                            $globalStock[$index_bom] = $available_after;
+                                                        ?>
+                                                        <tr>
+                                                            <td><?= esc($material['material_name']) ?></td>
+                                                            <td class="text-center"><?= number_format($needed, 0) ?></td>
+                                                            <td class="text-center"><?= number_format($available_before, 0) ?></td>
+                                                            <td class="text-center">
+                                                                <?php if ($shortage > 0): ?>
+                                                                    <strong class="text-danger"><?= number_format($shortage, 0) ?></strong>
+                                                                <?php else: ?>
+                                                                    <span class="text-success">-</span>
+                                                                <?php endif; ?>
+                                                            </td>
+                                                        </tr>
+                                                    <?php endforeach; ?>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    <?php else: ?>
+                                        <p class="text-muted mb-0">No BOM materials defined for this product.</p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                        <i class="fa fa-times"></i> Close
+                    </button>
+                </div>
+                
+            </div>
+        </div>
+    </div>
+<?php endforeach ?>
+
+<?= $this->endSection() ?>
+
+<?= $this->section('styles') ?>
+    <style>
+        .modal-xl{
+            max-width:1140px
+        }
+    </style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>

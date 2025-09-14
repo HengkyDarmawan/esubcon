@@ -85,9 +85,25 @@ class MaterialOrderModel extends Model
     
     public function getOrdersByPO($purchaseOrderId)
     {
-        return $this->where('purchase_order_id', $purchaseOrderId)
-                   ->orderBy('created_at', 'DESC')
-                   ->findAll();
+        return $this->select("
+            material_orders.*,
+            mod.material_order_id,
+            mod.product_id,
+            mod.material_id,
+            mod.quantity_needed,
+            mod.quantity_ordered,
+            mod.quantity_received,
+            mod.total_price,
+            mod.status,
+            materials.name as material_name,
+            products.name as product_name
+            ")
+                    ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
+                    ->join('products', 'products.id = mod.product_id')
+                    ->join('materials', 'materials.id = mod.material_id')
+                    ->where('purchase_order_id', $purchaseOrderId)
+                    ->orderBy('material_orders.created_at', 'DESC')
+                    ->findAll();
     }
     
     public function getMaterialOrderStats()
