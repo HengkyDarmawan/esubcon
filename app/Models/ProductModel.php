@@ -12,7 +12,7 @@ class ProductModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['subcon_id', 'code', 'name', 'unit_id', 'parent_id', 'is_active', 'pricelist_id'];
+    protected $allowedFields    = ['subcon_id', 'code', 'name', 'unit_id', 'parent_id', 'is_active'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

@@ -316,7 +316,7 @@ class Transaction extends BaseController
             log_message('error', 'Transaction save error: ' . $e->getMessage());
             return redirect()->route('dashboard.transactions')->with('error', 'Error saving transaction: ' . $e->getMessage());
         }
-    }
+    } 
 
     protected function createMaterialOrder($transactionId)
     {
@@ -528,12 +528,12 @@ class Transaction extends BaseController
         }
 
         $status = $this->request->getPost('status');
-        $result = $this->purchaseOrderModel->updateStatus($id, $status);
+        $result = $this->transactionModel->update($id, ['status_production'=>1]);
 
         if ($result) {
-            return redirect()->back()->with('success', 'Status updated successfully!');
+            return redirect()->route('dashboard.transactions')->with('success', 'Status updated successfully!');
         } else {
-            return redirect()->back()->with('error', 'Failed to update status');
+            return redirect()->route('dashboard.transactions')->with('error', 'Failed to update status');
         }
     }
 

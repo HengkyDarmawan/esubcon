@@ -45,6 +45,7 @@ $routes->group('dashboard', [
 
     $routes->get('roles', 'Dashboard::roles', ['as' => 'dashboard.roles', 'filter' => 'permission:roles.view']);
     $routes->get('units', 'Dashboard::units', ['as' => 'dashboard.units', 'filter' => 'permission:units.view']);
+    $routes->get('schedules', 'Dashboard::schedules', ['as' => 'dashboard.schedules', 'filter' => 'permission:schedules.view']);
     $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons', 'filter' => 'permission:subcons.view']);
     $routes->get('subcon/(:any)/users', 'Dashboard::subconUsers/$1', ['as' => 'dashboard.subcon.users', 'filter' => 'permission:subcons.process']);
     $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists', 'filter' => 'permission:pricelists.view']);

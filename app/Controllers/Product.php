@@ -6,7 +6,6 @@ use App\Models\BomModel;
 use App\Models\UnitModel;
 use App\Models\ProductModel;
 use App\Models\MaterialModel;
-use App\Models\PricelistModel;
 use App\Models\SubconModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -15,7 +14,6 @@ class Product extends BaseController
 {
     protected $productModel;
     protected $unitModel;
-    protected $pricelistModel;
     protected $bomModel;
     protected $materialModel;
     protected $subconModel;
@@ -24,7 +22,6 @@ class Product extends BaseController
     {
         $this->productModel = new ProductModel();
         $this->unitModel = new UnitModel();
-        $this->pricelistModel = new PricelistModel();
         $this->bomModel = new BomModel();
         $this->materialModel = new MaterialModel();
         $this->subconModel = new SubconModel();
@@ -35,7 +32,6 @@ class Product extends BaseController
         $validationRules = [
             'name'          => 'required|min_length[3]|max_length[100]',
             'unit_id'       => 'required|numeric',
-            'pricelist_id'  => 'required|numeric',
             'parent_id'     => 'permit_empty|numeric',
             'is_active'     => 'required|in_list[0,1]',
             'subcon_id'   => 'required|numeric',
@@ -58,7 +54,6 @@ class Product extends BaseController
         $data = [
             'name'         => $this->request->getPost('name'),
             'unit_id'      => $this->request->getPost('unit_id'),
-            'pricelist_id' => $this->request->getPost('pricelist_id'),
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $this->request->getPost('subcon_id'),
@@ -83,7 +78,6 @@ class Product extends BaseController
             'code'          => 'required|min_length[3]|max_length[20]',
             'name'          => 'required|min_length[3]|max_length[100]',
             'unit_id'       => 'required|numeric',
-            'pricelist_id'  => 'required|numeric',
             'parent_id'     => 'permit_empty|numeric',
             'is_active'     => 'required|in_list[0,1]',
             'subcon_id'     => 'required|numeric',
@@ -97,7 +91,6 @@ class Product extends BaseController
             'code'         => $this->request->getPost('code'),
             'name'         => $this->request->getPost('name'),
             'unit_id'      => $this->request->getPost('unit_id'),
-            'pricelist_id' => $this->request->getPost('pricelist_id'),
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $this->request->getPost('subcon_id'),

@@ -184,6 +184,23 @@
             </div>
         </div>
     </div>
+
+    <?php if (user_permission('transactions.view') && $transaction['status_production'] == 0): ?>
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h4 class="card-title">Actions</h4>
+                    </div>
+                    <div class="card-body text-center">
+                        <button type="button" class="btn btn-info btn-lg mr-3" onclick="updateStatus(<?= $transaction['id'] ?>, 'process')">
+                            <i class="fa fa-clock"></i> Set as Process
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endif ?>
 </div>
 
 <form id="updateStatusForm" method="post" style="display: none;">
@@ -341,21 +358,21 @@ $(document).ready(function() {
 });
 
 function updateStatus(id, status) {
-    var statusTexts = {
-        'check_stock': 'Check Stock',
-        'pending': 'Pending',
-        'delivery_item_to_subcon': 'Delivery Item to Subcon',
-        'item_accepted_subcon': 'Item Accepted by Subcon',
-        'process_production': 'Process Production',
-        'delivery': 'Ready for Delivery',
-        'accept_delivery': 'Accept Delivery',
-        'completed': 'Completed',
-        'rejected': 'Rejected'
-    };
+    // var statusTexts = {
+    //     'check_stock': 'Check Stock',
+    //     'pending': 'Pending',
+    //     'delivery_item_to_subcon': 'Delivery Item to Subcon',
+    //     'item_accepted_subcon': 'Item Accepted by Subcon',
+    //     'process_production': 'Process Production',
+    //     'delivery': 'Ready for Delivery',
+    //     'accept_delivery': 'Accept Delivery',
+    //     'completed': 'Completed',
+    //     'rejected': 'Rejected'
+    // };
     
-    var statusText = statusTexts[status] || status.charAt(0).toUpperCase() + status.slice(1);
+    // var statusText = statusTexts[status] || status.charAt(0).toUpperCase() + status.slice(1);
     
-    if (confirm('Are you sure you want to update the status to ' + statusText + '?')) {
+    if (confirm('Are you sure you want to update the status to ' + status + '?')) {
         $('#updateStatusForm').attr('action', '<?= route_to('transactions.updateStatus', 0) ?>'.replace('0', id));
         $('#statusInput').val(status);
         $('#updateStatusForm').submit();

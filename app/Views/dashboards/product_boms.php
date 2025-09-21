@@ -106,7 +106,7 @@
                                     <td><?= esc($bom['material_code']) ?></td>
                                     <td><?= esc($bom['material_name']) ?></td>
                                     <td>
-                                        <span class="badge badge-primary rounded-pill"><?= number_format($bom['material_quantity'], 0, ',', '.') ?> <?= esc($bom['unit_name']) ?></span>
+                                        <span class="badge badge-primary rounded-pill"><?= $bom['material_quantity'] ?> <?= esc($bom['unit_name']) ?></span>
                                     </td>
                                     <td>
                                         <div class="form-button-action">

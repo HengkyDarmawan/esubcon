@@ -5,6 +5,7 @@ use App\Models\BomModel;
 use App\Models\MenuModel;
 use App\Models\RoleModel;
 use App\Models\UnitModel;
+use App\Models\UnitConversionModel;
 use App\Models\UserModel;
 use App\Models\SubconModel;
 use App\Models\ProductModel;
@@ -17,6 +18,8 @@ use App\Models\MenuCategoryModel;
 use App\Controllers\BaseController;
 use App\Models\RolePermissionModel;
 use App\Models\MenuCategoryDetailModel;
+use App\Models\Transactions;
+use App\Models\TransactionDetail;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Dashboard extends BaseController
@@ -27,6 +30,7 @@ class Dashboard extends BaseController
     protected $permissionModel;
     protected $rolePermissionModel;
     protected $unitModel;
+    protected $unitConversionModel;
     protected $subconModel;
     protected $subconUserModel;
     protected $pricelistModel;
@@ -36,6 +40,8 @@ class Dashboard extends BaseController
     protected $bomModel;
     protected $menuCategoryModel;
     protected $menuCategoryDetailModel;
+    protected $transactionModel;
+    protected $transactionDetailModel;
 
     public function __construct()
     {
@@ -45,6 +51,7 @@ class Dashboard extends BaseController
         $this->permissionModel     = new PermissionModel();
         $this->rolePermissionModel = new RolePermissionModel();
         $this->unitModel           = new UnitModel();
+        $this->unitConversionModel = new UnitConversionModel();
         $this->subconModel         = new SubconModel();
         $this->subconUserModel     = new SubconUserModel();
         $this->pricelistModel      = new PricelistModel();
@@ -54,6 +61,8 @@ class Dashboard extends BaseController
         $this->bomModel            = new BomModel();
         $this->menuCategoryModel   = new MenuCategoryModel();
         $this->menuCategoryDetailModel = new MenuCategoryDetailModel();
+        $this->transactionModel = new Transactions();
+        $this->transactionDetailModel = new TransactionDetail();
     }
 
     public function profile()
@@ -390,8 +399,39 @@ class Dashboard extends BaseController
     {
         $title = '- Units';
         $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
+        $unit_conversions = $this->unitConversionModel->select('unit_conversions.*')
+        ->orderBy('id', 'DESC')
+        ->findAll();
 
-        return view('dashboards/units', compact('title', 'units'));
+        return view('dashboards/units', compact('title', 'units', 'unit_conversions'));
+    }
+
+    public function schedules()
+    {
+        $title = '- Schedule';
+
+        // ----
+        $transaction_details = $this->transactionDetailModel->select('transaction_details.*, transactions.*, subcons.*')
+            ->join('transactions', 'transaction_details.transaction_id = transactions.id')
+            ->join('subcons', 'subcons.id = transactions.subcon_id', 'left');
+        if (session()->get('role') == 'penjahit') {
+            $subconUser = $this->subconUserModel->where('user_id', session()->get('user_id'))->get()->getFirstRow('array');;
+            $transaction_details = $transaction_details->where('transactions.subcon_id', $subconUser['subcon_id']);
+            // echo json_encode($subconUser);die;
+        }
+        $transaction_details = $transaction_details->orderBy('transaction_details.id', 'DESC')->findAll();
+
+        // ----
+        $products = $this->productModel
+        ->select('products.*')
+        ->join('transaction_details', 'transaction_details.product_id = products.id','left')
+        ->where('transaction_details.code IS NOT NULL')
+        ->groupBy('products.id')
+        ->orderBy('products.id', 'DESC')
+        ->findAll();
+
+
+        return view('dashboards/schedules', compact('title', 'transaction_details','products'));
     }
 
     public function subcons()
@@ -453,8 +493,16 @@ class Dashboard extends BaseController
                                         ->orderBy('id', 'DESC')
                                         ->findAll();
         $subcons = $this->subconModel->findAll();
+        $products = $this->productModel->select('products.*, sc.name as subcon_name')
+                                        ->join('subcons sc', 'sc.id = products.subcon_id', 'left')
+                                        ->orderBy('id', 'DESC')
+                                        ->findAll();
+        $materials = $this->materialModel->select('materials.*, sc.name as subcon_name')
+                                        ->join('subcons sc', 'sc.id = materials.subcon_id', 'left')
+                                        ->orderBy('id', 'DESC')
+                                        ->findAll();
         
-        return view('dashboards/pricelists', compact('title', 'pricelists', 'subcons'));
+        return view('dashboards/pricelists', compact('title', 'pricelists', 'subcons', 'products', 'materials'));
     }
 
     public function services()
@@ -487,9 +535,8 @@ class Dashboard extends BaseController
 
         $title = '- Products';
         $allProducts = $this->productModel
-            ->select('products.*, u.name as unit_name, pr.code as pricelist_code, pr.grand_total_price_per_pcs, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
+            ->select('products.*, u.name as unit_name, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
             ->join('units u', 'u.id = products.unit_id', 'left')
-            ->join('pricelists pr', 'pr.id = products.pricelist_id', 'left')
             ->join('products pp', 'pp.id = products.parent_id', 'left')
             ->join('subcons sc', 'sc.id = products.subcon_id', 'left');
 

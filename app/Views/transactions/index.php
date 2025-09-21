@@ -166,7 +166,11 @@
                                     <td><?= esc($transaction['date']) ?></td>
                                     <td><?= esc($transaction['vendor']) ?></td>
                                     <td>
-                                        <span class="badge badge-info">Pending</span>
+                                        <?php if ($transaction['status_production'] == 0): ?>
+                                            <span class="badge badge-info">Pending</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-warning">Process</span>
+                                        <?php endif ?>
                                     </td>
                                     <td>
                                         <div class="form-button-action">

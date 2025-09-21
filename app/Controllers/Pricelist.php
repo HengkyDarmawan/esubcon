@@ -61,6 +61,8 @@ class Pricelist extends BaseController
             'oh_cost'      => $this->request->getPost('oh_cost'),
             'total_price_per_pcs'      => $this->request->getPost('total_price_per_pcs'),
             'grand_total_price_per_pcs'      => $this->request->getPost('grand_total_price_per_pcs'),
+            'product_id'      => $this->request->getPost('product_id'),
+            'material_id'      => $this->request->getPost('material_id'),
         ];
         
         if ($this->pricelistModel->insert($data)) {
@@ -124,6 +126,8 @@ class Pricelist extends BaseController
             'oh_cost'      => $this->request->getPost('oh_cost'),
             'total_price_per_pcs'      => $this->request->getPost('total_price_per_pcs'),
             'grand_total_price_per_pcs'      => $this->request->getPost('grand_total_price_per_pcs'),
+            'product_id'      => $this->request->getPost('product_id') ? $this->request->getPost('product_id') : null,
+            'material_id'      => $this->request->getPost('material_id') ? $this->request->getPost('material_id') : null,
         ];
         
         if ($this->pricelistModel->update($id, $data)) {

@@ -103,13 +103,13 @@
                                     <td>
                                         <div class="form-button-action">
                                             <button type="button" class="btn btn-link btn-info btn-lg" 
-                                                    onclick="detailPricelist('<?= number_format($pricelist['price'], 0, ',', '.') ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= number_format($pricelist['berat_bahan_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_material_pcs_incld_waste_5'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_proses_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_check'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_pack'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_reject'], 0, ',', '.') ?>','<?= number_format($pricelist['oh_cost'], 0, ',', '.') ?>','<?= number_format($pricelist['total_price_per_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['grand_total_price_per_pcs'], 0, ',', '.') ?>')" 
+                                                    onclick="detailPricelist('<?= number_format($pricelist['price'], 0, ',', '.') ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= number_format($pricelist['berat_bahan_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_material_pcs_incld_waste_5'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_proses_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_check'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_pack'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_reject'], 0, ',', '.') ?>','<?= number_format($pricelist['oh_cost'], 0, ',', '.') ?>','<?= number_format($pricelist['total_price_per_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['grand_total_price_per_pcs'], 0, ',', '.') ?>','<?= $pricelist['product_id'] ?>','<?= $pricelist['material_id'] ?>')" 
                                                     data-original-title="Detail Pricelist">
                                                 <i class="fa fa-eye"></i>
                                             </button>
                                             <?php if (user_permission('pricelists.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editPricelist('<?= $pricelist['id'] ?>', '<?= explode('.00',$pricelist['price'])[0] ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= explode('.00',$pricelist['berat_bahan_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_material_pcs_incld_waste_5'])[0] ?>','<?= explode('.00',$pricelist['harga_proses_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_check'])[0] ?>','<?= explode('.00',$pricelist['harga_pack'])[0] ?>','<?= explode('.00',$pricelist['harga_reject'])[0] ?>','<?= explode('.00',$pricelist['oh_cost'])[0] ?>','<?= explode('.00',$pricelist['total_price_per_pcs'])[0] ?>','<?= explode('.00',$pricelist['grand_total_price_per_pcs'])[0] ?>')" 
+                                                        onclick="editPricelist('<?= $pricelist['id'] ?>', '<?= explode('.00',$pricelist['price'])[0] ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= explode('.00',$pricelist['berat_bahan_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_material_pcs_incld_waste_5'])[0] ?>','<?= explode('.00',$pricelist['harga_proses_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_check'])[0] ?>','<?= explode('.00',$pricelist['harga_pack'])[0] ?>','<?= explode('.00',$pricelist['harga_reject'])[0] ?>','<?= explode('.00',$pricelist['oh_cost'])[0] ?>','<?= explode('.00',$pricelist['total_price_per_pcs'])[0] ?>','<?= explode('.00',$pricelist['grand_total_price_per_pcs'])[0] ?>','<?= $pricelist['product_id'] ?>','<?= $pricelist['material_id'] ?>')" 
                                                         data-original-title="Edit Pricelist">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -162,6 +162,24 @@
                                 </select>
                             </div>
                             <div class="form-group">
+                                <label for="product_id">Product</label>
+                                <select class="form-control" id="product_id" name="product_id">
+                                    <option value="">Select Product</option>
+                                    <?php foreach ($products as $product): ?>
+                                        <option value="<?= $product['id'] ?>"><?= esc($product['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="material_id">Material</label>
+                                <select class="form-control" id="material_id" name="material_id">
+                                    <option value="">Select Material</option>
+                                    <?php foreach ($materials as $material): ?>
+                                        <option value="<?= $material['id'] ?>"><?= esc($material['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
                                 <label for="price">Harga Compd (Kg) </label>
                                 <input type="number" step="0.01" class="form-control" id="price" name="price" required>
                             </div>
@@ -173,6 +191,8 @@
                                 <label for="harga_material_pcs_incld_waste_5">Harga Material/Pcs Incld Waste (5%)</label>
                                 <input type="number" step="0.01" class="form-control" id="harga_material_pcs_incld_waste_5" name="harga_material_pcs_incld_waste_5" readonly>
                             </div>
+                        </div>
+                        <div class="col-sm-6">
                             <div class="form-group">
                                 <label for="harga_proses_pcs">Harga Proses/Pcs</label>
                                 <input type="number" step="0.01" class="form-control" id="harga_proses_pcs" name="harga_proses_pcs" required>
@@ -181,8 +201,6 @@
                                 <label for="harga_check">Harga Check</label>
                                 <input type="number" step="0.01" class="form-control" id="harga_check" name="harga_check" required>
                             </div>
-                        </div>
-                        <div class="col-sm-6">
                             <div class="form-group">
                                 <label for="harga_pack">Harga Pack</label>
                                 <input type="number" step="0.01" class="form-control" id="harga_pack" name="harga_pack" required>
@@ -249,6 +267,24 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
+                            <div class="form-group">
+                                <label for="edit_product_id">Product</label>
+                                <select class="form-control" id="edit_product_id" name="product_id" >
+                                    <option value="">Select Product</option>
+                                    <?php foreach ($products as $product): ?>
+                                        <option value="<?= $product['id'] ?>"><?= esc($product['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_material_id">Material</label>
+                                <select class="form-control" id="edit_material_id" name="material_id" >
+                                    <option value="">Select Material</option>
+                                    <?php foreach ($materials as $material): ?>
+                                        <option value="<?= $material['id'] ?>"><?= esc($material['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
                             <!-- <div class="form-group">
                                 <label for="edit_price">Code Compd </label>
                                 <input type="text" class="form-control" id="edit_code_compd" name="code_compd" readonly>
@@ -265,6 +301,8 @@
                                 <label for="edit_harga_material_pcs_incld_waste_5">Harga Material/Pcs Incld Waste (5%)</label>
                                 <input type="number" step="0.01" class="form-control" id="edit_harga_material_pcs_incld_waste_5" readonly>
                             </div>
+                        </div>
+                        <div class="col-sm-6">
                             <div class="form-group">
                                 <label for="edit_harga_proses_pcs">Harga Proses/Pcs</label>
                                 <input type="number" step="0.01" class="form-control" id="edit_harga_proses_pcs" name="harga_proses_pcs" required>
@@ -273,8 +311,6 @@
                                 <label for="edit_harga_check">Harga Check</label>
                                 <input type="number" step="0.01" class="form-control" id="edit_harga_check" name="harga_check" required>
                             </div>
-                        </div>
-                        <div class="col-sm-6">
                             <div class="form-group">
                                 <label for="edit_harga_pack">Harga Pack</label>
                                 <input type="number" step="0.01" class="form-control" id="edit_harga_pack" name="harga_pack" required>
@@ -465,7 +501,7 @@ $(document).ready(function() {
     // });
 });
 
-function detailPricelist(price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs) {
+function detailPricelist(price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id) {
     $('#detail_price').val(price);
     $('#detail_start_date').val(start_date);
     $('#detail_end_date').val(end_date);
@@ -481,12 +517,14 @@ function detailPricelist(price, start_date, end_date, code, subcon_id, code_comp
     $('#detail_oh_cost').val(oh_cost);
     $('#detail_total_price_per_pcs').val(total_price_per_pcs);
     $('#detail_grand_total_price_per_pcs').val(grand_total_price_per_pcs);
+    $('#detail_product_id').val(product_id);
+    $('#detail_material_id').val(material_id);
     // $('#detail_price').keyup();
     
     $('#detailPricelistModal').modal('show');
 }
 
-function editPricelist(id, price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs) {
+function editPricelist(id, price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id) {
     $('#edit_price').val(price);
     $('#edit_start_date').val(start_date);
     $('#edit_end_date').val(end_date);
@@ -502,6 +540,8 @@ function editPricelist(id, price, start_date, end_date, code, subcon_id, code_co
     $('#edit_oh_cost').val(oh_cost);
     $('#edit_total_price_per_pcs').val(total_price_per_pcs);
     $('#edit_grand_total_price_per_pcs').val(grand_total_price_per_pcs);
+    $('#edit_product_id').val(product_id);
+    $('#edit_material_id').val(material_id);
     // $('#edit_price').keyup();
     $('#editPricelistForm').attr('action', '<?= route('pricelists.update', 0) ?>/' + id);
     
