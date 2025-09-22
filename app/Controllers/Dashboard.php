@@ -411,7 +411,7 @@ class Dashboard extends BaseController
         $title = '- Schedule';
 
         // ----
-        $transaction_details = $this->transactionDetailModel->select('transaction_details.*, transactions.*, subcons.*')
+        $transaction_details = $this->transactionDetailModel->select('transaction_details.*, transaction_details.product_id as transaction_details_product_id, transactions.*, subcons.*')
             ->join('transactions', 'transaction_details.transaction_id = transactions.id')
             ->join('subcons', 'subcons.id = transactions.subcon_id', 'left');
         if (session()->get('role') == 'penjahit') {

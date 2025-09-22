@@ -121,7 +121,7 @@
                                         $balance = 0;
                                     ?>
                                     <?php foreach ($transaction_details as $index2 => $value2): ?>
-                                        <?php if ($value['id'] == $value2['product_id']): ?>
+                                        <?php if ($value['id'] == $value2['transaction_details_product_id']): ?>
                                             <?php  
                                                 $qty += $value2['qty'];
                                                 $val0 += explode('--',$value2['detail'])[0];
