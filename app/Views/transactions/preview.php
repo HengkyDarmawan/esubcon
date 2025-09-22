@@ -262,7 +262,6 @@
 $globalStock = [];
 foreach ($data['details'] as $detail) {
     foreach ($detail['boms'] as $idx => $mat) {
-        // kalau material sama, jumlahkan
         if (!isset($globalStock[$idx])) {
             $globalStock[$idx] = $mat['material_quantity_real'];
         } else {
@@ -343,7 +342,7 @@ foreach ($data['details'] as $detail) {
                                                         <?php
                                                             $available_before = $globalStock[$index_bom];
 
-                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity_real'] * -1;
+                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
 
                                                             $shortage = 0;
                                                             $available_after = $available_before;
@@ -361,11 +360,11 @@ foreach ($data['details'] as $detail) {
                                                         ?>
                                                         <tr>
                                                             <td><?= esc($material['material_name']) ?></td>
-                                                            <td class="text-center"><?= number_format($needed, 0) ?></td>
-                                                            <td class="text-center"><?= number_format($available_before, 0) ?></td>
+                                                            <td class="text-center"><?= number_format($needed, 2) ?></td>
+                                                            <td class="text-center"><?= number_format($available_before, 2) ?></td>
                                                             <td class="text-center">
                                                                 <?php if ($shortage > 0): ?>
-                                                                    <strong class="text-danger"><?= number_format($shortage, 0) ?></strong>
+                                                                    <strong class="text-danger"><?= number_format($shortage, 2) ?></strong>
                                                                 <?php else: ?>
                                                                     <span class="text-success">-</span>
                                                                 <?php endif; ?>

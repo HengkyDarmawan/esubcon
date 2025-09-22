@@ -156,9 +156,11 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="material_quantity">Quantity</label>
+                        <label class="mb-0" for="material_quantity">Quantity</label>
+                        <br>
+                        <small>for decimal use (.)</small>
                         <div class="input-group">
-                            <input type="number" step="0.01" min="0.01" class="form-control" id="material_quantity" name="material_quantity" required>
+                            <input type="text" class="form-control" id="material_quantity" name="material_quantity" required oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
                             <div class="input-group-append">
                                 <span class="input-group-text" id="unit-display">Unit</span>
                             </div>
@@ -197,9 +199,11 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="edit_material_quantity">Quantity</label>
+                        <label class="mb-0" for="edit_material_quantity">Quantity</label>
+                        <br>
+                        <small>for decimal use (.)</small>
                         <div class="input-group">
-                            <input type="number" step="0.01" min="0.01" class="form-control" id="edit_material_quantity" name="material_quantity" required>
+                            <input type="text" class="form-control" id="edit_material_quantity" name="material_quantity" required oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
                             <div class="input-group-append">
                                 <span class="input-group-text" id="edit-unit-display">Unit</span>
                             </div>

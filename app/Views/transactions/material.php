@@ -113,8 +113,8 @@
                                     <td><?= esc($materialOrder['product_name']) ?></td>
                                     <td><?= esc($materialOrder['material_name']) ?></td>
                                     <td><?= date('d/m/Y', strtotime($materialOrder['order_date'])) ?></td>
-                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 0) ?></td>
-                                    <td><?= number_format($materialOrder['quantity_ordered'] ?? 0, 0) ?></td>
+                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td>
+                                    <td><?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?></td>
                                     <td>
                                         <?php if ($materialOrder['status'] === 'pending'): ?>
                                             <span class="badge badge-warning">Pending</span>

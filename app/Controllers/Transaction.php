@@ -325,15 +325,21 @@ class Transaction extends BaseController
 
 
         $globalStock = [];
-        foreach ($transaction['details'][0]['boms'] as $idx => $mat) {
-            $globalStock[$idx] = $mat['material_quantity_real'];
+        foreach ($transaction['details'] as $detail) {
+            foreach ($detail['boms'] as $idx => $mat) {
+                if (!isset($globalStock[$idx])) {
+                    $globalStock[$idx] = $mat['material_quantity_real'];
+                } else {
+                    $globalStock[$idx] += $mat['material_quantity_real'];
+                }
+            }
         }
 
         foreach ($transaction['details'] as $index => $detail):
             foreach ($detail['boms'] as $index_bom => $material):
                 $available_before = $globalStock[$index_bom];
 
-                $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity_real'] * -1;
+                $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
 
                 $shortage = 0;
                 $available_after = $available_before;
