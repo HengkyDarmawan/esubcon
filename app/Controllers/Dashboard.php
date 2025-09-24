@@ -406,6 +406,23 @@ class Dashboard extends BaseController
         return view('dashboards/units', compact('title', 'units', 'unit_conversions'));
     }
 
+    public function unitConversions($id)
+    {
+        $title = '- Unit Conversions';
+        $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
+        $unit_conversions = $this->unitConversionModel->select('unit_conversions.*')
+        ->orderBy('id', 'DESC')
+        ->findAll();
+        
+        $unit = $this->unitModel->find($id);
+        if (!$unit) {
+            session()->setFlashdata('error', 'Unit not found!');
+            return redirect()->to(route('dashboard.units'));
+        }
+
+        return view('dashboards/unit_conversions', compact('title', 'units', 'unit_conversions', 'unit'));
+    }
+
     public function schedules()
     {
         $title = '- Schedule';
