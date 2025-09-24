@@ -95,15 +95,21 @@ class MaterialOrderModel extends Model
             mod.quantity_received,
             mod.total_price,
             mod.status,
+            mod.unit_price,
             materials.name as material_name,
-            products.name as product_name
-            ")
-                    ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
-                    ->join('products', 'products.id = mod.product_id')
-                    ->join('materials', 'materials.id = mod.material_id')
-                    ->where('purchase_order_id', $purchaseOrderId)
-                    ->orderBy('material_orders.created_at', 'DESC')
-                    ->findAll();
+            products.name as product_name,
+            products.code as product_code,
+            units.name as unit_name,
+            pricelists.total_price_per_pcs
+        ")
+        ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
+        ->join('products', 'products.id = mod.product_id')
+        ->join('pricelists', 'pricelists.product_id = mod.product_id')
+        ->join('units', 'units.id = products.unit_id')
+        ->join('materials', 'materials.id = mod.material_id')
+        ->where('purchase_order_id', $purchaseOrderId)
+        ->orderBy('material_orders.created_at', 'DESC')
+        ->findAll();
     }
     
     public function getMaterialOrderStats()

@@ -103,8 +103,10 @@ class MaterialOrder extends BaseController
         }
 
         $materialOrder = $this->materialOrderModel->find($id);
+        $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id', $id)->get()->getFirstRow('array');
+
         if (!$materialOrder) {
-            return redirect()->route('dashboard.material_orders')->with('error', 'Material order not found');
+            return redirect()->back()->with('error', 'Material order not found');
         }
 
         if ($materialOrder['status'] !== 'pending') {
@@ -112,44 +114,15 @@ class MaterialOrder extends BaseController
         }
 
         try {
-            $this->materialOrderModel->transStart();
-
-            
-            $headerData = [
-                'supplier_name' => $this->request->getPost('supplier_name'),
-                'supplier_contact' => $this->request->getPost('supplier_contact'),
-                'expected_delivery' => $this->request->getPost('expected_delivery'),
+            $this->materialOrderModel->update($id, [
                 'notes' => $this->request->getPost('notes')
-            ];
+            ]);
 
-            $this->materialOrderModel->update($id, $headerData);
+            $this->materialOrderDetailModel->update($materialOrderDetail['id'], [
+                'quantity_ordered' => $this->request->getPost('quantity_ordered')
+            ]);
 
-            
-            $detailIds = $this->request->getPost('detail_id');
-            $quantities = $this->request->getPost('quantity_ordered');
-            $unitPrices = $this->request->getPost('unit_price');
-
-            $totalAmount = 0;
-
-            for ($i = 0; $i < count($detailIds); $i++) {
-                $quantity = (float) $quantities[$i];
-                $unitPrice = (float) $unitPrices[$i];
-                $totalPrice = $quantity * $unitPrice;
-                $totalAmount += $totalPrice;
-
-                $this->materialOrderDetailModel->update($detailIds[$i], [
-                    'quantity_ordered' => $quantity,
-                    'unit_price' => $unitPrice,
-                    'total_price' => $totalPrice
-                ]);
-            }
-
-            
-            $this->materialOrderModel->update($id, ['total_amount' => $totalAmount]);
-
-            $this->materialOrderModel->transComplete();
-
-            return redirect()->route('dashboard.material_orders')->with('success', 'Material order updated successfully!');
+            return redirect()->back()->with('success', 'Material order updated successfully!');
 
         } catch (\Exception $e) {
             log_message('error', 'Material order update error: ' . $e->getMessage());

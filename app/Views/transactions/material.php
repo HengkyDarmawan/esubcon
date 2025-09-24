@@ -80,12 +80,34 @@
                     <div class="d-flex align-items-center justify-content-between">
                         <h4 class="card-title">Material Orders</h4>
                         <div>
-                            <?php if (empty($materialOrders)): ?>
-                            <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
-                                <button type="submit" class="btn btn-info" onclick="return confirm('Create material order for this purchase order?')">
-                                    <i class="fa fa-plus"></i> Generate Material Order
-                                </button>
-                            </form>
+                            <?php if ($materialOrders == null): ?>
+                                <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-info" onclick="return confirm('Create material order for this purchase order?')">
+                                        <i class="fa fa-plus"></i> Generate Draft SJ
+                                    </button>
+                                </form>
+                            <?php endif ?>
+
+                            <?php if ($materialOrders != null && ($transaction['status_sj'] == 0)): ?>
+                                <form action="<?= route('transactions.material_save', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-primary" onclick="return confirm('Create material order for this purchase order?')">
+                                        <i class="fa fa-plus"></i> Save order and Generate SJ
+                                    </button>
+                                </form>
+                            <?php endif ?>
+                            
+                            <?php if (($transaction['status_sj'] == 1)): ?>
+                                <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-danger text-white">Download SJ</a>
+                                <form action="<?= route('transactions.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-success" onclick="return confirm('Create material order for this purchase order?')">
+                                        <i class="fa fa-plus"></i> Approve SJ
+                                    </button>
+                                </form>
+                            <?php endif ?>
+                            
+                            <?php if (($transaction['status_sj'] == 2)): ?>
+                                <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="badge badge-danger text-white">Download SJ</a>
+                                <button type="button" class="badge badge-warning">Material Process Production</button>
                             <?php endif ?>
                         </div>
                     </div>
@@ -101,8 +123,11 @@
                                     <th>Material</th>
                                     <th>Order Date</th>
                                     <th>Quantity Ordered</th>
+                                    <!-- <th>Price</th>
                                     <th>Total Price</th>
-                                    <th>Status</th>
+                                    <th>Status</th> -->
+                                    <th>Catatan</th>
+                                    <th>Opsi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -113,27 +138,23 @@
                                     <td><?= esc($materialOrder['product_name']) ?></td>
                                     <td><?= esc($materialOrder['material_name']) ?></td>
                                     <td><?= date('d/m/Y', strtotime($materialOrder['order_date'])) ?></td>
-                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td>
                                     <td><?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?></td>
+                                    <!-- <td><?= number_format($materialOrder['unit_price'] ?? 0, 2) ?></td>
+                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td> -->
+                                    <td><?= ($materialOrder['notes']) ?></td>
                                     <td>
-                                        <?php if ($materialOrder['status'] === 'pending'): ?>
-                                            <span class="badge badge-warning">Pending</span>
-                                        <?php elseif ($materialOrder['status'] === 'ordered'): ?>
-                                            <span class="badge badge-info">Ordered</span>
-                                        <?php elseif ($materialOrder['status'] === 'delivered'): ?>
-                                            <span class="badge badge-success">Delivered</span>
-                                        <?php elseif ($materialOrder['status'] === 'cancelled'): ?>
-                                            <span class="badge badge-danger">Cancelled</span>
-                                        <?php else: ?>
-                                            <span class="badge badge-secondary"><?= ucfirst($materialOrder['status']) ?></span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <!-- <td>
-                                        <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
+                                        <!-- <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
                                            class="btn btn-sm btn-primary" title="View Details">
                                             <i class="fa fa-eye"></i>
-                                        </a>
-                                    </td> -->
+                                        </a> -->
+                                        <?php if ($transaction['status_sj'] == 0): ?>
+                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                    onclick="editMaterial(<?= $materialOrder['id'] ?>, '<?= esc($materialOrder['quantity_ordered']) ?>', <?= $materialOrder['unit_price'] ?>, <?= $materialOrder['total_price'] ?>, '<?= $materialOrder['notes'] ?>')" 
+                                                    data-original-title="Edit Material">
+                                                <i class="fa fa-edit"></i>
+                                            </button>
+                                        <?php endif ?>
+                                    </td>
                                 </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -145,133 +166,44 @@
     </div>
 </div>
 
-<form id="updateStatusForm" method="post" style="display: none;">
-    <input type="hidden" id="statusInput" name="status">
-</form>
-
-<?php
-    $globalStock = [];
-    foreach ($transaction['details'][0]['boms'] as $idx => $mat) {
-        $globalStock[$idx] = $mat['material_quantity_real'];
-    }
-?>
-
-<?php foreach ($transaction['details'] as $index => $detail): ?>
-    <div class="modal fade" id="stockModal<?= $index ?>" tabindex="-1" role="dialog" aria-labelledby="stockModalLabel<?= $index ?>" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+<?php if (user_permission('materials.edit')) { ?>
+    <div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
             <div class="modal-content">
-                
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title mb-0" id="stockModalLabel<?= $index ?>">
-                        Stock Details - <?= esc($detail['product'] ? $detail['product']['name'] : '') ?>
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editMaterialModalLabel">Edit Material</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                
-                <div class="modal-body">
-                    <div class="row">
-                        
-                        
-                        <div class="col-md-5 mb-3">
-                            <div class="card shadow-sm">
-                                <div class="card-header py-2">
-                                    <h6 class="mb-0">Product Stock Information</h6>
-                                </div>
-                                <div class="card-body p-2">
-                                    <table class="table table-sm mb-0">
-                                        <tr>
-                                            <td>Available Stock:</td>
-                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0) ?></strong></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Required Quantity:</td>
-                                            <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
-                                        </tr>
-                                        <tr class="table-warning">
-                                            <td>Shortage:</td>
-                                            <td><strong><?= number_format((($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1, 0) ?></strong></td>
-                                        </tr>
-                                    </table>
-                                </div>
-                            </div>
+                <form id="editMaterialForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="edit_quantity_ordered">Quantity Order</label>
+                            <input type="text" class="form-control" id="edit_quantity_ordered" name="quantity_ordered" required oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
                         </div>
-                        
-                        
-                        <div class="col-md-7 mb-3">
-                            <div class="card shadow-sm">
-                                <div class="card-header py-2">
-                                    <h6 class="mb-0">Material Requirements</h6>
-                                </div>
-                                <div class="card-body p-2">
-                                    <?php if (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty'] < 0): ?>
-                                        <div class="table-responsive">
-                                            <table class="table table-sm table-bordered mb-0">
-                                                <thead class="thead-light">
-                                                    <tr>
-                                                        <th>Material</th>
-                                                        <th class="text-center">Needed</th>
-                                                        <th class="text-center">Available</th>
-                                                        <th class="text-center">Shortage</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    <?php foreach ($detail['boms'] as $index_bom => $material): ?>
-                                                        <?php
-                                                            $available_before = $globalStock[$index_bom];
-
-                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity_real'] * -1;
-
-                                                            $shortage = 0;
-                                                            $available_after = $available_before;
-
-                                                            if ($needed > 0) {
-                                                                if ($needed <= $available_before) {
-                                                                    $available_after = $available_before - $needed;
-                                                                } else {
-                                                                    $shortage = $needed - $available_before;
-                                                                    $available_after = 0;
-                                                                }
-                                                            }
-
-                                                            $globalStock[$index_bom] = $available_after;
-                                                        ?>
-                                                        <tr>
-                                                            <td><?= esc($material['material_name']) ?></td>
-                                                            <td class="text-center"><?= number_format($needed, 0) ?></td>
-                                                            <td class="text-center"><?= number_format($available_before, 0) ?></td>
-                                                            <td class="text-center">
-                                                                <?php if ($shortage > 0): ?>
-                                                                    <strong class="text-danger"><?= number_format($shortage, 0) ?></strong>
-                                                                <?php else: ?>
-                                                                    <span class="text-success">-</span>
-                                                                <?php endif; ?>
-                                                            </td>
-                                                        </tr>
-                                                    <?php endforeach; ?>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    <?php else: ?>
-                                        <p class="text-muted mb-0">No BOM materials defined for this product.</p>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
+                        <!-- <div class="form-group">
+                            <label for="edit_unit_price">Unit Price</label>
+                            <input type="number" class="form-control" id="edit_unit_price" name="unit_price" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_total_price">Total Price</label>
+                            <input type="number" class="form-control" id="edit_total_price" name="total_price" required>
+                        </div> -->
+                        <div class="form-group">
+                            <label for="edit_notes">Note</label>
+                            <textarea class="form-control" id="edit_notes" name="notes" required></textarea>
                         </div>
                     </div>
-                </div>
-                
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
-                        <i class="fa fa-times"></i> Close
-                    </button>
-                </div>
-                
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update Material</button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
-<?php endforeach ?>
+<?php } ?>
 
 <?= $this->endSection() ?>
 
@@ -285,40 +217,45 @@
 
 <?= $this->section('scripts') ?>
 <script>
-$(document).ready(function() {
-    $('#detailsTable').DataTable({
-        order: [],
-        columnDefs: [
-            {
-                targets: 0,
-                orderable: false
-            }
-        ],
-        pageLength: 25,
-        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "All"]]
-    });
-});
+    $(document).ready(function() {
+        var table = $('#materialsTable').DataTable({
+            order: [],
+            columnDefs: [
+                {
+                    targets: 0,
+                    orderable: false
+                }
+            ]
+        });
 
-function updateStatus(id, status) {
-    var statusTexts = {
-        'check_stock': 'Check Stock',
-        'pending': 'Pending',
-        'delivery_item_to_subcon': 'Delivery Item to Subcon',
-        'item_accepted_subcon': 'Item Accepted by Subcon',
-        'process_production': 'Process Production',
-        'delivery': 'Ready for Delivery',
-        'accept_delivery': 'Accept Delivery',
-        'completed': 'Completed',
-        'rejected': 'Rejected'
-    };
-    
-    var statusText = statusTexts[status] || status.charAt(0).toUpperCase() + status.slice(1);
-    
-    if (confirm('Are you sure you want to update the status to ' + statusText + '?')) {
-        $('#updateStatusForm').attr('action', '<?= route_to('transactions.updateStatus', 0) ?>'.replace('0', id));
-        $('#statusInput').val(status);
-        $('#updateStatusForm').submit();
+        table.on('order.dt search.dt draw.dt', function() {
+            let i = 1;
+            table.column(0, {search:'applied', order:'applied', page:'current'})
+                 .nodes()
+                 .each(function(cell) {
+                     cell.innerHTML = i++;
+                 });
+        }).draw();
+    });
+
+    function editMaterial(id, quantity_ordered, unit_price, total_price, notes) {
+        $('#edit_id').val(id);
+        $('#edit_quantity_ordered').val(quantity_ordered);
+        $('#edit_unit_price').val(unit_price);
+        $('#edit_total_price').val(total_price);
+        $('#edit_notes').val(notes);
+        $('#editMaterialForm').attr('action', '<?= route('dashboard.material_orders.update', 0) ?>/' + id);
+        $('#editMaterialModal').modal('show');
     }
-}
+
+    function checkAction() {
+        setInterval(() => {
+            const button = $('.form-button-action').find('button');
+            if (button.length <= 0) {
+                $('.form-button-action').html('~');
+            }
+        }, 1000);
+    }
+    checkAction();
 </script>
 <?= $this->endSection() ?>

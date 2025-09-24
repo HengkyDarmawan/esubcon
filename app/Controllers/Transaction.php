@@ -364,7 +364,7 @@ class Transaction extends BaseController
                         'order_date' => date('Y-m-d'),
                         'status' => 'pending',
                         'created_by' => session()->get('user_id') ?? 1,
-                        'notes' => 'Auto-generated from PO due to material shortage',
+                        'notes' => '',
                     ];
                     $materialOrderId = $this->materialOrderModel->insert($materialOrderData);
 
@@ -375,6 +375,7 @@ class Transaction extends BaseController
                         'quantity_needed' => $needed,
                         'quantity_ordered' => $shortage,
                         'quantity_received' => 0,
+                        // 'unit_price' => $material['total_price_per_pcs'],
                         'total_price' => $shortage,
                         'status' => 'pending',
                     ];
@@ -431,6 +432,58 @@ class Transaction extends BaseController
             'transaction' => $transaction,
             'materialOrders' => $materialOrders,
         ]);
+    }
+
+    public function material_save($id)
+    {
+        if ($this->request->getMethod() != 'POST') {
+            return redirect()->back()->with('error', 'Invalid request method');
+        }
+
+        $transaction = $this->transactionModel->find($id);
+        if (!$transaction) {
+            return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
+        }
+
+        try {
+            $data = [
+                'status_sj' => 1,
+            ];
+
+            $this->transactionModel->update($id, $data);
+
+            return redirect()->back()->with('success', 'Surat Jalan Generated!');
+
+        } catch (\Exception $e) {
+            log_message('error', 'Surat Jalan update error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error updating Surat Jalan: ' . $e->getMessage());
+        }
+    }
+
+    public function material_approve($id)
+    {
+        if ($this->request->getMethod() != 'POST') {
+            return redirect()->back()->with('error', 'Invalid request method');
+        }
+
+        $transaction = $this->transactionModel->find($id);
+        if (!$transaction) {
+            return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
+        }
+
+        try {
+            $data = [
+                'status_sj' => 2,
+            ];
+
+            $this->transactionModel->update($id, $data);
+
+            return redirect()->back()->with('success', 'Surat Jalan Generated!');
+
+        } catch (\Exception $e) {
+            log_message('error', 'Surat Jalan update error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error updating Surat Jalan: ' . $e->getMessage());
+        }
     }
 
     public function createMaterialOrderManual($id)

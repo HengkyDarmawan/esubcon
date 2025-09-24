@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Surat Jalan</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 12px;
+      color: #111;
+      margin: 0;
+      padding: 20px;
+    }
+    h2 { margin: 0; }
+    table { border-collapse: collapse; }
+    th, td { font-size: 12px; }
+    .bordered td, .bordered th { border: 1px solid #000; }
+    .center { text-align: center; }
+    .right { text-align: right; }
+    .bold { font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <table width="100%" style="margin-bottom:10px;">
+    <tr>
+      <td width="60%">
+        <h2><?= esc($company_name ?? 'PT Contoh') ?></h2>
+        <p style="margin:2px 0; font-size:11px;">
+          <?= esc($company_address ?? 'Jl. Contoh No.1, Jakarta') ?>
+        </p>
+        <p style="margin:2px 0; font-size:11px;">
+          Telp: <?= esc($company_phone ?? '-') ?> | Email: <?= esc($company_email ?? '-') ?>
+        </p>
+      </td>
+      <td width="40%" align="right" valign="top">
+        <div style="font-size:16px; font-weight:bold;">SURAT JALAN</div>
+        <div style="font-size:12px;">No: <b><?= esc($no_surat ?? 'SJ-0001') ?></b></div>
+        <div style="font-size:12px;">Tanggal: <?= esc($tanggal ?? date('Y-m-d')) ?></div>
+        <div style="font-size:12px;">Ref: <?= esc($ref ?? '-') ?></div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- INFO PENGIRIM / PENERIMA -->
+  <table width="100%" border="1" cellspacing="0" cellpadding="4" style="margin-bottom:10px;">
+    <tr>
+      <td width="50%" valign="top">
+        <b>Pengirim</b><br>
+        <?= esc($pengirim_name ?? '-') ?><br>
+        Alamat: <?= esc($pengirim_address ?? '-') ?><br>
+        Telp: <?= esc($pengirim_phone ?? '-') ?>
+      </td>
+      <td width="50%" valign="top">
+        <b>Penerima</b><br>
+        <?= esc($penerima_name ?? '-') ?><br>
+        Alamat: <?= esc($penerima_address ?? '-') ?><br>
+        Telp: <?= esc($penerima_phone ?? '-') ?>
+      </td>
+    </tr>
+  </table>
+
+  <!-- TABEL BARANG -->
+  <table width="100%" border="1" cellspacing="0" cellpadding="6" class="bordered">
+    <thead style="background:#f3f3f3;">
+      <tr>
+        <th>No</th>
+        <th>Order Number</th>
+        <th>Nama Barang</th>
+        <th>Kode</th>
+        <th>Qty</th>
+        <th>Satuan</th>
+        <th>Keterangan</th>
+      </tr>
+    </thead>
+    <tbody>
+      <?php if (!empty($items) && is_array($items)): ?>
+        <?php foreach ($items as $i => $row): ?>
+          <tr>
+            <td class="center"><?= $i+1 ?></td>
+            <td><?= esc($row['order_number'] ?? '-') ?></td>
+            <td><?= esc($row['product_name'] ?? '-') ?></td>
+            <td><?= esc($row['product_code'] ?? '-') ?></td>
+            <td><?= esc($row['quantity_ordered'] ?? '-') ?></td>
+            <td><?= esc($row['unit_name'] ?? '-') ?></td>
+            <td><?= esc($row['notes'] ?? '-') ?></td>
+          </tr>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <tr>
+          <td class="center">1</td>
+          <td colspan="5">Tidak ada barang</td>
+        </tr>
+      <?php endif; ?>
+    </tbody>
+  </table>
+
+  <!-- CATATAN -->
+  <p style="font-size:11px; margin-top:8px;">
+    <b>Catatan:</b> <?= esc($catatan ?? 'Pastikan barang sesuai dengan surat jalan ini saat diterima.') ?>
+  </p>
+
+  <!-- TANDA TANGAN -->
+  <table width="100%" style="margin-top:40px; font-size:12px; text-align:center;">
+    <tr>
+      <td width="33%">
+        Pengirim<br><br><br><br>( <?= esc($sign_pengirim ?? '_________________') ?> )
+      </td>
+      <td width="33%">
+        Kurir<br><br><br><br>( <?= esc($sign_kurir ?? '_________________') ?> )
+      </td>
+      <td width="33%">
+        Penerima<br><br><br><br>( <?= esc($sign_penerima ?? '_________________') ?> )
+      </td>
+    </tr>
+  </table>
+
+</body>
+</html>

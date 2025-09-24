@@ -166,10 +166,12 @@
                                     <td><?= esc($transaction['date']) ?></td>
                                     <td><?= esc($transaction['vendor']) ?></td>
                                     <td>
-                                        <?php if ($transaction['status_production'] == 0): ?>
-                                            <span class="badge badge-info">Pending</span>
-                                        <?php else: ?>
-                                            <span class="badge badge-warning">Process</span>
+                                        <?php if ($transaction['status_sj'] == 0): ?>
+                                            <span class="badge badge-warning">Pending</span>
+                                        <?php elseif ($transaction['status_sj'] == 1): ?>
+                                            <span class="badge badge-info">Checking SJ</span>
+                                        <?php elseif ($transaction['status_sj'] == 2): ?>
+                                            <span class="badge badge-primary">Approve SJ</span>
                                         <?php endif ?>
                                     </td>
                                     <td>

@@ -64,7 +64,7 @@ class Transactions extends Model
                 ->join('materials', 'materials.id = boms.material_id')
                 ->join('units', 'units.id = materials.unit_id', 'left')
                 ->where('boms.product_id', $product['id'])
-                ->orderBy('materials.name', 'ASC')
+                ->orderBy('boms.id', 'ASC')
                 ->get()
                 ->getResultArray();
             $data['details'][$no]['boms'] = $boms;

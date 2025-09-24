@@ -178,11 +178,6 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'as' => 'transactions.view',
         'filter' => 'permission:transactions.view'
     ]);
-    // View transaction detail
-    $routes->get('material/(:num)', 'Transaction::material/$1', [
-        'as' => 'transactions.material',
-        'filter' => 'permission:transactions.material'
-    ]);
     
     // Edit transaction
     $routes->get('edit/(:num)', 'Transaction::edit/$1', [
@@ -230,6 +225,24 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
     $routes->get('download-template', 'Transaction::downloadTemplate', [
         'as' => 'transactions.downloadTemplate'
     ]);
+
+    // View transaction material
+    $routes->get('material/(:num)', 'Transaction::material/$1', [
+        'as' => 'transactions.material',
+        'filter' => 'permission:transactions.material'
+    ]);
+    
+    // Save transaction material
+    $routes->post('save/(:num)', 'Transaction::material_save/$1', [
+        'as' => 'transactions.material_save',
+        'filter' => 'permission:transactions.material'
+    ]);
+    
+    // Approve transaction material
+    $routes->post('approve/(:num)', 'Transaction::material_approve/$1', [
+        'as' => 'transactions.material_approve',
+        'filter' => 'permission:transactions.material'
+    ]);
 });
 
 // Material Orders Routes
@@ -252,3 +265,8 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
 
 // Additional route for manual material order creation from transaction
 $routes->post('dashboard/transactions/create-material-order/(:num)', 'Transaction::createMaterialOrderManual/$1', ['as' => 'dashboard.transactions.createMaterialOrder']);
+$routes->get('pdf/suratJalan/(:num)', 'PdfController::suratJalan/$1', ['as' => 'dashboard.transactions.download_sj']);
+
+
+
+
