@@ -44,7 +44,10 @@ $routes->group('dashboard', [
     $routes->get('menu-category/manage', 'Dashboard::menuCategoryManage', ['as' => 'dashoard.menucategories.manage', 'filter' => 'permission:menucategories.manage']);
 
     $routes->get('roles', 'Dashboard::roles', ['as' => 'dashboard.roles', 'filter' => 'permission:roles.view']);
+
     $routes->get('units', 'Dashboard::units', ['as' => 'dashboard.units', 'filter' => 'permission:units.view']);
+    $routes->get('units/(:num)/conversion', 'Dashboard::unitConversions/$1', ['as' => 'dashboard.unit.conversions', 'filter' => 'permission:units.process']);
+
     $routes->get('schedules', 'Dashboard::schedules', ['as' => 'dashboard.schedules', 'filter' => 'permission:schedules.view']);
     $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons', 'filter' => 'permission:subcons.view']);
     $routes->get('subcon/(:any)/users', 'Dashboard::subconUsers/$1', ['as' => 'dashboard.subcon.users', 'filter' => 'permission:subcons.process']);
@@ -122,6 +125,12 @@ $routes->group('unit', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Unit::create', ['as' => 'units.create', 'filter' => 'permission:units.create']);
     $routes->post('update/(:num)', 'Unit::update/$1', ['as' => 'units.update', 'filter' => 'permission:units.edit']);
     $routes->get('delete/(:num)', 'Unit::delete/$1', ['as' => 'units.delete', 'filter' => 'permission:units.delete']);
+
+    $routes->group('(:any)/conversion', function($routes) {
+        $routes->post('', 'UnitConversion::create/$1', ['as' => 'units.conversions.create', 'filter' => 'permission:units.process']);
+        $routes->post('update/(:num)', 'UnitConversion::update/$1/$2', ['as' => 'units.conversions.update', 'filter' => 'permission:units.process']);
+        $routes->get('delete/(:num)', 'UnitConversion::delete/$1/$2', ['as' => 'units.conversions.delete', 'filter' => 'permission:units.process']);
+    });
 });
 
 // Subcon

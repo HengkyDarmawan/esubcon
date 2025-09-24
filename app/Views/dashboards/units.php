@@ -67,7 +67,7 @@
                                 <tr>
                                     <th>#</th>
                                     <th>Unit Name</th>
-                                    <th style="width: 10%">Action</th>
+                                    <th style="width: 15%">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -77,6 +77,14 @@
                                     <td><?= esc($unit['name']) ?></td>
                                     <td>
                                         <div class="form-button-action">
+                                            <?php if (user_permission('units.process')) { ?>
+                                                <a href="<?= route('dashboard.unit.conversions', $unit['id']) ?>" 
+                                                   class="btn btn-link btn-info btn-lg" 
+                                                   data-original-title="Unit Conversions">
+                                                    <i class="fa fa-exchange-alt"></i>
+                                                </a>
+                                            <?php } ?>
+
                                             <?php if (user_permission('units.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="editUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')" 
