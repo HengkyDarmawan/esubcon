@@ -74,7 +74,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($Machine as $subcon): ?>
+                                <?php foreach ($machine as $subcon): ?>
                                 <tr>
                                     <td></td>
                                     <td><span class="badge badge-info"><?= esc($subcon['code']) ?></span></td>
