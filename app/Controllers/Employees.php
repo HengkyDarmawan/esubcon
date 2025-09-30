@@ -31,6 +31,8 @@ class Employees extends BaseController
             'name' => $this->request->getPost('name'),
             'position' => $this->request->getPost('position'),
             'notes' => $this->request->getPost('notes'),
+            'created_by'     => (int) session()->get('user_id'),
+            'updated_by'     => (int) session()->get('user_id'),
         ];
        
         if ($this->employeeModel->insert($data)) {

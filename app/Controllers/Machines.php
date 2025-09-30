@@ -31,6 +31,8 @@ class Machines extends BaseController
             'name' => $this->request->getPost('name'),
             'capacity' => $this->request->getPost('capacity'),
             'notes' => $this->request->getPost('notes'),
+            'created_by'     => (int) session()->get('user_id'),
+            'updated_by'     => (int) session()->get('user_id'),
         ];
        
         if ($this->machineModel->insert($data)) {
