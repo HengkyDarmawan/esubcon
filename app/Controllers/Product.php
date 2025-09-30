@@ -31,6 +31,7 @@ class Product extends BaseController
     {
         $validationRules = [
             'name'          => 'required|min_length[3]|max_length[100]',
+            'code'          => 'required|max_length[50]|is_unique[products.code]',
             'unit_id'       => 'required|numeric',
             'parent_id'     => 'permit_empty|numeric',
             'is_active'     => 'required|in_list[0,1]',
@@ -57,6 +58,7 @@ class Product extends BaseController
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $this->request->getPost('subcon_id'),
+            'code'    => $this->request->getPost('code'),
         ];
         
         if ($this->productModel->insert($data)) {
@@ -75,8 +77,8 @@ class Product extends BaseController
         }
         
         $validationRules = [
-            'code'          => 'required|min_length[3]|max_length[20]',
             'name'          => 'required|min_length[3]|max_length[100]',
+            'code'          => "required|max_length[50]|is_unique[products.code,id,$id]",
             'unit_id'       => 'required|numeric',
             'parent_id'     => 'permit_empty|numeric',
             'is_active'     => 'required|in_list[0,1]',

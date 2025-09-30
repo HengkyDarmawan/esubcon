@@ -141,7 +141,11 @@
                 <form action="<?= route('materials.create') ?>" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="name">Material Name</label>
+                            <label for="code">Code</label>
+                            <input type="text" class="form-control" id="code" name="code" placeholder="Enter Code" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="name">Name</label>
                             <input type="text" class="form-control" id="name" name="name" placeholder="Enter material name" required>
                         </div>
                         <div class="form-group">
@@ -186,7 +190,11 @@
                 <form id="editMaterialForm" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="edit_name">Material Name</label>
+                            <label for="edit_code">Code</label>
+                            <input type="text" class="form-control" id="edit_code" name="code" placeholder="Enter Code" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_name">Name</label>
                             <input type="text" class="form-control" id="edit_name" name="name" placeholder="Enter material name" required>
                         </div>
                         <div class="form-group">
@@ -265,7 +273,8 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editMaterial(id, name, unitId, subconId) {
+function editMaterial(id, code, name, unitId, subconId) {
+    $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_unit_id').val(unitId);
     $('#edit_subcon_id').val(subconId);

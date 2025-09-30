@@ -181,7 +181,11 @@
                 <form action="<?= route('products.create') ?>" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="name">Product Name</label>
+                            <label for="code">Code</label>
+                            <input type="text" class="form-control" id="code" name="code" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="name">Name</label>
                             <input type="text" class="form-control" id="name" name="name" required>
                         </div>
                         <div class="form-group">
@@ -233,11 +237,11 @@
                 <form id="editProductForm" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="edit_code">Product Code</label>
+                            <label for="edit_code">Code</label>
                             <input type="text" class="form-control" id="edit_code" name="code" required>
                         </div>
                         <div class="form-group">
-                            <label for="edit_name">Product Name</label>
+                            <label for="edit_name">Name</label>
                             <input type="text" class="form-control" id="edit_name" name="name" required>
                         </div>
                         <div class="form-group">

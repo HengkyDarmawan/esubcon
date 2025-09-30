@@ -1,0 +1,91 @@
+<?php
+namespace App\Controllers;
+use App\Models\MachineModel;
+use App\Controllers\BaseController;
+use CodeIgniter\HTTP\ResponseInterface;
+
+class Machine extends BaseController
+{
+    protected $machineModel;
+   
+    public function __construct()
+    {
+        $this->machineModel = new MachineModel();
+    }
+
+    public function create()
+    {
+        $validationRules = [
+            'code' => 'required|max_length[100]',
+            'name' => 'required|max_length[100]',
+            'capacity' => 'required',
+            'notes' => 'required',
+        ];
+       
+        if (!$this->validate($validationRules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+       
+        $data = [
+            'code' => $this->request->getPost('code'),
+            'name' => $this->request->getPost('name'),
+            'capacity' => $this->request->getPost('capacity'),
+            'notes' => $this->request->getPost('notes'),
+        ];
+       
+        if ($this->machineModel->insert($data)) {
+            addLogHistory(session()->get('user_id'), 'CREATE', 'machines');
+            return redirect()->to('/dashboard/machines')->with('success', 'Machine created successfully!');
+        } else {
+            return redirect()->back()->withInput()->with('error', 'Failed to create machine!');
+        }
+    }
+   
+    public function update($id)
+    {
+        $subcon = $this->machineModel->find($id);
+        if (!$subcon) {
+            return redirect()->to('/dashboard/machines')->with('error', 'Machine not found!');
+        }
+       
+        $validationRules = [
+            'code' => 'required|max_length[100]',
+            'name' => 'required|max_length[100]',
+            'capacity' => 'required',
+            'notes' => 'required',
+        ];
+       
+        if (!$this->validate($validationRules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+       
+        $data = [
+            'code' => $this->request->getPost('code'),
+            'name' => $this->request->getPost('name'),
+            'capacity' => $this->request->getPost('capacity'),
+            'notes' => $this->request->getPost('notes'),
+        ];
+       
+        if ($this->machineModel->update($id, $data)) {
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'machines');
+            return redirect()->to('/dashboard/machines')->with('success', 'Machine updated successfully!');
+        } else {
+            return redirect()->back()->withInput()->with('error', 'Failed to update machine!');
+        }
+    }
+   
+    public function delete($id)
+    {
+        $subcon = $this->machineModel->find($id);
+        if (!$subcon) {
+            return redirect()->to('/dashboard/machines')->with('error', 'Machine not found!');
+        }
+       
+        if ($this->machineModel->delete($id)) {
+            addLogHistory(session()->get('user_id'), 'DELETE', 'machines');
+            return redirect()->to('/dashboard/machines')->with('success', 'Machine deleted successfully!');
+        } else {
+            return redirect()->to('/dashboard/machines')->with('error', 'Failed to delete machine!');
+        }
+    }
+}

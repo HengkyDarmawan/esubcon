@@ -23,7 +23,10 @@ class MaterialOrderDetailModel extends Model
         'unit_price',
         'total_price',
         'status',
-        'notes'
+        'notes',
+        'unit1',
+        'unit2',
+        'quantity_ordered2',
     ];
     
     protected $useTimestamps = true;

@@ -24,8 +24,8 @@ class Service extends BaseController
     public function create()
     {
         $validationRules = [
-            'name' => 'required|min_length[3]|max_length[100]|is_unique[services.name]',
-            'pricelist_id' => 'required|numeric',
+            'name' => 'required|min_length[3]|max_length[100]',
+            'code' => 'required|max_length[50]|is_unique[services.code]',
             'subcon_id'   => 'required|numeric',
         ];
         
@@ -35,7 +35,7 @@ class Service extends BaseController
         
         $data = [
             'name' => $this->request->getPost('name'),
-            'pricelist_id' => $this->request->getPost('pricelist_id'),
+            'code' => $this->request->getPost('code'),
             'subcon_id' => $this->request->getPost('subcon_id'),
         ];
         
@@ -55,8 +55,8 @@ class Service extends BaseController
         }
         
         $validationRules = [
-            'name' => "required|min_length[3]|max_length[100]|is_unique[services.name,id,$id]",
-            'pricelist_id' => 'required|numeric',
+            'name' => "required|min_length[3]|max_length[100]",
+            'code' => "required|max_length[50]|is_unique[services.code,id,$id]",
             'subcon_id'     => 'required|numeric',
         ];
         
@@ -66,7 +66,7 @@ class Service extends BaseController
         
         $data = [
             'name' => $this->request->getPost('name'),
-            'pricelist_id' => $this->request->getPost('pricelist_id'),
+            'code' => $this->request->getPost('code'),
             'subcon_id' => $this->request->getPost('subcon_id'),
         ];
         

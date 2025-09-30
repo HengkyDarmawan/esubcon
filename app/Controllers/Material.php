@@ -24,6 +24,7 @@ class Material extends BaseController
     public function create()
     {
         $validationRules = [
+            'code' => 'required|max_length[50]|is_unique[materials.code]',
             'name' => 'required|max_length[50]',
             'unit_id' => 'required|integer|is_not_unique[units.id]',
             'subcon_id'   => 'required|numeric',
@@ -34,6 +35,7 @@ class Material extends BaseController
         }
         
         $data = [
+            'code' => $this->request->getPost('code'),
             'name' => $this->request->getPost('name'),
             'unit_id' => $this->request->getPost('unit_id'),
             'subcon_id' => $this->request->getPost('subcon_id'),
@@ -56,6 +58,7 @@ class Material extends BaseController
         
         $validationRules = [
             'name' => "required|max_length[50]",
+            'code' => "required|max_length[50]|is_unique[materials.code,id,$id]",
             'unit_id' => 'required|integer|is_not_unique[units.id]',
             'subcon_id'     => 'required|numeric',
         ];
@@ -64,6 +67,7 @@ class Material extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
         $data = [
+            'code' => $this->request->getPost('code'),
             'name' => $this->request->getPost('name'),
             'unit_id' => $this->request->getPost('unit_id'),
             'subcon_id' => $this->request->getPost('subcon_id'),

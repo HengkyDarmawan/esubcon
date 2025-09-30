@@ -45,6 +45,20 @@ class Pricelist extends BaseController
         // if ($this->checkDateOverlap($subconId, $startDate, $endDate)) {
         //     return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
         // }
+
+        $explode_product = explode("-", $this->request->getPost('product_id'));
+
+        $product_id = null;
+        $material_id = null;
+        $service_id = null;
+
+        if ($explode_product[0] == "product") {
+            $product_id = $explode_product[1];
+        }elseif ($explode_product[0] == "material") {
+            $material_id = $explode_product[1];
+        }elseif ($explode_product[0] == "service") {
+            $service_id = $explode_product[1];
+        }
         
         $data = [
             'price'      => $this->request->getPost('price'),
@@ -61,8 +75,9 @@ class Pricelist extends BaseController
             'oh_cost'      => $this->request->getPost('oh_cost'),
             'total_price_per_pcs'      => $this->request->getPost('total_price_per_pcs'),
             'grand_total_price_per_pcs'      => $this->request->getPost('grand_total_price_per_pcs'),
-            'product_id'      => $this->request->getPost('product_id'),
-            'material_id'      => $this->request->getPost('material_id'),
+            'product_id'      => $product_id,
+            'material_id'      => $material_id,
+            'service_id'      => $service_id,
         ];
         
         if ($this->pricelistModel->insert($data)) {
@@ -110,6 +125,20 @@ class Pricelist extends BaseController
         // if ($this->checkDateOverlap($subconId, $startDate, $endDate, $id)) {
         //     return redirect()->back()->withInput()->with('error', 'Date range conflicts with existing pricelist! Please choose different dates.');
         // }
+
+        $explode_product = explode("-", $this->request->getPost('product_id'));
+
+        $product_id = null;
+        $material_id = null;
+        $service_id = null;
+
+        if ($explode_product[0] == "product") {
+            $product_id = $explode_product[1];
+        }elseif ($explode_product[0] == "material") {
+            $material_id = $explode_product[1];
+        }elseif ($explode_product[0] == "service") {
+            $service_id = $explode_product[1];
+        }
         
         $data = [
             'price'      => $this->request->getPost('price'),
@@ -126,8 +155,9 @@ class Pricelist extends BaseController
             'oh_cost'      => $this->request->getPost('oh_cost'),
             'total_price_per_pcs'      => $this->request->getPost('total_price_per_pcs'),
             'grand_total_price_per_pcs'      => $this->request->getPost('grand_total_price_per_pcs'),
-            'product_id'      => $this->request->getPost('product_id') ? $this->request->getPost('product_id') : null,
-            'material_id'      => $this->request->getPost('material_id') ? $this->request->getPost('material_id') : null,
+            'product_id'      => $product_id,
+            'material_id'      => $material_id,
+            'service_id'      => $service_id,
         ];
         
         if ($this->pricelistModel->update($id, $data)) {

@@ -9,6 +9,8 @@ use App\Models\MaterialReceiptDetailModel;
 use App\Models\MaterialModel;
 use App\Models\PurchaseOrder;
 use App\Models\Transactions;
+use App\Models\UnitModel;
+use App\Models\UnitConversionModel;
 
 class MaterialOrder extends BaseController
 {
@@ -19,6 +21,8 @@ class MaterialOrder extends BaseController
     protected $materialModel;
     protected $purchaseOrderModel;
     protected $transactionModel;
+    protected $unitModel;
+    protected $unitConversionModel;
 
     public function __construct()
     {
@@ -29,6 +33,8 @@ class MaterialOrder extends BaseController
         $this->materialModel = new MaterialModel();
         $this->purchaseOrderModel = new PurchaseOrder();
         $this->transactionModel = new Transactions();
+        $this->unitModel = new UnitModel();
+        $this->unitConversionModel = new UnitConversionModel();
     }
 
     public function index()
@@ -109,18 +115,37 @@ class MaterialOrder extends BaseController
             return redirect()->back()->with('error', 'Material order not found');
         }
 
-        if ($materialOrder['status'] !== 'pending') {
-            return redirect()->back()->with('error', 'Only pending orders can be updated');
+        $updated_data['quantity_ordered'] = $this->request->getPost('quantity_ordered');
+
+        if ($this->request->getPost('unit2') != null) {
+            $unit1 = $this->unitModel->where('name', $this->request->getPost('unit1'))->get()->getFirstRow('array');
+            $unit2 = $this->unitModel->where('name', $this->request->getPost('unit2'))->get()->getFirstRow('array');
+
+            if ($unit1 != null && $unit2 != null) {
+                $unit_conversions = $this->unitConversionModel->where('unit_id',$unit1['id'])->where('unit_id2',$unit2['id'])->get()->getFirstRow('array');
+                if ($unit_conversions == null) {
+
+                    $unit_conversions = $this->unitConversionModel->where('unit_id',$unit2['id'])->where('unit_id2',$unit1['id'])->get()->getFirstRow('array');
+                    if ($unit_conversions == null) {
+                        return redirect()->back()->with('error', 'Unit Conversion not found');
+                    }else{
+                        $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio2'] * $unit_conversions['ratio'];
+                        $updated_data['unit2'] = $unit2['name'];
+                    }
+
+                }else{
+                    $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio'] * $unit_conversions['ratio2'];
+                    $updated_data['unit2'] = $unit2['name'];
+                }
+            }
         }
 
         try {
             $this->materialOrderModel->update($id, [
-                'notes' => $this->request->getPost('notes')
+                'notes' => $this->request->getPost('notes') ?? null
             ]);
 
-            $this->materialOrderDetailModel->update($materialOrderDetail['id'], [
-                'quantity_ordered' => $this->request->getPost('quantity_ordered')
-            ]);
+            $this->materialOrderDetailModel->update($materialOrderDetail['id'], $updated_data);
 
             return redirect()->back()->with('success', 'Material order updated successfully!');
 

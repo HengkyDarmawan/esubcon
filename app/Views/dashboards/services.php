@@ -77,8 +77,8 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Service Name</th>
-                                    <th>Pricelist</th>
+                                    <th>Code</th>
+                                    <th>Name</th>
                                     <th>Subcon</th>
                                     <th style="width: 10%">Action</th>
                                 </tr>
@@ -87,23 +87,14 @@
                                 <?php foreach ($services as $service): ?>
                                 <tr>
                                     <td></td>
-                                    <td><?= esc($service['name']) ?></td>
-                                    <td>
-                                        <?php if ($service['pricelist_name']): ?>
-                                            Rp <?= number_format($service['pricelist_name'], 0, ',', '.') ?>
-                                            <?php if ($service['subcon_name']): ?>
-                                                <br><small class="text-muted">(<?= esc($service['subcon_name']) ?>)</small>
-                                            <?php endif; ?>
-                                        <?php else: ?>
-                                            -
-                                        <?php endif; ?>
-                                    </td>
+                                    <td><?= $service['code'] ?></td>
+                                    <td><?= $service['name'] ?></td>
                                     <td><?= esc($service['subcon_name'] ?? 'No Subcon') ?></td>
                                     <td>
                                         <div class="form-button-action">
                                             <?php if (user_permission('services.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>', <?= $service['pricelist_id'] ?>,<?= $service['subcon_id'] ?>)" 
+                                                        onclick="editService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>', <?= $service['code'] ?>,<?= $service['subcon_id'] ?>)" 
                                                         data-original-title="Edit Service">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -141,17 +132,12 @@
             <form action="<?= route('services.create') ?>" method="post">
                 <div class="modal-body">
                     <div class="form-group">
-                        <label for="name">Service Name</label>
-                        <input type="text" class="form-control" id="name" name="name" required>
+                        <label for="code">Code</label>
+                        <input type="text" class="form-control" id="code" name="code" required>
                     </div>
                     <div class="form-group">
-                        <label for="pricelist_id">Pricelist</label>
-                        <select class="form-control" id="pricelist_id" name="pricelist_id" required>
-                            <option value="">Select Pricelist</option>
-                            <?php foreach ($pricelists as $pricelist): ?>
-                                <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <label for="name">Name</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
                     </div>
                     <div class="form-group">
                         <label for="subcon_id">Subcon</label>
@@ -186,17 +172,12 @@
             <form id="editServiceForm" method="post">
                 <div class="modal-body">
                     <div class="form-group">
-                        <label for="edit_name">Service Name</label>
-                        <input type="text" class="form-control" id="edit_name" name="name" required>
+                        <label for="edit_code">Code</label>
+                        <input type="text" class="form-control" id="edit_code" name="code" required>
                     </div>
                     <div class="form-group">
-                        <label for="edit_pricelist_id">Pricelist</label>
-                        <select class="form-control" id="edit_pricelist_id" name="pricelist_id" required>
-                            <option value="">Select Pricelist</option>
-                            <?php foreach ($pricelists as $pricelist): ?>
-                                <option value="<?= $pricelist['id'] ?>"><?= esc($pricelist['price']) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <label for="edit_name">Name</label>
+                        <input type="text" class="form-control" id="edit_name" name="name" required>
                     </div>
                     <div class="form-group">
                         <label for="edit_subcon_id">Subcon</label>
@@ -266,9 +247,9 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editService(id, name, pricelistId, subconId) {
+function editService(id, name, code, subconId) {
     $('#edit_name').val(name);
-    $('#edit_pricelist_id').val(pricelistId);
+    $('#edit_code').val(code);
     $('#edit_subcon_id').val(subconId);
     $('#editServiceForm').attr('action', '<?= route('services.update', 0) ?>/' + id);
     $('#editServiceModal').modal('show');

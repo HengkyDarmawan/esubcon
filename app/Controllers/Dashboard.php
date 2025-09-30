@@ -20,6 +20,8 @@ use App\Models\RolePermissionModel;
 use App\Models\MenuCategoryDetailModel;
 use App\Models\Transactions;
 use App\Models\TransactionDetail;
+use App\Models\EmployeeModel;
+use App\Models\MachineModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Dashboard extends BaseController
@@ -42,6 +44,8 @@ class Dashboard extends BaseController
     protected $menuCategoryDetailModel;
     protected $transactionModel;
     protected $transactionDetailModel;
+    protected $employeeModel;
+    protected $machineModel;
 
     public function __construct()
     {
@@ -63,6 +67,8 @@ class Dashboard extends BaseController
         $this->menuCategoryDetailModel = new MenuCategoryDetailModel();
         $this->transactionModel = new Transactions();
         $this->transactionDetailModel = new TransactionDetail();
+        $this->employeeModel = new EmployeeModel();
+        $this->machineModel = new MachineModel();
     }
 
     public function profile()
@@ -411,6 +417,8 @@ class Dashboard extends BaseController
         $title = '- Unit Conversions';
         $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
         $unit_conversions = $this->unitConversionModel->select('unit_conversions.*')
+        ->where('unit_id', $id)
+        // ->orWhere('unit_id2', $id)
         ->orderBy('id', 'DESC')
         ->findAll();
         
@@ -518,31 +526,27 @@ class Dashboard extends BaseController
                                         ->join('subcons sc', 'sc.id = materials.subcon_id', 'left')
                                         ->orderBy('id', 'DESC')
                                         ->findAll();
+        $services = $this->serviceModel->select('services.*, sc.name as subcon_name')
+                                        ->join('subcons sc', 'sc.id = services.subcon_id', 'left')
+                                        ->orderBy('id', 'DESC')
+                                        ->findAll();
         
-        return view('dashboards/pricelists', compact('title', 'pricelists', 'subcons', 'products', 'materials'));
+        return view('dashboards/pricelists', compact('title', 'pricelists', 'subcons', 'products', 'materials', 'services'));
     }
 
     public function services()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
         $title = '- Services';
-        $services = $this->serviceModel->select('services.*, pr.price as pricelist_name, sc.name as subcon_name')
-                                    ->join('pricelists pr', 'pr.id = services.pricelist_id', 'left')
+        $services = $this->serviceModel->select('services.*, sc.name as subcon_name')
                                     ->join('subcons sc', 'sc.id = services.subcon_id', 'left');
         if ($subconId) {
             $services = $services->where('sc. id',$subconId);
         }
         $services = $services->orderBy('id', 'DESC')->findAll();
-
-        $today = date('Y-m-d');
-        $pricelists = $this->pricelistModel
-            ->select('pricelists.*')
-            ->where('start_date <=', $today)
-            ->where('end_date >=', $today)
-            ->findAll();
         $subcons = $this->subconModel->findAll();
         
-        return view('dashboards/services', compact('title', 'services', 'pricelists','subcons'));
+        return view('dashboards/services', compact('title', 'services','subcons'));
     }
 
     public function products()
@@ -755,5 +759,25 @@ class Dashboard extends BaseController
         $title = '- Transactions';
         
         return view('dashboards/transactions', compact('title'));
+    }
+
+    public function employee()
+    {
+        $title = '- Employee';
+        $employee = $this->employeeModel->select('employee.*')
+        ->orderBy('id', 'DESC')
+        ->findAll();
+        
+        return view('dashboards/employee', compact('title', 'employee'));
+    }
+
+    public function machine()
+    {
+        $title = '- Machine';
+        $machine = $this->machineModel->select('machine.*')
+        ->orderBy('id', 'DESC')
+        ->findAll();
+        
+        return view('dashboards/machine', compact('title', 'machine'));
     }
 }

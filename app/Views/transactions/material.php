@@ -121,7 +121,6 @@
                                     <th>Order Number</th>
                                     <th>Product</th>
                                     <th>Material</th>
-                                    <th>Order Date</th>
                                     <th>Quantity Ordered</th>
                                     <!-- <th>Price</th>
                                     <th>Total Price</th>
@@ -134,11 +133,22 @@
                                 <?php foreach ($materialOrders as $index => $materialOrder): ?>
                                 <tr>
                                     <td><?= $index + 1 ?></td>
-                                    <td><strong><?= esc($materialOrder['order_number']) ?></strong></td>
+                                    <td>
+                                        <strong><?= esc($materialOrder['order_number']) ?></strong> 
+                                        <br> 
+                                        <?= date('d/m/Y', strtotime($materialOrder['order_date'])) ?>
+                                    </td>
                                     <td><?= esc($materialOrder['product_name']) ?></td>
                                     <td><?= esc($materialOrder['material_name']) ?></td>
-                                    <td><?= date('d/m/Y', strtotime($materialOrder['order_date'])) ?></td>
-                                    <td><?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?></td>
+                                    <td>
+                                        <?php if ($materialOrder['quantity_ordered2'] != 0): ?>
+                                            <?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?> <?= $materialOrder['unit1'] ?>
+                                            <i class="fa fa-arrow-right mx-3"></i>
+                                            <?= number_format($materialOrder['quantity_ordered2'] ?? 0, 2) ?> <?= $materialOrder['unit2'] ?>
+                                            <?php else: ?>
+                                        <?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?> <?= $materialOrder['unit1'] ?>
+                                        <?php endif ?>
+                                    </td>
                                     <!-- <td><?= number_format($materialOrder['unit_price'] ?? 0, 2) ?></td>
                                     <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td> -->
                                     <td><?= ($materialOrder['notes']) ?></td>
@@ -149,7 +159,16 @@
                                         </a> -->
                                         <?php if ($transaction['status_sj'] == 0): ?>
                                             <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="editMaterial(<?= $materialOrder['id'] ?>, '<?= esc($materialOrder['quantity_ordered']) ?>', <?= $materialOrder['unit_price'] ?>, <?= $materialOrder['total_price'] ?>, '<?= $materialOrder['notes'] ?>')" 
+                                                    onclick="editMaterial(
+                                                        <?= $materialOrder['id'] ?>, 
+                                                        <?= $materialOrder['unit_price'] ?>, 
+                                                        <?= $materialOrder['total_price'] ?>, 
+                                                        '<?= esc($materialOrder['quantity_ordered']) ?>', 
+                                                        '<?= esc($materialOrder['quantity_ordered2']) ?>', 
+                                                        '<?= esc($materialOrder['unit1']) ?>', 
+                                                        '<?= esc($materialOrder['unit2']) ?>', 
+                                                        '<?= $materialOrder['notes'] ?>'
+                                                    )" 
                                                     data-original-title="Edit Material">
                                                 <i class="fa fa-edit"></i>
                                             </button>
@@ -191,8 +210,25 @@
                             <input type="number" class="form-control" id="edit_total_price" name="total_price" required>
                         </div> -->
                         <div class="form-group">
+                            <label for="edit_unit1">Unit</label>
+                            <input type="text" class="form-control" id="edit_unit1" name="unit1" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_unit2">Conversion To Unit</label>
+                            <select class="form-control" id="edit_unit2" name="unit2">
+                                <option value="">Choose Unit</option>
+                                <?php foreach ($units as $value): ?>
+                                    <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
+                                <?php endforeach ?>
+                            </select>
+                        </div>
+                        <!-- <div class="form-group">
+                            <label for="edit_quantity_ordered2">Result Quantity Ordered</label>
+                            <select class="form-control" id="edit_quantity_ordered2" name="quantity_ordered2"></select>
+                        </div> -->
+                        <div class="form-group">
                             <label for="edit_notes">Note</label>
-                            <textarea class="form-control" id="edit_notes" name="notes" required></textarea>
+                            <textarea class="form-control" id="edit_notes" name="notes" ></textarea>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -238,11 +274,14 @@
         }).draw();
     });
 
-    function editMaterial(id, quantity_ordered, unit_price, total_price, notes) {
+    function editMaterial(id, unit_price, total_price, quantity_ordered, quantity_ordered2, unit1, unit2, notes) {
         $('#edit_id').val(id);
-        $('#edit_quantity_ordered').val(quantity_ordered);
         $('#edit_unit_price').val(unit_price);
         $('#edit_total_price').val(total_price);
+        $('#edit_quantity_ordered').val(quantity_ordered);
+        $('#edit_quantity_ordered2').val(quantity_ordered2);
+        $('#edit_unit1').val(unit1);
+        $('#edit_unit2').val(unit2);
         $('#edit_notes').val(notes);
         $('#editMaterialForm').attr('action', '<?= route('dashboard.material_orders.update', 0) ?>/' + id);
         $('#editMaterialModal').modal('show');

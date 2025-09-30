@@ -9,6 +9,7 @@ use App\Models\TransactionDetail;
 use App\Models\ProductModel;
 use App\Models\SubconModel;
 use App\Models\UnitModel;
+use App\Models\UnitConversionModel;
 use App\Models\BomModel;
 use App\Models\MaterialModel;
 use App\Models\MaterialOrderModel;
@@ -26,6 +27,7 @@ class Transaction extends BaseController
     protected $transactionDetailModel;
     protected $productModel;
     protected $unitModel;
+    protected $unitConversionModel;
     protected $bomModel;
     protected $materialModel;
     protected $materialOrderModel;
@@ -40,6 +42,7 @@ class Transaction extends BaseController
         $this->transactionDetailModel = new TransactionDetail();
         $this->productModel = new ProductModel();
         $this->unitModel = new UnitModel();
+        $this->unitConversionModel = new UnitConversionModel();
         $this->bomModel = new BomModel();
         $this->materialModel = new MaterialModel();
         $this->materialOrderModel = new MaterialOrderModel();
@@ -378,6 +381,7 @@ class Transaction extends BaseController
                         // 'unit_price' => $material['total_price_per_pcs'],
                         'total_price' => $shortage,
                         'status' => 'pending',
+                        'unit1' => $material['unit_name'],
                     ];
                     $this->materialOrderDetailModel->insert($detailData);
                 }
@@ -423,6 +427,11 @@ class Transaction extends BaseController
     {
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+
+        $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
+        $unitConversions = $this->unitConversionModel->select('unit_conversions.*')
+        ->orderBy('id', 'DESC')
+        ->findAll();
         
         if (empty($transaction)) {
             return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
@@ -431,6 +440,8 @@ class Transaction extends BaseController
         return view('transactions/material', [
             'transaction' => $transaction,
             'materialOrders' => $materialOrders,
+            'units' => $units,
+            'unitConversions' => $unitConversions,
         ]);
     }
 
