@@ -764,7 +764,7 @@ class Dashboard extends BaseController
     public function employee()
     {
         $title = '- Employee';
-        $employee = $this->employeeModel->select('employee.*')
+        $employee = $this->employeeModel->select('employees.*')
         ->orderBy('id', 'DESC')
         ->findAll();
         
@@ -774,7 +774,7 @@ class Dashboard extends BaseController
     public function machine()
     {
         $title = '- Machine';
-        $machine = $this->machineModel->select('machine.*')
+        $machine = $this->machineModel->select('machines.*')
         ->orderBy('id', 'DESC')
         ->findAll();
         
