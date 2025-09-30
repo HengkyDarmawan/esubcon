@@ -37,7 +37,7 @@ class Employees extends BaseController
        
         if ($this->employeeModel->insert($data)) {
             addLogHistory(session()->get('user_id'), 'CREATE', 'employees');
-            return redirect()->to('/dashboard/employees')->with('success', 'Employee created successfully!');
+            return redirect()->to('/dashboard/employee')->with('success', 'Employee created successfully!');
         } else {
             return redirect()->back()->withInput()->with('error', 'Failed to create employee!');
         }
@@ -47,7 +47,7 @@ class Employees extends BaseController
     {
         $subcon = $this->employeeModel->find($id);
         if (!$subcon) {
-            return redirect()->to('/dashboard/employees')->with('error', 'Employee not found!');
+            return redirect()->to('/dashboard/employee')->with('error', 'Employee not found!');
         }
        
         $validationRules = [
@@ -70,7 +70,7 @@ class Employees extends BaseController
        
         if ($this->employeeModel->update($id, $data)) {
             addLogHistory(session()->get('user_id'), 'UPDATE', 'employees');
-            return redirect()->to('/dashboard/employees')->with('success', 'Employee updated successfully!');
+            return redirect()->to('/dashboard/employee')->with('success', 'Employee updated successfully!');
         } else {
             return redirect()->back()->withInput()->with('error', 'Failed to update employee!');
         }
@@ -80,14 +80,14 @@ class Employees extends BaseController
     {
         $subcon = $this->employeeModel->find($id);
         if (!$subcon) {
-            return redirect()->to('/dashboard/employees')->with('error', 'Employee not found!');
+            return redirect()->to('/dashboard/employee')->with('error', 'Employee not found!');
         }
        
         if ($this->employeeModel->delete($id)) {
             addLogHistory(session()->get('user_id'), 'DELETE', 'employees');
-            return redirect()->to('/dashboard/employees')->with('success', 'Employee deleted successfully!');
+            return redirect()->to('/dashboard/employee')->with('success', 'Employee deleted successfully!');
         } else {
-            return redirect()->to('/dashboard/employees')->with('error', 'Failed to delete employee!');
+            return redirect()->to('/dashboard/employee')->with('error', 'Failed to delete employee!');
         }
     }
 }

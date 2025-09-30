@@ -37,7 +37,7 @@ class Machines extends BaseController
        
         if ($this->machineModel->insert($data)) {
             addLogHistory(session()->get('user_id'), 'CREATE', 'machines');
-            return redirect()->to('/dashboard/machines')->with('success', 'Machine created successfully!');
+            return redirect()->to('/dashboard/machine')->with('success', 'Machine created successfully!');
         } else {
             return redirect()->back()->withInput()->with('error', 'Failed to create machine!');
         }
@@ -47,7 +47,7 @@ class Machines extends BaseController
     {
         $subcon = $this->machineModel->find($id);
         if (!$subcon) {
-            return redirect()->to('/dashboard/machines')->with('error', 'Machine not found!');
+            return redirect()->to('/dashboard/machine')->with('error', 'Machine not found!');
         }
        
         $validationRules = [
@@ -70,7 +70,7 @@ class Machines extends BaseController
        
         if ($this->machineModel->update($id, $data)) {
             addLogHistory(session()->get('user_id'), 'UPDATE', 'machines');
-            return redirect()->to('/dashboard/machines')->with('success', 'Machine updated successfully!');
+            return redirect()->to('/dashboard/machine')->with('success', 'Machine updated successfully!');
         } else {
             return redirect()->back()->withInput()->with('error', 'Failed to update machine!');
         }
@@ -80,14 +80,14 @@ class Machines extends BaseController
     {
         $subcon = $this->machineModel->find($id);
         if (!$subcon) {
-            return redirect()->to('/dashboard/machines')->with('error', 'Machine not found!');
+            return redirect()->to('/dashboard/machine')->with('error', 'Machine not found!');
         }
        
         if ($this->machineModel->delete($id)) {
             addLogHistory(session()->get('user_id'), 'DELETE', 'machines');
-            return redirect()->to('/dashboard/machines')->with('success', 'Machine deleted successfully!');
+            return redirect()->to('/dashboard/machine')->with('success', 'Machine deleted successfully!');
         } else {
-            return redirect()->to('/dashboard/machines')->with('error', 'Failed to delete machine!');
+            return redirect()->to('/dashboard/machine')->with('error', 'Failed to delete machine!');
         }
     }
 }
