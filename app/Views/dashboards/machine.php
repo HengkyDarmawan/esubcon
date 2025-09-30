@@ -8,7 +8,7 @@
                 <h2 class="text-white pb-2 fw-bold">Machine Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage Machine</h5>
             </div>
-            <?php if (user_permission('machine.create')) { ?>
+            <?php if (user_permission('machines.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
                         <i class="fa fa-plus"></i> Add Machine
@@ -83,7 +83,7 @@
                                     <td><?= esc(substr($subcon['notes'], 0, 50)) ?><?= strlen($subcon['notes']) > 50 ? '...' : '' ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('machine.edit')) { ?>
+                                            <?php if (user_permission('machines.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['code']) ?>', '<?= esc($subcon['name']) ?>', '<?= esc($subcon['capacity']) ?>', '<?= esc($subcon['notes']) ?>')" 
                                                         data-original-title="Edit Machine">
@@ -91,7 +91,7 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('machine.delete')) { ?>
+                                            <?php if (user_permission('machines.delete')) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
                                                         onclick="deleteSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')" 
                                                         data-original-title="Remove">
@@ -111,7 +111,7 @@
     </div>
 </div>
 
-<?php if (user_permission('machine.create')) { ?>
+<?php if (user_permission('machines.create')) { ?>
     <div class="modal fade" id="addSubconModal" tabindex="-1" role="dialog" aria-labelledby="addSubconModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
@@ -121,7 +121,7 @@
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <form action="<?= route('machine.create') ?>" method="post">
+                <form action="<?= route('machines.create') ?>" method="post">
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="code">Code</label>
@@ -150,7 +150,7 @@
     </div>
 <?php } ?>
 
-<?php if (user_permission('machine.edit')) { ?>
+<?php if (user_permission('machines.edit')) { ?>
     <div class="modal fade" id="editSubconModal" tabindex="-1" role="dialog" aria-labelledby="editSubconModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
@@ -189,7 +189,7 @@
     </div>
 <?php } ?>
 
-<?php if (user_permission('machine.delete')) { ?>
+<?php if (user_permission('machines.delete')) { ?>
     <div class="modal fade" id="deleteSubconModal" tabindex="-1" role="dialog" aria-labelledby="deleteSubconModalLabel" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -242,13 +242,13 @@ function editSubcon(id, name, email, phone, address) {
     $('#edit_capacity').val(capacity);
     $('#edit_notes').val(notes);
 
-    $('#editSubconForm').attr('action', '<?= route('machine.update', 0) ?>/' + id);
+    $('#editSubconForm').attr('action', '<?= route('machines.update', 0) ?>/' + id);
     $('#editSubconModal').modal('show');
 }
 
 function deleteSubcon(id, name) {
     $('#deleteEmployeeName').text(name);
-    $('#confirmDeleteBtn').attr('href', '<?= route('machine.delete', 0) ?>/' + id);
+    $('#confirmDeleteBtn').attr('href', '<?= route('machines.delete', 0) ?>/' + id);
     $('#deleteSubconModal').modal('show');
 }
 
