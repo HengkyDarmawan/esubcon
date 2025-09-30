@@ -50,8 +50,8 @@ $routes->group('dashboard', [
 
     $routes->get('schedules', 'Dashboard::schedules', ['as' => 'dashboard.schedules', 'filter' => 'permission:schedules.view']);
     $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons', 'filter' => 'permission:subcons.view']);
-    $routes->get('machine', 'Dashboard::machine', ['as' => 'dashboard.machine', 'filter' => 'permission:machine.view']);
-    $routes->get('employee', 'Dashboard::employee', ['as' => 'dashboard.employee', 'filter' => 'permission:employee.view']);
+    $routes->get('machine', 'Dashboard::machine', ['as' => 'dashboard.machine', 'filter' => 'permission:machines.view']);
+    $routes->get('employee', 'Dashboard::employee', ['as' => 'dashboard.employee', 'filter' => 'permission:employees.view']);
     $routes->get('subcon/(:any)/users', 'Dashboard::subconUsers/$1', ['as' => 'dashboard.subcon.users', 'filter' => 'permission:subcons.process']);
     $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists', 'filter' => 'permission:pricelists.view']);
     $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services', 'filter' => 'permission:services.view']);
