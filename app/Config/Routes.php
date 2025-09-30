@@ -150,16 +150,16 @@ $routes->group('subcon', ['filter' => 'auth'], function($routes) {
 
 // machine
 $routes->group('machine', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Machines::create', ['as' => 'machines.create', 'filter' => 'permission:machines.create']);
-    $routes->post('update/(:num)', 'Machines::update/$1', ['as' => 'machines.update', 'filter' => 'permission:machines.edit']);
-    $routes->get('delete/(:num)', 'Machines::delete/$1', ['as' => 'machines.delete', 'filter' => 'permission:machines.delete']);
+    $routes->post('', 'Machines::create', ['as' => 'machine.create', 'filter' => 'permission:machines.create']);
+    $routes->post('update/(:num)', 'Machines::update/$1', ['as' => 'machine.update', 'filter' => 'permission:machines.edit']);
+    $routes->get('delete/(:num)', 'Machines::delete/$1', ['as' => 'machine.delete', 'filter' => 'permission:machines.delete']);
 });
 
 // employee
 $routes->group('employee', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Employees::create', ['as' => 'employees.create', 'filter' => 'permission:employees.create']);
-    $routes->post('update/(:num)', 'Employees::update/$1', ['as' => 'employees.update', 'filter' => 'permission:employees.edit']);
-    $routes->get('delete/(:num)', 'Employees::delete/$1', ['as' => 'employees.delete', 'filter' => 'permission:employees.delete']);
+    $routes->post('', 'Employees::create', ['as' => 'employee.create', 'filter' => 'permission:employees.create']);
+    $routes->post('update/(:num)', 'Employees::update/$1', ['as' => 'employee.update', 'filter' => 'permission:employees.edit']);
+    $routes->get('delete/(:num)', 'Employees::delete/$1', ['as' => 'employee.delete', 'filter' => 'permission:employees.delete']);
 });
 
 // Pricelist
