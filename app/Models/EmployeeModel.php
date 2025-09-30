@@ -12,7 +12,7 @@ class EmployeeModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['code', 'name', 'postion', 'notes','created_by','updated_by'];
+    protected $allowedFields    = ['code', 'name', 'position', 'notes','created_by','updated_by'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
