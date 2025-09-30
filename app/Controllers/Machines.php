@@ -16,7 +16,7 @@ class Machines extends BaseController
     public function create()
     {
         $validationRules = [
-            'code' => 'required|max_length[100]',
+            'code' => 'required|max_length[100]|is_unique[machines.code]',
             'name' => 'required|max_length[100]',
             'capacity' => 'required',
             'notes' => 'required',
@@ -51,7 +51,7 @@ class Machines extends BaseController
         }
        
         $validationRules = [
-            'code' => 'required|max_length[100]',
+            'code' => "required|max_length[100]|is_unique[machines.code,id,$id]",
             'name' => 'required|max_length[100]',
             'capacity' => 'required',
             'notes' => 'required',
