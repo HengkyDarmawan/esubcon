@@ -4,7 +4,7 @@ use App\Models\EmployeeModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
-class Employee extends BaseController
+class Employees extends BaseController
 {
     protected $employeeModel;
    

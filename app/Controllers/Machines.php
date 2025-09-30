@@ -4,7 +4,7 @@ use App\Models\MachineModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
-class Machine extends BaseController
+class Machines extends BaseController
 {
     protected $machineModel;
    

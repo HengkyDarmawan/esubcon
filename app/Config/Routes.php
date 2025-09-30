@@ -50,6 +50,8 @@ $routes->group('dashboard', [
 
     $routes->get('schedules', 'Dashboard::schedules', ['as' => 'dashboard.schedules', 'filter' => 'permission:schedules.view']);
     $routes->get('subcons', 'Dashboard::subcons', ['as' => 'dashboard.subcons', 'filter' => 'permission:subcons.view']);
+    $routes->get('machine', 'Dashboard::machine', ['as' => 'dashboard.machine', 'filter' => 'permission:machine.view']);
+    $routes->get('employee', 'Dashboard::employee', ['as' => 'dashboard.employee', 'filter' => 'permission:employee.view']);
     $routes->get('subcon/(:any)/users', 'Dashboard::subconUsers/$1', ['as' => 'dashboard.subcon.users', 'filter' => 'permission:subcons.process']);
     $routes->get('pricelists', 'Dashboard::pricelists', ['as' => 'dashboard.pricelists', 'filter' => 'permission:pricelists.view']);
     $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services', 'filter' => 'permission:services.view']);
@@ -144,6 +146,20 @@ $routes->group('subcon', ['filter' => 'auth'], function($routes) {
         $routes->post('update/(:num)', 'Subcon::updateUser/$1/$2', ['as' => 'subcons.users.update', 'filter' => 'permission:subcons.process']);
         $routes->get('delete/(:num)', 'Subcon::deleteUser/$1/$2', ['as' => 'subcons.users.delete', 'filter' => 'permission:subcons.process']);
     });
+});
+
+// machine
+$routes->group('machine', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'Machines::create', ['as' => 'machines.create', 'filter' => 'permission:machines.create']);
+    $routes->post('update/(:num)', 'Machines::update/$1', ['as' => 'machines.update', 'filter' => 'permission:machines.edit']);
+    $routes->get('delete/(:num)', 'Machines::delete/$1', ['as' => 'machines.delete', 'filter' => 'permission:machines.delete']);
+});
+
+// employee
+$routes->group('employee', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'Employees::create', ['as' => 'employees.create', 'filter' => 'permission:employees.create']);
+    $routes->post('update/(:num)', 'Employees::update/$1', ['as' => 'employees.update', 'filter' => 'permission:employees.edit']);
+    $routes->get('delete/(:num)', 'Employees::delete/$1', ['as' => 'employees.delete', 'filter' => 'permission:employees.delete']);
 });
 
 // Pricelist
