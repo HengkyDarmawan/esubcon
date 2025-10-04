@@ -80,11 +80,6 @@
                     <div class="d-flex align-items-center justify-content-between">
                         <h4 class="card-title">Material Orders</h4>
                         <div>
-                            <?php if ($transaction['status_sj'] == 0): ?>
-                                <button type="button" class="btn btn-info" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-download"></i> View PDF PO
-                                    </button>
-                            <?php endif ?>
 
                             <?php if ($materialOrders == null && user_permission('transactions.create')): ?>
                                 <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">

@@ -434,16 +434,28 @@ class Dashboard extends BaseController
     public function schedules()
     {
         $title = '- Schedule';
+        $list_month = ["JANUARI",'FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMMBER'];
+        $month_year = $this->request->getGet('month_year') ?? null;
 
         // ----
         $transaction_details = $this->transactionDetailModel->select('transaction_details.*, transaction_details.product_id as transaction_details_product_id, transactions.*, subcons.*')
             ->join('transactions', 'transaction_details.transaction_id = transactions.id')
             ->join('subcons', 'subcons.id = transactions.subcon_id', 'left');
+
         if (session()->get('role') == 'penjahit') {
-            $subconUser = $this->subconUserModel->where('user_id', session()->get('user_id'))->get()->getFirstRow('array');;
-            $transaction_details = $transaction_details->where('transactions.subcon_id', $subconUser['subcon_id']);
-            // echo json_encode($subconUser);die;
+            $subconUser = $this->subconUserModel->where('user_id', session()->get('user_id'))->findAll();
+            $data_filter = [];
+            foreach ($subconUser as $value) {
+                array_push($data_filter, $value['subcon_id']);
+            }
+            $transaction_details = $transaction_details->whereIn('transactions.subcon_id', $data_filter);
         }
+
+        if ($month_year) {
+            $filter_month = $list_month[explode('-', $month_year)[1]-1];
+            $transaction_details = $transaction_details->where('transactions.date',$filter_month.' - '.explode('-', $month_year)[0]);
+        }
+
         $transaction_details = $transaction_details->orderBy('transaction_details.id', 'DESC')->findAll();
 
         // ----

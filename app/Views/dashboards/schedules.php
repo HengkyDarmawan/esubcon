@@ -36,7 +36,12 @@
                 <div class="card-header">
                     <div class="d-flex align-items-center justify-content-between">
                         <h4 class="card-title">Schedule List</h4>
+
                     </div>
+                        <form action="" class="row mt-2 ml-0">
+                            <input class="form-control col-sm-2" name="month_year" type="month" value="<?= service('request')->getGet('month_year') ? service('request')->getGet('month_year') : date("Y-m") ?>">
+                            <button type="submit" class="btn btn-dark ml-3 col-sm-2">Filter</button>
+                        </form>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -124,37 +129,12 @@
                                         <?php if ($value['id'] == $value2['transaction_details_product_id']): ?>
                                             <?php  
                                                 $qty += $value2['qty'];
-                                                $val0 += explode('--',$value2['detail'])[0];
-                                                $val1 += explode('--',$value2['detail'])[1];
-                                                $val2 += explode('--',$value2['detail'])[2];
-                                                $val3 += explode('--',$value2['detail'])[3];
-                                                $val4 += explode('--',$value2['detail'])[4];
-                                                $val5 += explode('--',$value2['detail'])[5];
-                                                $val6 += explode('--',$value2['detail'])[6];
-                                                $val7 += explode('--',$value2['detail'])[7];
-                                                $val8 += explode('--',$value2['detail'])[8];
-                                                $val9 += explode('--',$value2['detail'])[9];
-                                                $val10 += explode('--',$value2['detail'])[10];
-                                                $val11 += explode('--',$value2['detail'])[11];
-                                                $val12 += explode('--',$value2['detail'])[12];
-                                                $val13 += explode('--',$value2['detail'])[13];
-                                                $val14 += explode('--',$value2['detail'])[14];
-                                                $val15 += explode('--',$value2['detail'])[15];
-                                                $val16 += explode('--',$value2['detail'])[16];
-                                                $val17 += explode('--',$value2['detail'])[17];
-                                                $val18 += explode('--',$value2['detail'])[18];
-                                                $val19 += explode('--',$value2['detail'])[19];
-                                                $val20 += explode('--',$value2['detail'])[20];
-                                                $val21 += explode('--',$value2['detail'])[21];
-                                                $val22 += explode('--',$value2['detail'])[22];
-                                                $val23 += explode('--',$value2['detail'])[23];
-                                                $val24 += explode('--',$value2['detail'])[24];
-                                                $val25 += explode('--',$value2['detail'])[25];
-                                                $val26 += explode('--',$value2['detail'])[26];
-                                                $val27 += explode('--',$value2['detail'])[27];
-                                                $val28 += explode('--',$value2['detail'])[28];
-                                                $val29 += explode('--',$value2['detail'])[29];
-                                                $val30 += explode('--',$value2['detail'])[30];
+                                                $parts = explode('--', $value2['detail']);
+
+                                                for ($i = 0; $i <= 30; $i++) {
+                                                    ${"val".$i} += isset($parts[$i]) ? (int)$parts[$i] : 0;
+                                                }
+
                                                 $total += $value2['total'];
                                                 $balance += $value2['balance'];
                                             ?>

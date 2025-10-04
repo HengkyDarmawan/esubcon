@@ -178,22 +178,29 @@
                                         <div class="form-button-action">
                                             <?php if (user_permission('transactions.view')) { ?>
                                                 <a href="<?= route('transactions.view', $transaction['id']) ?>" 
-                                                   class="btn btn-link btn-info btn-lg" 
+                                                   class="btn m-1 btn-info btn-sm" 
                                                    data-original-title="View Transaction">
-                                                    <i class="fa fa-eye"></i>
+                                                    <i class="fa fa-eye"></i> Detail
                                                 </a>
                                             <?php } ?>
+
+                                            <?php if ($transaction['status_sj'] == 0): ?>
+                                                <button type="button" class="btn m-1 btn-primary btn-sm" onclick="return confirm('Create material order for this purchase order?')">
+                                                        <i class="fa fa-download"></i> View PDF PO
+                                                    </button>
+                                            <?php endif ?>
+
                                             <a href="<?= route('transactions.material', $transaction['id']) ?>" 
-                                               class="btn btn-link btn-info btn-lg" 
+                                               class="btn m-1 btn-info btn-sm" 
                                                data-original-title="View Transaction">
-                                                <i class="fa fa-box"></i>
+                                                <i class="fa fa-box"></i> Material Order
                                             </a>
 
                                             <?php if (user_permission('transactions.create')) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
+                                                <button type="button" class="btn btn-danger m-1 btn-sm" 
                                                         onclick="deleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
                                                         data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i>
+                                                    <i class="fa fa-trash"></i> Delete
                                                 </button>
                                             <?php } ?>
 
