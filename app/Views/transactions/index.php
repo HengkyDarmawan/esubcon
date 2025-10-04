@@ -8,7 +8,7 @@
                 <h2 class="text-white pb-2 fw-bold">Transactions Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage purchase order transactions</h5>
             </div>
-            <?php if (user_permission('transactions.view')) { ?>
+            <?php if (user_permission('transactions.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#importModal">
                         <i class="fa fa-upload"></i> Import Excel
@@ -189,7 +189,7 @@
                                                 <i class="fa fa-box"></i>
                                             </a>
 
-                                            <?php if (user_permission('transactions.view')) { ?>
+                                            <?php if (user_permission('transactions.create')) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
                                                         onclick="deleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
                                                         data-original-title="Remove">
