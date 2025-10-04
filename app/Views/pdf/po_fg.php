@@ -123,6 +123,78 @@
         <td class="right">2,398.00</td>
         <td class="right">14,288,100.00</td>
     </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
+    <tr>
+        <td>FCS-813.0</td>
+        <td>W17670-RUBBER FOOT :</td>
+        <td class="center">PIECE</td>
+        <td class="right">5,960.00</td>
+        <td class="center">31/10/2025</td>
+        <td class="right">2,398.00</td>
+        <td class="right">14,288,100.00</td>
+    </tr>
     <!-- tambahkan baris barang lain di sini -->
 </table>
 

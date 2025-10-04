@@ -81,36 +81,39 @@
                         <h4 class="card-title">Material Orders</h4>
                         <div>
 
-                            <?php if ($materialOrders == null && user_permission('transactions.create')): ?>
+                            <?php if ($materialOrders == null && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-info" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Generate Draft SJ
+                                        <i class="fa fa-plus"></i> Generate PO Material
                                     </button>
                                 </form>
                             <?php endif ?>
 
-                            <?php if ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.create')): ?>
-                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-success"><i class="fa fa-download"></i> View PDF PO</a>
-
+                            <?php if ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('transactions.material_save', $transaction['id']) ?>" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-primary" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Save order and Generate SJ
+                                        <i class="fa fa-plus"></i> Save PO Material
                                     </button>
                                 </form>
                             <?php endif ?>
                             
-                            <?php if (($transaction['status_sj'] == 1) && user_permission('transactions.create')): ?>
-                                <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a>
+                            <?php if (($transaction['status_sj'] == 1)): ?>
+                                <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
+                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+
+                                <?php if (user_permission('transactions.create')): ?>
                                 <form action="<?= route('transactions.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-success" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Approve SJ
+                                    <button type="submit" class="btn btn-primary" onclick="return confirm('Create material order for this purchase order?')">
+                                        <i class="fa fa-plus"></i> Approve PO Material
                                     </button>
                                 </form>
+                                <?php endif ?>
                             <?php endif ?>
                             
-                            <?php if (($transaction['status_sj'] == 2) && user_permission('transactions.create')): ?>
-                                <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="badge badge-danger text-white"> <i class="fa fa-download"></i>Download SJ</a>
-                                <button type="button" class="badge badge-warning">Material Process Production</button>
+                            <?php if (($transaction['status_sj'] == 2)): ?>
+                                <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="badge badge-danger text-white"> <i class="fa fa-download"></i>PDF PO Material</a> -->
+                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="badge m-1 badge-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <button type="button" class="badge badge-warning">Material Processed</button>
                             <?php endif ?>
                         </div>
                     </div>
@@ -160,7 +163,7 @@
                                            class="btn btn-sm btn-primary" title="View Details">
                                             <i class="fa fa-eye"></i>
                                         </a> -->
-                                        <?php if ($transaction['status_sj'] == 0 && user_permission('transactions.create')): ?>
+                                        <?php if (($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')) || (($transaction['status_sj'] == 1) && user_permission('transactions.create'))): ?>
                                             <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                     onclick="editMaterial(
                                                         <?= $materialOrder['id'] ?>, 
@@ -175,6 +178,8 @@
                                                     data-original-title="Edit Material">
                                                 <i class="fa fa-edit"></i>
                                             </button>
+                                        <?php endif ?>
+                                        <?php if ($transaction['status_sj'] == 0 && user_permission('transactions.create')): ?>
                                         <?php endif ?>
                                     </td>
                                 </tr>
