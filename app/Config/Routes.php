@@ -290,6 +290,8 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
 
 // Additional route for manual material order creation from transaction
 $routes->post('dashboard/transactions/create-material-order/(:num)', 'Transaction::createMaterialOrderManual/$1', ['as' => 'dashboard.transactions.createMaterialOrder']);
+$routes->get('pdf/po_fg/(:num)', 'PdfController::poFg/$1', ['as' => 'dashboard.transactions.download_po_fg']);
+$routes->get('pdf/po_material/(:num)', 'PdfController::poMaterial/$1', ['as' => 'dashboard.transactions.download_po_material']);
 $routes->get('pdf/suratJalan/(:num)', 'PdfController::suratJalan/$1', ['as' => 'dashboard.transactions.download_sj']);
 
 

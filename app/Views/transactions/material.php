@@ -90,6 +90,8 @@
                             <?php endif ?>
 
                             <?php if ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.create')): ?>
+                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-success"><i class="fa fa-download"></i> View PDF PO</a>
+
                                 <form action="<?= route('transactions.material_save', $transaction['id']) ?>" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-primary" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Save order and Generate SJ
