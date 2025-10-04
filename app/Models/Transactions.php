@@ -59,14 +59,17 @@ class Transactions extends Model
 
         foreach ($data['details'] as $no => $value) {
             $product = $this->db->table('products')->where('id', $value['product_id'])->get()->getFirstRow('array');
-            $boms = $this->db->table('boms')
-                ->select('boms.*, materials.id as material_id, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
-                ->join('materials', 'materials.id = boms.material_id')
-                ->join('units', 'units.id = materials.unit_id', 'left')
-                ->where('boms.product_id', $product['id'])
-                ->orderBy('boms.id', 'ASC')
-                ->get()
-                ->getResultArray();
+            $boms = [];
+            if ($product) {
+                $boms = $this->db->table('boms')
+                    ->select('boms.*, materials.id as material_id, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
+                    ->join('materials', 'materials.id = boms.material_id')
+                    ->join('units', 'units.id = materials.unit_id', 'left')
+                    ->where('boms.product_id', $product['id'])
+                    ->orderBy('boms.id', 'ASC')
+                    ->get()
+                    ->getResultArray();
+            }
             $data['details'][$no]['boms'] = $boms;
             $data['details'][$no]['product'] = $product;
         }
