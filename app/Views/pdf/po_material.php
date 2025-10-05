@@ -38,7 +38,7 @@
   .title .company-name { font-size: 18px; letter-spacing: 0.5px; }
   .title .doc-name { font-size: 16px; margin-top: 2px; }
   .pono {
-    width: 80%;
+    width: 100%;
     text-align: right;
     font-size: 12px;
     font-weight: bold;
@@ -104,7 +104,7 @@
     font-size: 11px;
   }
   .totals td.label { text-align: right; font-weight:700; width: 60%; background:#fff; }
-  .totals td.value { text-align: right; width: 40%; }
+  .totals td.value { text-align: left; width: 40%; }
 
   /* Note & signature */
   .note {
@@ -146,7 +146,7 @@
       </div>
 
       <div class="pono">
-        Po No : 2025/09/25/208
+        Po No : <?= esc($no_surat) ?>
       </div>
     </div>
 
@@ -250,38 +250,29 @@
         </tr>
       </thead>
       <tbody>
-        <!-- contoh beberapa baris, gantikan dengan loop data Anda -->
+        <?php 
+            $grand_total_qty = 0;
+            if (!empty($items) && is_array($items)): 
+        ?>
+            <?php 
+                foreach ($items as $i => $row): 
+                $total_qty = $row['quantity_ordered']*$row['total_price_per_pcs'];
+                $grand_total_qty += $total_qty;
+            ?>
+            <tr>
+              <td class="center"><?= $i+1 ?></td>
+              <td><?= esc($row['material_name'] ?? '-') ?></td>
+              <td class="center"><?= esc($row['quantity_ordered'] ?? '-') ?></td>
+              <td class="center"><?= esc($row['unit_name'] ?? '-') ?></td>
+              <td class="left">Rp <?= number_format($row['total_price_per_pcs'], 2, ',', '.') ?></td>
+              <td class="left">Rp <?= number_format($total_qty, 2, ',', '.') ?></td>
+            </tr>
+            <?php endforeach; ?>
+        <?php else: ?>
         <tr>
-          <td class="center">1</td>
-          <td>COMPOUND E-2705 FCS-813.0</td>
-          <td class="center">140</td>
-          <td class="center">KG</td>
-          <td class="right">Rp 29.796</td>
-          <td class="right">Rp 4.171.440</td>
+          <td colspan="6">Tidak ada barang</td>
         </tr>
-        <tr>
-          <td class="center">2</td>
-          <td>COMPOUND N-2600 FDT-032.0</td>
-          <td class="center">105</td>
-          <td class="center">KG</td>
-          <td class="right">Rp 23.472</td>
-          <td class="right">Rp 2.464.560</td>
-        </tr>
-        <tr>
-          <td class="center">3</td>
-          <td>COMPOUND E-2645 FDT-061.0</td>
-          <td class="center">280</td>
-          <td class="center">KG</td>
-          <td class="right">Rp 23.472</td>
-          <td class="right">Rp 6.572.160</td>
-        </tr>
-
-        <!-- Tambah baris sesuai kebutuhan -->
-        <!-- Jika menggunakan Blade: 
-             @foreach($items as $i => $item)
-               <tr> ... </tr>
-             @endforeach
-        -->
+      <?php endif; ?>
       </tbody>
     </table>
 
@@ -301,17 +292,17 @@
         <tr>
           <td class="label">TOTAL</td>
           <td class="label"></td>
-          <td class="value">Rp 140.803.830</td>
+          <td class="value">Rp <?= number_format($grand_total_qty, 2, ',', '.') ?></td>
         </tr>
         <tr>
           <td style="border-top:none;border-bottom:none" class="label">PPN 11%</td>
           <td style="border-top:none;border-bottom:none" class="label"></td>
-          <td style="border-top:none;border-bottom:none" class="value">Rp 15.488.421</td>
+          <td style="border-top:none;border-bottom:none" class="value">Rp <?= number_format($grand_total_qty *11/100, 2, ',', '.') ?></td>
         </tr>
         <tr>
           <td class="label"><strong>GRAND TOTAL</strong></td>
           <td class="label"></td>
-          <td class="value"><strong>Rp 156.292.251</strong></td>
+          <td class="value"><strong>Rp <?= number_format($grand_total_qty - ($grand_total_qty *11/100), 2, ',', '.') ?></strong></td>
         </tr>
         <tr>
           <td class="label" style="text-align:center">Prepared</td>

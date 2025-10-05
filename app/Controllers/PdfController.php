@@ -18,6 +18,32 @@ class PdfController extends BaseController
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
     }
 
+    public function suratJalan($id)
+    {
+        $transaction = $this->transactionModel->getWithDetails($id);
+        $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        // echo json_encode($materialOrders);die;
+
+        $data = [
+            'company_name' => 'PT Subcon',
+            'company_address' => 'Jl. Contoh No.1, Jakarta',
+            'no_surat' => $transaction['code'],
+            'tanggal' => $transaction['date'],
+            'pengirim_name' => 'Subcon',
+            'penerima_name' => $transaction['vendor'],
+            'items' => $materialOrders,
+            'total_qty' => 15,
+        ];
+
+        $html = view('pdf/surat_jalan', $data);
+
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+    }
+
     public function poFg($id)
     {
         $transaction = $this->transactionModel->getWithDetails($id);
@@ -70,7 +96,7 @@ class PdfController extends BaseController
         $dompdf->stream('po_material_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
     }
 
-    public function suratJalan($id)
+    public function poGr($id)
     {
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
@@ -87,12 +113,12 @@ class PdfController extends BaseController
             'total_qty' => 15,
         ];
 
-        $html = view('pdf/surat_jalan', $data);
+        $html = view('pdf/po_gr', $data);
 
         $dompdf = new Dompdf();
         $dompdf->loadHtml($html);
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
-        $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+        $dompdf->stream('po_material_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
     }
 }

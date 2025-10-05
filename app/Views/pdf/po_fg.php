@@ -99,7 +99,8 @@
 </center>
 <div class="font-weight-bold">
   <b>
-        PR No. : 251004228
+        <br><br>
+        PR No. : <?= esc($no_surat) ?>
         <br><br><br>
   </b>
 </div>
@@ -114,87 +115,31 @@
         <th>HARGA SATUAN / PRICE UNIT</th>
         <th>JUMLAH / TOTAL PRICE</th>
     </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
-    <tr>
-        <td>FCS-813.0</td>
-        <td>W17670-RUBBER FOOT :</td>
-        <td class="center">PIECE</td>
-        <td class="right">5,960.00</td>
-        <td class="center">31/10/2025</td>
-        <td class="right">2,398.00</td>
-        <td class="right">14,288,100.00</td>
-    </tr>
+        <?php 
+            $grand_total_qty = 0;
+            if (!empty($items) && is_array($items)): 
+        ?>
+            <?php 
+                foreach ($items as $i => $row): 
+                $total_qty = $row['quantity_ordered']*$row['total_price_per_pcs'];
+                $grand_total_qty += $total_qty;
+            ?>
+                <tr>
+                    <td><?= esc($row['material_code'] ?? '-') ?></td>
+                    <td><?= esc($row['material_name'] ?? '-') ?></td>
+                    <td class="center"><?= esc($row['unit_name'] ?? '-') ?></td>
+                    <td class="left"><?= esc($row['quantity_ordered'] ?? '-') ?></td>
+                    <td class="center"><?= date("d/m/Y",strtotime($row['order_date'])) ?></td>
+                    <td class="left"><?= number_format($row['total_price_per_pcs'], 2, ',', '.') ?></td>
+                    <td class="left"><?= number_format($total_qty, 2, ',', '.') ?></td>
+                </tr>
+            <?php endforeach; ?>
+        <?php else: ?>
+        <tr>
+          <td class="center">1</td>
+          <td colspan="7">Tidak ada barang</td>
+        </tr>
+      <?php endif; ?>
     <!-- tambahkan baris barang lain di sini -->
 </table>
 
@@ -208,7 +153,7 @@
             Total Harga/Total Price Before Tax
         </td>
         <td class="right">
-            904,338,140.00
+            <?= number_format($grand_total_qty, 2, ',', '.') ?>
         </td>
     </tr>
 </table>

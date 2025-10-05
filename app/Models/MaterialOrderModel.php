@@ -100,6 +100,7 @@ class MaterialOrderModel extends Model
             mod.unit1,
             mod.unit2,
             materials.name as material_name,
+            materials.code as material_code,
             products.name as product_name,
             products.code as product_code,
             units.name as unit_name,

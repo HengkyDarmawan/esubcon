@@ -112,8 +112,8 @@
                             
                             <?php if (($transaction['status_sj'] == 2)): ?>
                                 <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="badge badge-danger text-white"> <i class="fa fa-download"></i>PDF PO Material</a> -->
-                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="badge m-1 badge-info"><i class="fa fa-download"></i> PDF PO Material</a>
-                                <button type="button" class="badge badge-warning">Material Processed</button>
+                                <a href="<?= route("dashboard.transactions.download_po_gr", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-info"><i class="fa fa-download"></i> PDF PO GR</a>
+                                <button type="button" class="btn btn-warning">Material Processed</button>
                             <?php endif ?>
                         </div>
                     </div>
