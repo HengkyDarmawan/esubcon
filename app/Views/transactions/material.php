@@ -194,8 +194,8 @@
                                                         <?= $materialOrder['id'] ?>, 
                                                         <?= $materialOrder['unit_price'] ?>, 
                                                         <?= $materialOrder['total_price'] ?>, 
-                                                        '<?= esc($materialOrder['quantity_ordered']) ?>', 
-                                                        '<?= esc($materialOrder['quantity_ordered2']) ?>', 
+                                                        <?= esc($materialOrder['quantity_ordered']) ?>, 
+                                                        <?= esc($materialOrder['quantity_ordered2']) ?>, 
                                                         '<?= esc($materialOrder['unit1']) ?>', 
                                                         '<?= esc($materialOrder['unit2']) ?>', 
                                                         '<?= $materialOrder['notes'] ?>'
@@ -210,11 +210,11 @@
                                                         <?= $materialOrder['id'] ?>, 
                                                         <?= $materialOrder['unit_price'] ?>, 
                                                         <?= $materialOrder['total_price'] ?>, 
-                                                        '<?= esc($materialOrder['quantity_ordered']) ?>', 
-                                                        '<?= esc($materialOrder['quantity_ordered2']) ?>', 
+                                                        <?= $materialOrder['quantity_ordered'] ?>, 
+                                                        <?= $materialOrder['quantity_ordered2'] ?>, 
                                                         '<?= esc($materialOrder['unit1']) ?>', 
                                                         '<?= esc($materialOrder['unit2']) ?>', 
-                                                        '<?= $materialOrder['quantity_received'] ?>',
+                                                        <?= $materialOrder['quantity_received'] ?>,
                                                         '<?= $materialOrder['notes'] ?>'
                                                     )" 
                                                     data-original-title="Receive Material">
