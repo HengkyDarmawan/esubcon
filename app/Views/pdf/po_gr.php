@@ -42,7 +42,6 @@
     .border-table th, .border-table td {
       border: 1px solid #000;
       padding: 6px;
-      text-align: center;
     }
     .border-table th {
       background-color: #f2f2f2;
@@ -85,11 +84,11 @@
 <!-- INFO -->
 <table class="info-table">
   <tr>
-    <td><strong>BOB/PR No.</strong> : 250004663</td>
-    <td><strong>No.</strong> : 250013954</td>
+    <td><strong>BOB/PR No.</strong> : <?= $transaction['code'] ?></td>
+    <td><strong>No.</strong> : <?= $transaction['code'] ?></td>
   </tr>
   <tr>
-    <td><strong>PO No.</strong> : 251004228</td>
+    <td><strong>PO No.</strong> : <?= $transaction['code'] ?></td>
     <td><strong>Tanggal</strong> : 01/10/2025</td>
   </tr>
 </table>
@@ -111,13 +110,20 @@
         ?>
             <?php 
                 foreach ($items as $i => $row): 
-                $total_qty = $row['quantity_ordered']*$row['total_price_per_pcs'];
+                if ($row['quantity_received'] != 0) {
+                  $quantity_ordered = $row['quantity_received'];
+                }elseif ($row['quantity_ordered2'] != 0) {
+                  $quantity_ordered = $row['quantity_ordered2'];
+                }else{
+                  $quantity_ordered = $row['quantity_ordered'];
+                }
+                $total_qty = $quantity_ordered*$row['total_price_per_pcs'];
             ?>
               <tr>
                 <td><?= esc($row['material_code'] ?? '-') ?></td>
                 <td><?= esc($row['material_name'] ?? '-') ?></td>
-                <td><?= esc($row['unit_name'] ?? '-') ?></td>
-                <td><?= number_format($total_qty, 2, ',', '.') ?></td>
+                <td><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
+                <td class="left"><?= number_format($quantity_ordered, 2, ',', '.') ?></td>
                 <td></td>
               </tr>
             <?php endforeach; ?>
@@ -132,10 +138,10 @@
 <!-- FOOTER INFO -->
 <table class="footer-table">
   <tr>
-    <td><strong>Pemasok</strong> : V-Y0004&nbsp;&nbsp;YONGAN INDOMAJU.PT</td>
+    <td><strong>Pemasok</strong> : <?= $transaction['subcons_name'] ?></td>
   </tr>
   <tr>
-    <td><strong>SJ/LC No.</strong> : <?= esc($no_surat) ?></td>
+    <td><strong>SJ/LC No.</strong> : <?= $transaction['code'] ?></td>
   </tr>
 </table>
 

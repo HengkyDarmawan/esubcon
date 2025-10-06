@@ -92,15 +92,15 @@
 </div>
 <center class="font-weight-bold">
   <b>
-        No. : 251004228<br>
-        Tanggal/Date : 26/09/2025
+        No. : <?= $transaction['code'] ?><br>
+        Tanggal/Date : <?= date("d/m/Y",strtotime($transaction['created_at'])) ?>
         <br>
   </b>
 </center>
 <div class="font-weight-bold">
   <b>
         <br><br>
-        PR No. : <?= esc($no_surat) ?>
+        PR No. : <?= $transaction['code'] ?>
         <br><br><br>
   </b>
 </div>
@@ -117,29 +117,37 @@
     </tr>
         <?php 
             $grand_total_qty = 0;
-            if (!empty($items) && is_array($items)): 
+            foreach ($products as $i => $row): 
+            $total_qty = $row['qty']*$row['product']['grand_total_price_per_pcs'];
+            $grand_total_qty += $total_qty;
         ?>
+            <tr>
+                <td><?= esc($row['product']['code'] ?? '-') ?></td>
+                <td><?= esc($row['product']['name'] ?? '-') ?></td>
+                <td class="center"><?= esc($row['product']['unit_name'] ?? '-') ?></td>
+                <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
+                <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
+                <td class="left"><?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
+            </tr>
+        <?php endforeach; ?>
+        <?php if (false): ?>
             <?php 
-                foreach ($items as $i => $row): 
-                $total_qty = $row['quantity_ordered']*$row['total_price_per_pcs'];
+                foreach ($materials as $i => $row): 
+                $total_qty = $row['qty']*$row['material']['grand_total_price_per_pcs'];
                 $grand_total_qty += $total_qty;
             ?>
                 <tr>
-                    <td><?= esc($row['material_code'] ?? '-') ?></td>
-                    <td><?= esc($row['material_name'] ?? '-') ?></td>
-                    <td class="center"><?= esc($row['unit_name'] ?? '-') ?></td>
-                    <td class="left"><?= esc($row['quantity_ordered'] ?? '-') ?></td>
-                    <td class="center"><?= date("d/m/Y",strtotime($row['order_date'])) ?></td>
-                    <td class="left"><?= number_format($row['total_price_per_pcs'], 2, ',', '.') ?></td>
-                    <td class="left"><?= number_format($total_qty, 2, ',', '.') ?></td>
+                    <td><?= esc($row['material']['material_code'] ?? '-') ?></td>
+                    <td><?= esc($row['material']['material_name'] ?? '-') ?></td>
+                    <td class="center"><?= esc($row['material']['unit_name'] ?? '-') ?></td>
+                    <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
+                    <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
+                    <td class="left"><?= number_format($row['material']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                    <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
                 </tr>
             <?php endforeach; ?>
-        <?php else: ?>
-        <tr>
-          <td class="center">1</td>
-          <td colspan="7">Tidak ada barang</td>
-        </tr>
-      <?php endif; ?>
+        <?php endif ?>
     <!-- tambahkan baris barang lain di sini -->
 </table>
 
@@ -147,13 +155,13 @@
 <table class="footer-table">
     <tr>
         <td class="left">
-            Pengiriman ke/Delivery to : KOMPLEKS INDUSTRI GAJAH TUNGGAL
+            Pengiriman ke/Delivery to : <?= $transaction['subcons_address'] ?>
         </td>
         <td class="right">
             Total Harga/Total Price Before Tax
         </td>
         <td class="right">
-            <?= number_format($grand_total_qty, 2, ',', '.') ?>
+            <?= number_format($grand_total_qty, 0, ',', '.') ?>
         </td>
     </tr>
 </table>

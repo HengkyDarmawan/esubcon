@@ -9,11 +9,11 @@
                 <h5 class="text-white op-7 mb-2"><?= esc($transaction['code']) ?></h5>
             </div>
             <div class="ml-md-auto py-2 py-md-0">
-                <a href="<?= route('dashboard.transactions') ?>" class="btn btn-white btn-border btn-round mr-2">
+                <a href="<?= route('dashboard.transactions') ?>" class="btn btn-sm btn-white btn-border btn-round mr-2">
                     <i class="fa fa-arrow-left"></i> Back to List
                 </a>
                 <?php if (user_permission('transactions.view')): ?>
-                <!-- <a href="<?= route('transactions.edit', $transaction['id']) ?>" class="btn btn-white btn-border btn-round">
+                <!-- <a href="<?= route('transactions.edit', $transaction['id']) ?>" class="btn btn-sm btn-white btn-border btn-round">
                     <i class="fa fa-edit"></i> Edit
                 </a> -->
                 <?php endif; ?>
@@ -83,7 +83,7 @@
 
                             <?php if ($materialOrders == null && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-info" onclick="return confirm('Create material order for this purchase order?')">
+                                    <button type="submit" class="btn btn-sm btn-info" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Generate PO Material
                                     </button>
                                 </form>
@@ -91,29 +91,40 @@
 
                             <?php if ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('transactions.material_save', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-primary" onclick="return confirm('Create material order for this purchase order?')">
+                                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Save PO Material
                                     </button>
                                 </form>
                             <?php endif ?>
                             
                             <?php if (($transaction['status_sj'] == 1)): ?>
-                                <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
-                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
+                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
 
                                 <?php if (user_permission('transactions.create')): ?>
                                 <form action="<?= route('transactions.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-primary" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Approve PO Material
+                                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Create material order for this purchase order?')">
+                                        <i class="fa fa-plus"></i> Approve & Deliver PO Material
                                     </button>
                                 </form>
                                 <?php endif ?>
                             <?php endif ?>
                             
                             <?php if (($transaction['status_sj'] == 2)): ?>
-                                <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="badge badge-danger text-white"> <i class="fa fa-download"></i>PDF PO Material</a> -->
-                                <a href="<?= route("dashboard.transactions.download_po_gr", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-info"><i class="fa fa-download"></i> PDF PO GR</a>
-                                <button type="button" class="btn btn-warning">Material Processed</button>
+                                <button type="button" class="btn btn-sm btn-success">Material delivery in process</button>
+                                <?php if(user_permission('transactions.approve')): ?>
+                                    <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Confirm material order received?')">
+                                            <i class="fa fa-plus"></i> Confirm Material Received
+                                        </button>
+                                    </form>
+                                <?php endif ?>
+                            <?php endif ?>
+                            
+                            
+                            <?php if (($transaction['status_sj'] == 3)): ?>
+                                <a href="<?= route("dashboard.transactions.download_po_gr", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO GR</a>
+                                <button type="button" class="btn btn-sm btn-warning">Finished</button>
                             <?php endif ?>
                         </div>
                     </div>
@@ -131,6 +142,9 @@
                                     <!-- <th>Price</th>
                                     <th>Total Price</th>
                                     <th>Status</th> -->
+                                    <?php if (in_array($transaction['status_sj'], [2,3])): ?>
+                                    <th>Quantity Received</th>
+                                    <?php endif ?>
                                     <th>Catatan</th>
                                     <th>Opsi</th>
                                 </tr>
@@ -157,14 +171,25 @@
                                     </td>
                                     <!-- <td><?= number_format($materialOrder['unit_price'] ?? 0, 2) ?></td>
                                     <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td> -->
-                                    <td><?= ($materialOrder['notes']) ?></td>
+                                    <?php if (in_array($transaction['status_sj'], [2,3])): ?>
+                                        <td>
+                                            <?= ($materialOrder['quantity_received']) ?> <?= $materialOrder['unit2'] ? $materialOrder['unit2'] : $materialOrder['unit1'] ?> 
+                                        </td>
+                                    <?php endif ?>
+                                    <td>
+                                        <?= ($materialOrder['notes']) ?>
+                                    </td>
                                     <td>
                                         <!-- <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
-                                           class="btn btn-sm btn-primary" title="View Details">
+                                           class="btn btn-sm btn-sm btn-primary" title="View Details">
                                             <i class="fa fa-eye"></i>
                                         </a> -->
-                                        <?php if (($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')) || (($transaction['status_sj'] == 1) && user_permission('transactions.create'))): ?>
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                        <?php if (
+                                            ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')) 
+                                            || 
+                                            (($transaction['status_sj'] == 1) && user_permission('transactions.create'))
+                                        ): ?>
+                                            <button type="button" class="btn btn-sm btn-link btn-primary btn-lg" 
                                                     onclick="editMaterial(
                                                         <?= $materialOrder['id'] ?>, 
                                                         <?= $materialOrder['unit_price'] ?>, 
@@ -179,7 +204,22 @@
                                                 <i class="fa fa-edit"></i>
                                             </button>
                                         <?php endif ?>
-                                        <?php if ($transaction['status_sj'] == 0 && user_permission('transactions.create')): ?>
+                                        <?php if (($transaction['status_sj'] == 2) && user_permission('transactions.approve')): ?>
+                                            <button type="button" class="btn btn-sm btn-primary btn-lg" 
+                                                    onclick="receiveMaterial(
+                                                        <?= $materialOrder['id'] ?>, 
+                                                        <?= $materialOrder['unit_price'] ?>, 
+                                                        <?= $materialOrder['total_price'] ?>, 
+                                                        '<?= esc($materialOrder['quantity_ordered']) ?>', 
+                                                        '<?= esc($materialOrder['quantity_ordered2']) ?>', 
+                                                        '<?= esc($materialOrder['unit1']) ?>', 
+                                                        '<?= esc($materialOrder['unit2']) ?>', 
+                                                        '<?= $materialOrder['quantity_received'] ?>',
+                                                        '<?= $materialOrder['notes'] ?>'
+                                                    )" 
+                                                    data-original-title="Receive Material">
+                                                Update Quantity Received
+                                            </button>
                                         <?php endif ?>
                                     </td>
                                 </tr>
@@ -240,8 +280,54 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                        <button type="submit" class="btn btn-primary">Update Material</button>
+                        <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-sm btn-primary">Update Material</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="receiveMaterialModal" tabindex="-1" role="dialog" aria-labelledby="receiveMaterialModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="receiveMaterialModalLabel">Receive Material</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="receiveMaterialForm" method="post">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="receive_quantity_ordered" readonly>Quantity Order</label>
+                            <input type="text" class="form-control" id="receive_quantity_ordered" name="quantity_ordered" required readonly oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                        </div>
+                        <div class="form-group">
+                            <label for="receive_unit1">Unit</label>
+                            <input type="text" class="form-control" id="receive_unit1" name="unit1" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="receive_unit2">Conversion To Unit</label>
+                            <select class="form-control" id="receive_unit2" name="unit2" readonly>
+                                <option value="">Choose Unit</option>
+                                <?php foreach ($units as $value): ?>
+                                    <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
+                                <?php endforeach ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="receive_quantity_received">Quantity Received</label>
+                            <input type="text" class="form-control" id="receive_quantity_received" name="quantity_received" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                        </div>
+                        <div class="form-group">
+                            <label for="receive_notes">Note</label>
+                            <textarea class="form-control" id="receive_notes" name="notes" readonly></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-sm btn-primary">Update Receive Material</button>
                     </div>
                 </form>
             </div>
@@ -293,6 +379,20 @@
         $('#edit_notes').val(notes);
         $('#editMaterialForm').attr('action', '<?= route('dashboard.material_orders.update', 0) ?>/' + id);
         $('#editMaterialModal').modal('show');
+    }
+
+    function receiveMaterial(id, unit_price, total_price, quantity_ordered, quantity_ordered2, unit1, unit2, quantity_received, notes) {
+        $('#receive_id').val(id);
+        $('#receive_unit_price').val(unit_price);
+        $('#receive_total_price').val(total_price);
+        $('#receive_quantity_ordered').val(quantity_ordered);
+        $('#receive_quantity_ordered2').val(quantity_ordered2);
+        $('#receive_quantity_received').val(quantity_received);
+        $('#receive_unit1').val(unit1);
+        $('#receive_unit2').val(unit2);
+        $('#receive_notes').val(notes);
+        $('#receiveMaterialForm').attr('action', '<?= route('dashboard.material_orders.update_receive', 0) ?>/' + id);
+        $('#receiveMaterialModal').modal('show');
     }
 
     function checkAction() {

@@ -185,7 +185,7 @@
         </div>
     </div>
 
-    <?php if (user_permission('transactions.view') && $transaction['status_production'] == 0): ?>
+    <?php if (user_permission('transactions.view') && $transaction['status_production'] == 0 && false): ?>
         <div class="row">
             <div class="col-md-12">
                 <div class="card">
@@ -257,7 +257,7 @@ foreach ($transaction['details'] as $detail) {
                                         </tr>
                                         <tr class="table-warning">
                                             <td>Shortage:</td>
-                                            <td><strong><?= number_format($main_shortage, 0) ?></strong></td>
+                                            <td><strong><?= number_format($main_shortage > 0 ? $main_shortage : 0, 0) ?></strong></td>
                                         </tr>
                                     </table>
                                 </div>

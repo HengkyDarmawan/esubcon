@@ -54,17 +54,30 @@ class Transactions extends Model
 
     public function getWithDetails($id)
     {
-        $data = $this->db->table('transactions')->where('id', $id)->get()->getFirstRow('array');
+        $data = $this->db->table('transactions')->select("
+            transactions.*,
+            subcons.address as subcons_address,
+            subcons.name as subcons_name,
+            subcons.phone as subcons_phone
+        ")
+        ->join('subcons', 'subcons.id = transactions.subcon_id', 'left')
+        ->where('transactions.id', $id)->get()->getFirstRow('array');
+
         $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
 
         foreach ($data['details'] as $no => $value) {
-            $product = $this->db->table('products')->where('id', $value['product_id'])->get()->getFirstRow('array');
+            $product = $this->db->table('products')->select("products.*, units.name as unit_name, pricelists.grand_total_price_per_pcs")
+            ->join('units', 'units.id = products.unit_id', 'left')
+            ->join('pricelists', 'pricelists.product_id = products.id', 'left')
+            ->where('products.id', $value['product_id'])->get()->getFirstRow('array');
+
             $boms = [];
             if ($product) {
                 $boms = $this->db->table('boms')
-                    ->select('boms.*, materials.id as material_id, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
+                    ->select('boms.*, materials.id as material_id, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real, pricelists.grand_total_price_per_pcs')
                     ->join('materials', 'materials.id = boms.material_id')
                     ->join('units', 'units.id = materials.unit_id', 'left')
+                    ->join('pricelists', 'pricelists.material_id = materials.id', 'left')
                     ->where('boms.product_id', $product['id'])
                     ->orderBy('boms.id', 'ASC')
                     ->get()

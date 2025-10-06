@@ -167,11 +167,13 @@
                                     <td><?= esc($transaction['vendor']) ?></td>
                                     <td>
                                         <?php if ($transaction['status_sj'] == 0): ?>
-                                            <span class="badge badge-warning">Pending</span>
+                                            <span class="badge badge-info">Check PO Material by Subcon</span>
                                         <?php elseif ($transaction['status_sj'] == 1): ?>
-                                            <span class="badge badge-info">Checking SJ</span>
+                                            <span class="badge badge-info">Check PO Material by IRC</span>
                                         <?php elseif ($transaction['status_sj'] == 2): ?>
-                                            <span class="badge badge-primary">Approve SJ</span>
+                                            <span class="badge badge-info">PO Material process Deliver</span>
+                                        <?php elseif ($transaction['status_sj'] == 3): ?>
+                                            <span class="badge badge-info">Finished</span>
                                         <?php endif ?>
                                     </td>
                                     <td>

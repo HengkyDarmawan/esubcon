@@ -268,6 +268,12 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'as' => 'transactions.material_approve',
         'filter' => 'permission:transactions.material'
     ]);
+    
+    // Approve transaction material
+    $routes->post('finished/(:num)', 'Transaction::material_finished/$1', [
+        'as' => 'transactions.material_finished',
+        'filter' => 'permission:transactions.material'
+    ]);
 });
 
 // Material Orders Routes
@@ -276,6 +282,7 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
     $routes->get('view/(:num)', 'MaterialOrder::view/$1', ['as' => 'dashboard.material_orders.view']);
     $routes->get('edit/(:num)', 'MaterialOrder::edit/$1', ['as' => 'dashboard.material_orders.edit']);
     $routes->post('update/(:num)', 'MaterialOrder::update/$1', ['as' => 'dashboard.material_orders.update']);
+    $routes->post('update_receive/(:num)', 'MaterialOrder::update_receive/$1', ['as' => 'dashboard.material_orders.update_receive']);
     $routes->post('update-status/(:num)', 'MaterialOrder::updateStatus/$1', ['as' => 'dashboard.material_orders.updateStatus']);
     $routes->post('delete/(:num)', 'MaterialOrder::delete/$1', ['as' => 'dashboard.material_orders.delete']);
     

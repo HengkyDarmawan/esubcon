@@ -155,6 +155,31 @@ class MaterialOrder extends BaseController
         }
     }
 
+    public function update_receive($id)
+    {
+        if ($this->request->getMethod() != 'POST') {
+            return redirect()->back()->with('error', 'Invalid request method');
+        }
+
+        $materialOrder = $this->materialOrderModel->find($id);
+        $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id', $id)->get()->getFirstRow('array');
+
+        if (!$materialOrder) {
+            return redirect()->back()->with('error', 'Material receive not found');
+        }
+
+        $updated_data['quantity_received'] = $this->request->getPost('quantity_received');
+
+        try {
+            $this->materialOrderDetailModel->update($materialOrderDetail['id'], $updated_data);
+
+            return redirect()->back()->with('success', 'Material receive updated successfully!');
+        } catch (\Exception $e) {
+            log_message('error', 'Material receive update error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error updating material receive: ' . $e->getMessage());
+        }
+    }
+
     public function updateStatus($id)
     {
         if ($this->request->getMethod() != 'POST') {

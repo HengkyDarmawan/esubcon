@@ -497,6 +497,32 @@ class Transaction extends BaseController
         }
     }
 
+    public function material_finished($id)
+    {
+        if ($this->request->getMethod() != 'POST') {
+            return redirect()->back()->with('error', 'Invalid request method');
+        }
+
+        $transaction = $this->transactionModel->find($id);
+        if (!$transaction) {
+            return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
+        }
+
+        try {
+            $data = [
+                'status_sj' => 3,
+            ];
+
+            $this->transactionModel->update($id, $data);
+
+            return redirect()->back()->with('success', 'Surat Jalan Generated!');
+
+        } catch (\Exception $e) {
+            log_message('error', 'Surat Jalan update error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error updating Surat Jalan: ' . $e->getMessage());
+        }
+    }
+
     public function createMaterialOrderManual($id)
     {
         $transaction = $this->transactionModel->find($id);

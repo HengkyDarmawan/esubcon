@@ -88,7 +88,7 @@
     text-align: center;
     font-weight:700;
   }
-  .items td.center { text-align: center; }
+  /*.items td.center { text-align: center; }*/
   .items td.right { text-align: right; }
 
   /* Area total di kanan bawah: dibuat sebagai tabel terpisah agar pas layout seperti contoh */
@@ -159,7 +159,7 @@
             <tr>
               <td class="col-no">No</td>
               <td class="col-label">Company Name</td>
-              <td class="col-value">: PT. YONGAN INDOMAJU</td>
+              <td class="col-value">: <?= $transaction['subcons_address'] ?></td>
               <td class="col-supp-label">Supplier Name</td>
               <td class="col-supp-value">: PT. IRC INOAC INDONESIA</td>
             </tr>
@@ -175,9 +175,7 @@
               </td>
               <td style="border-top:none;border-bottom:none" class="col-supp-label">Address</td>
               <td style="border-top:none;border-bottom:none" class="col-supp-value">
-                : Komplek Industri Gajah Tunggal<br>
-                Kel. Pasir Jaya Kec Jatiuwung<br>
-                Kotamadya Tangerang
+                : <?= $transaction['subcons_address'] ?>
               </td>
             </tr>
 
@@ -196,7 +194,7 @@
               <td style="border-top:none;border-bottom:none" class="col-label">Telp/Fax</td>
               <td style="border-top:none;border-bottom:none" class="col-value">: 021. 599 3334 / 599 3325</td>
               <td style="border-top:none;border-bottom:none" class="col-supp-label">Telp/Fax</td>
-              <td style="border-top:none;border-bottom:none" class="col-supp-value">: 021-590 3929 / 021-590 1301</td>
+              <td style="border-top:none;border-bottom:none" class="col-supp-value">: <?= $transaction['subcons_phone'] ?></td>
             </tr>
 
             <tr>
@@ -256,16 +254,21 @@
         ?>
             <?php 
                 foreach ($items as $i => $row): 
-                $total_qty = $row['quantity_ordered']*$row['total_price_per_pcs'];
+                $quantity_ordered = ($row['quantity_ordered2'] == 0) ? $row['quantity_ordered'] : $row['quantity_ordered2'];
+                $total_qty = $quantity_ordered*$row['total_price_per_pcs'];
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
               <td class="center"><?= $i+1 ?></td>
-              <td><?= esc($row['material_name'] ?? '-') ?></td>
-              <td class="center"><?= esc($row['quantity_ordered'] ?? '-') ?></td>
-              <td class="center"><?= esc($row['unit_name'] ?? '-') ?></td>
-              <td class="left">Rp <?= number_format($row['total_price_per_pcs'], 2, ',', '.') ?></td>
-              <td class="left">Rp <?= number_format($total_qty, 2, ',', '.') ?></td>
+              <td>
+                <?= esc($row['material_code'] ?? '-') ?>
+                 - 
+                <?= esc($row['material_name'] ?? '-') ?>
+              </td>
+              <td class="center"><?= esc($quantity_ordered ?? '-') ?></td>
+              <td class="center"><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
+              <td class="left">Rp <?= number_format($row['total_price_per_pcs'], 0, ',', '.') ?></td>
+              <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
             <?php endforeach; ?>
         <?php else: ?>
@@ -292,17 +295,17 @@
         <tr>
           <td class="label">TOTAL</td>
           <td class="label"></td>
-          <td class="value">Rp <?= number_format($grand_total_qty, 2, ',', '.') ?></td>
+          <td class="value">Rp <?= number_format($grand_total_qty, 0, ',', '.') ?></td>
         </tr>
         <tr>
           <td style="border-top:none;border-bottom:none" class="label">PPN 11%</td>
           <td style="border-top:none;border-bottom:none" class="label"></td>
-          <td style="border-top:none;border-bottom:none" class="value">Rp <?= number_format($grand_total_qty *11/100, 2, ',', '.') ?></td>
+          <td style="border-top:none;border-bottom:none" class="value">Rp <?= number_format($grand_total_qty *11/100, 0, ',', '.') ?></td>
         </tr>
         <tr>
           <td class="label"><strong>GRAND TOTAL</strong></td>
           <td class="label"></td>
-          <td class="value"><strong>Rp <?= number_format($grand_total_qty - ($grand_total_qty *11/100), 2, ',', '.') ?></strong></td>
+          <td class="value"><strong>Rp <?= number_format($grand_total_qty - ($grand_total_qty *11/100), 0, ',', '.') ?></strong></td>
         </tr>
         <tr>
           <td class="label" style="text-align:center">Prepared</td>
