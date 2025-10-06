@@ -233,107 +233,105 @@
     </div>
 </div>
 
-<?php if (user_permission('materials.edit')) { ?>
-    <div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="editMaterialModalLabel">Edit Material</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <form id="editMaterialForm" method="post">
-                    <div class="modal-body">
-                        <div class="form-group">
-                            <label for="edit_quantity_ordered">Quantity Order</label>
-                            <input type="text" class="form-control" id="edit_quantity_ordered" name="quantity_ordered" required oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
-                        </div>
-                        <!-- <div class="form-group">
-                            <label for="edit_unit_price">Unit Price</label>
-                            <input type="number" class="form-control" id="edit_unit_price" name="unit_price" readonly>
-                        </div>
-                        <div class="form-group">
-                            <label for="edit_total_price">Total Price</label>
-                            <input type="number" class="form-control" id="edit_total_price" name="total_price" required>
-                        </div> -->
-                        <div class="form-group">
-                            <label for="edit_unit1">Unit</label>
-                            <input type="text" class="form-control" id="edit_unit1" name="unit1" readonly>
-                        </div>
-                        <div class="form-group">
-                            <label for="edit_unit2">Conversion To Unit</label>
-                            <select class="form-control" id="edit_unit2" name="unit2">
-                                <option value="">Choose Unit</option>
-                                <?php foreach ($units as $value): ?>
-                                    <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
-                                <?php endforeach ?>
-                            </select>
-                        </div>
-                        <!-- <div class="form-group">
-                            <label for="edit_quantity_ordered2">Result Quantity Ordered</label>
-                            <select class="form-control" id="edit_quantity_ordered2" name="quantity_ordered2"></select>
-                        </div> -->
-                        <div class="form-group">
-                            <label for="edit_notes">Note</label>
-                            <textarea class="form-control" id="edit_notes" name="notes" ></textarea>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
-                        <button type="submit" class="btn btn-sm btn-primary">Update Material</button>
-                    </div>
-                </form>
+<div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editMaterialModalLabel">Edit Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
             </div>
+            <form id="editMaterialForm" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="edit_quantity_ordered">Quantity Order</label>
+                        <input type="text" class="form-control" id="edit_quantity_ordered" name="quantity_ordered" required oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                    </div>
+                    <!-- <div class="form-group">
+                        <label for="edit_unit_price">Unit Price</label>
+                        <input type="number" class="form-control" id="edit_unit_price" name="unit_price" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_total_price">Total Price</label>
+                        <input type="number" class="form-control" id="edit_total_price" name="total_price" required>
+                    </div> -->
+                    <div class="form-group">
+                        <label for="edit_unit1">Unit</label>
+                        <input type="text" class="form-control" id="edit_unit1" name="unit1" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_unit2">Conversion To Unit</label>
+                        <select class="form-control" id="edit_unit2" name="unit2">
+                            <option value="">Choose Unit</option>
+                            <?php foreach ($units as $value): ?>
+                                <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </div>
+                    <!-- <div class="form-group">
+                        <label for="edit_quantity_ordered2">Result Quantity Ordered</label>
+                        <select class="form-control" id="edit_quantity_ordered2" name="quantity_ordered2"></select>
+                    </div> -->
+                    <div class="form-group">
+                        <label for="edit_notes">Note</label>
+                        <textarea class="form-control" id="edit_notes" name="notes" ></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Update Material</button>
+                </div>
+            </form>
         </div>
     </div>
+</div>
 
-    <div class="modal fade" id="receiveMaterialModal" tabindex="-1" role="dialog" aria-labelledby="receiveMaterialModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="receiveMaterialModalLabel">Receive Material</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <form id="receiveMaterialForm" method="post">
-                    <div class="modal-body">
-                        <div class="form-group">
-                            <label for="receive_quantity_ordered" readonly>Quantity Order</label>
-                            <input type="text" class="form-control" id="receive_quantity_ordered" name="quantity_ordered" required readonly oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
-                        </div>
-                        <div class="form-group">
-                            <label for="receive_unit1">Unit</label>
-                            <input type="text" class="form-control" id="receive_unit1" name="unit1" readonly>
-                        </div>
-                        <div class="form-group">
-                            <label for="receive_unit2">Conversion To Unit</label>
-                            <select class="form-control" id="receive_unit2" name="unit2" readonly>
-                                <option value="">Choose Unit</option>
-                                <?php foreach ($units as $value): ?>
-                                    <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
-                                <?php endforeach ?>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="receive_quantity_received">Quantity Received</label>
-                            <input type="text" class="form-control" id="receive_quantity_received" name="quantity_received" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
-                        </div>
-                        <div class="form-group">
-                            <label for="receive_notes">Note</label>
-                            <textarea class="form-control" id="receive_notes" name="notes" readonly></textarea>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
-                        <button type="submit" class="btn btn-sm btn-primary">Update Receive Material</button>
-                    </div>
-                </form>
+<div class="modal fade" id="receiveMaterialModal" tabindex="-1" role="dialog" aria-labelledby="receiveMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="receiveMaterialModalLabel">Receive Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
             </div>
+            <form id="receiveMaterialForm" method="post">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="receive_quantity_ordered" readonly>Quantity Order</label>
+                        <input type="text" class="form-control" id="receive_quantity_ordered" name="quantity_ordered" required readonly oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                    </div>
+                    <div class="form-group">
+                        <label for="receive_unit1">Unit</label>
+                        <input type="text" class="form-control" id="receive_unit1" name="unit1" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="receive_unit2">Conversion To Unit</label>
+                        <select class="form-control" id="receive_unit2" name="unit2" readonly>
+                            <option value="">Choose Unit</option>
+                            <?php foreach ($units as $value): ?>
+                                <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="receive_quantity_received">Quantity Received</label>
+                        <input type="text" class="form-control" id="receive_quantity_received" name="quantity_received" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                    </div>
+                    <div class="form-group">
+                        <label for="receive_notes">Note</label>
+                        <textarea class="form-control" id="receive_notes" name="notes" readonly></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Update Receive Material</button>
+                </div>
+            </form>
         </div>
     </div>
-<?php } ?>
+</div>
 
 <?= $this->endSection() ?>
 
