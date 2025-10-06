@@ -117,24 +117,24 @@
     </tr>
         <?php 
             $grand_total_qty = 0;
-            foreach ($products as $i => $row): 
-            $total_qty = $row['qty']*$row['product']['grand_total_price_per_pcs'];
+            foreach ($items as $i => $row): 
+            $total_qty = $row['quantity_ordered']*$row['total_price_per_pcs'];
             $grand_total_qty += $total_qty;
         ?>
             <tr>
-                <td><?= esc($row['product']['code'] ?? '-') ?></td>
-                <td><?= esc($row['product']['name'] ?? '-') ?></td>
-                <td class="center"><?= esc($row['product']['unit_name'] ?? '-') ?></td>
-                <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
+                <td><?= esc($row['product_code'] ?? '-') ?></td>
+                <td><?= esc($row['product_name'] ?? '-') ?></td>
+                <td class="center"><?= esc($row['unit_name'] ?? '-') ?></td>
+                <td class="left"><?= number_format($row['quantity_ordered'], 2, ',', '.') ?></td>
                 <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
-                <td class="left"><?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                <td class="left"><?= number_format($row['total_price_per_pcs'], 0, ',', '.') ?></td>
                 <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
         <?php endforeach; ?>
         <?php if (false): ?>
             <?php 
                 foreach ($materials as $i => $row): 
-                $total_qty = $row['qty']*$row['material']['grand_total_price_per_pcs'];
+                $total_qty = $row['qty']*$row['material']['total_price_per_pcs'];
                 $grand_total_qty += $total_qty;
             ?>
                 <tr>
@@ -143,7 +143,7 @@
                     <td class="center"><?= esc($row['material']['unit_name'] ?? '-') ?></td>
                     <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
                     <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
-                    <td class="left"><?= number_format($row['material']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                    <td class="left"><?= number_format($row['material']['total_price_per_pcs'], 0, ',', '.') ?></td>
                     <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
                 </tr>
             <?php endforeach; ?>
