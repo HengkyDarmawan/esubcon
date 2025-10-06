@@ -114,6 +114,7 @@ class PdfController extends BaseController
             'products' => $products,
             'materials' => $materials,
         ];
+        // echo json_encode($transaction);die;
 
         $html = view('pdf/po_fg', $data);
 
