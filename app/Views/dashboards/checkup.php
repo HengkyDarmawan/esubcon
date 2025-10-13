@@ -220,7 +220,7 @@
                         <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
                             <div class="form-group">
                                 <label for="date_use">Date</label>
-                                <input type="date" class="form-control" id="date_use" name="date_use" min="<?= date("Y-m-d",strtotime('-1 days')) ?>" min="<?= date("Y-m-d",strtotime('+1 days')) ?>">
+                                <input type="date" class="form-control" id="date_use" name="date_use" min="<?= date("Y-m-d",strtotime('-1 days')) ?>" max="<?= date("Y-m-d",strtotime('+1 days')) ?>">
                             </div>
                             <div class="form-group">
                                 <label for="employee_id">Employee</label>
