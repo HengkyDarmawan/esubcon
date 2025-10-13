@@ -862,8 +862,13 @@ class Dashboard extends BaseController
         $machine = $this->machineModel->select('machines.*')
         ->orderBy('id', 'DESC')->get()->getResultArray();
 
-        $transaction = $this->transactionModel->select('transactions.*')
-        ->orderBy('id', 'DESC')->get()->getResultArray();
+        $transaction = $this->transactionModel
+        ->select("transactions.*, COALESCE(string_agg(transaction_details.product_id::text, ','), '') AS product")
+        ->join('transaction_details', 'transaction_details.transaction_id = transactions.id', 'left')
+        ->groupBy('transactions.id')
+        ->orderBy('transactions.id', 'DESC')
+        ->get()
+        ->getResultArray();
 
         $product = $this->productModel->select('products.*')
         ->orderBy('id', 'DESC')->get()->getResultArray();

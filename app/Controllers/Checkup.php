@@ -77,7 +77,25 @@ class Checkup extends BaseController
             'product_id' => $this->request->getPost('product_id'),
             'total_production' => $this->request->getPost('total_production'),
         ];
-        // echo json_encode($this->request->getPost());die;
+        // // echo json_encode($this->request->getPost());die;
+        $data_get = $this->checkupModel->where('id', $id)->get()->getFirstRow();
+        
+        if($data_get->total_ok1 != 0 || $data_get->total_ng1 != 0){
+            $data = array_merge($data, [
+                'total_ng1' => $this->request->getPost('total_production') - $data_get->total_ok1
+            ]);
+        }
+        if($data_get->total_ok2 != 0 || $data_get->total_ng2 != 0){
+            $data = array_merge($data, [
+                'total_ng2' => $this->request->getPost('total_production') - $data_get->total_ok2
+            ]);
+        }
+        if($data_get->total_ok3 != 0 || $data_get->total_ng3 != 0){
+            $data = array_merge($data, [
+                'total_ng3' => $this->request->getPost('total_production') - $data_get->total_ok3
+            ]);
+        }
+
 
         if ($this->request->getPost('status') == 1) {
             $data = array_merge($data, [

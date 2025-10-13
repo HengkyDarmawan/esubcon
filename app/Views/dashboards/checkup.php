@@ -245,7 +245,10 @@
                                 <select class="form-control" id="transaction_id" name="transaction_id">
                                     <option value="">Choose Transaction</option>
                                     <?php foreach($transaction as $value): ?>
-                                        <option value="<?= $value['id'] ?>"><?= $value['code'] ?></option>
+                                        <option 
+                                        value="<?= $value['id'] ?>"
+                                        data-product="<?= $value['product'] ?>"
+                                        ><?= $value['code'] ?></option>
                                     <?php endforeach ?>
                                 </select>
                             </div>
@@ -254,7 +257,7 @@
                                 <select class="form-control" id="product_id" name="product_id">
                                     <option value="">Choose Product</option>
                                     <?php foreach($product as $value): ?>
-                                        <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
+                                        <option class="d-none" value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
                                     <?php endforeach ?>
                                 </select>
                             </div>
@@ -270,7 +273,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="total_ng1">Total NG</label>
-                                <input type="number" class="form-control" id="total_ng1" name="total_ng1">
+                                <input type="number" class="form-control" id="total_ng1" name="total_ng1" readonly>
                             </div>
                             <div class="form-group d-none">
                                 <input type="text" class="form-control" id="confirm1_by" name="confirm1_by" value="<?= session()->get('user_id') ?>">
@@ -344,7 +347,8 @@
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label for="total_production">Total Production</label>
+                                <label for="total_production" class="mb-0">Total Production</label><br>
+                                <small class="text-danger">Changes total production also affect total ng</small>
                                 <input type="number" class="form-control" id="total_production" name="total_production">
                                 <input type="hidden" class="form-control" id="status" name="status">
                             </div>
@@ -560,7 +564,7 @@
                         </div>
                         <div class="form-group">
                             <label for="total_ng2">Total NG 2</label>
-                            <input type="number" class="form-control" id="total_ng2" name="total_ng2">
+                            <input type="number" class="form-control" id="total_ng2" name="total_ng2" readonly>
                         </div>
                         <div class="form-group d-none">
                             <label for="confirm2_by">Confirm 2 By</label>
@@ -578,7 +582,7 @@
                         </div>
                         <div class="form-group">
                             <label for="total_ng3">Total NG 3</label>
-                            <input type="number" class="form-control" id="total_ng3" name="total_ng3">
+                            <input type="number" class="form-control" id="total_ng3" name="total_ng3" readonly>
                         </div>
                         <div class="form-group d-none">
                             <label for="confirm3_by">Confirm 3 By</label>
@@ -697,6 +701,40 @@ $(document).ready(function() {
     //         $('#edit_end_date').attr('min', startDate);
     //     }
     // });
+});
+
+$('#addCheckupModal #transaction_id').on('change', function() {
+        var selected = $(this).find(':selected');
+        var productIds = selected.data('product'); // contoh "12,6,10"
+
+        // sembunyikan semua dulu
+        $('#addCheckupModal #product_id option').addClass('d-none');
+
+        if (productIds) {
+            var ids = productIds.toString().split(',').map(id => id.trim());
+
+            ids.forEach(function(id) {
+                $('#addCheckupModal #product_id option[value="' + id + '"]').removeClass('d-none');
+            });
+        }
+
+        // reset ke default option
+        $('#addCheckupModal #product_id').val('');
+    });
+
+$('#addCheckupModal #total_production, #addCheckupModal #total_ok1').keyup(function(){
+    val_ng = $('#addCheckupModal #total_production').val() - $('#addCheckupModal #total_ok1').val()
+    $('#addCheckupModal #total_ng1').val(val_ng)
+});
+
+$('#processCheckupModal #total_ok2').keyup(function(){
+    val_ng = $('#processCheckupModal #total_production').val() - $('#processCheckupModal #total_ok2').val()
+    $('#processCheckupModal #total_ng2').val(val_ng)
+});
+
+$('#processCheckupModal #total_ok3').keyup(function(){
+    val_ng = $('#processCheckupModal #total_production').val() - $('#processCheckupModal #total_ok3').val()
+    $('#processCheckupModal #total_ng3').val(val_ng)
 });
 
 function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
