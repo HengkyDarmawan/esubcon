@@ -20,11 +20,20 @@ class Transactions extends Model
         'status_production',
         'status_fg',
         'status_bill',
+        'status_cancel',
         'date',
         'created_by',
         'updated_by',
         'vendor',
         'subcon_id',
+        'generate_po_material_subcon_by',
+        'confirm_po_material_subcon_by',
+        'confirm_po_material_irc_by',
+        'finished_irc_by',
+        'generate_po_material_subcon_at',
+        'confirm_po_material_subcon_at',
+        'confirm_po_material_irc_at',
+        'finished_irc_at',
     ];
 
     // Dates
@@ -58,24 +67,48 @@ class Transactions extends Model
             transactions.*,
             subcons.address as subcons_address,
             subcons.name as subcons_name,
+            users1.username as users1_username,
+            users2.username as users2_username,
+            users3.username as users3_username,
+            users4.username as users4_username,
             subcons.phone as subcons_phone
         ")
         ->join('subcons', 'subcons.id = transactions.subcon_id', 'left')
+        ->join('users users1', 'users1.id = transactions.generate_po_material_subcon_by', 'left')
+        ->join('users users2', 'users2.id = transactions.confirm_po_material_subcon_by', 'left')
+        ->join('users users3', 'users3.id = transactions.confirm_po_material_irc_by', 'left')
+        ->join('users users4', 'users4.id = transactions.finished_irc_by', 'left')
         ->where('transactions.id', $id)->get()->getFirstRow('array');
 
         $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
 
         foreach ($data['details'] as $no => $value) {
-            $product = $this->db->table('products')->select("products.*, units.name as unit_name, pricelists.grand_total_price_per_pcs")
+            $product = $this->db->table('products')->select("
+                products.*, 
+                units.name as unit_name, 
+                pricelists.grand_total_price_per_pcs,
+                COALESCE(product_transactions.quantity, products.quantity) as quantity
+            ")
             ->join('units', 'units.id = products.unit_id', 'left')
             ->join('pricelists', 'pricelists.product_id = products.id', 'left')
+            ->join('product_transactions', 'products.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
             ->where('products.id', $value['product_id'])->get()->getFirstRow('array');
 
             $boms = [];
             if ($product) {
                 $boms = $this->db->table('boms')
-                    ->select('boms.*, materials.id as material_id, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real, pricelists.grand_total_price_per_pcs')
+                    ->select("
+                        boms.*, 
+                        materials.id as material_id, 
+                        materials.name as material_name, 
+                        materials.code as material_code, 
+                        units.name as unit_name, 
+                        COALESCE(material_transactions.quantity, materials.quantity) as material_quantity_real,
+                        pricelists.grand_total_price_per_pcs,
+                        COALESCE(material_transactions.bom_quantity, boms.material_quantity) AS material_quantity
+                    ")
                     ->join('materials', 'materials.id = boms.material_id')
+                    ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = materials.unit_id', 'left')
                     ->join('pricelists', 'pricelists.material_id = materials.id', 'left')
                     ->where('boms.product_id', $product['id'])

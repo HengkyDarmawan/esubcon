@@ -84,11 +84,11 @@
 <!-- INFO -->
 <table class="info-table">
   <tr>
-    <td><strong>BOB/PR No.</strong> : <?= $transaction['code'] ?></td>
-    <td><strong>No.</strong> : <?= $transaction['code'] ?></td>
+    <td><strong>BOB/PR No.</strong> : <?= $transaction_no['bob'] ?></td>
+    <td><strong>No.</strong> : <?= $transaction_no['no'] ?></td>
   </tr>
   <tr>
-    <td><strong>PO No.</strong> : <?= $transaction['code'] ?></td>
+    <td><strong>PO No.</strong> : <?= $transaction_no['po'] ?></td>
     <td><strong>Tanggal</strong> : 01/10/2025</td>
   </tr>
 </table>
@@ -110,20 +110,12 @@
         ?>
             <?php 
                 foreach ($items as $i => $row): 
-                if ($row['quantity_received'] != 0) {
-                  $quantity_ordered = $row['quantity_received'];
-                }elseif ($row['quantity_ordered2'] != 0) {
-                  $quantity_ordered = $row['quantity_ordered2'];
-                }else{
-                  $quantity_ordered = $row['quantity_ordered'];
-                }
-                $total_qty = $quantity_ordered*$row['total_price_per_pcs'];
             ?>
               <tr>
                 <td><?= esc($row['material_code'] ?? '-') ?></td>
                 <td><?= esc($row['material_name'] ?? '-') ?></td>
                 <td><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
-                <td class="left"><?= number_format($quantity_ordered, 2, ',', '.') ?></td>
+                <td class="left"><?= number_format($row['quantity_received'], 2, ',', '.') ?></td>
                 <td></td>
               </tr>
             <?php endforeach; ?>
@@ -141,7 +133,7 @@
     <td><strong>Pemasok</strong> : <?= $transaction['subcons_name'] ?></td>
   </tr>
   <tr>
-    <td><strong>SJ/LC No.</strong> : <?= $transaction['code'] ?></td>
+    <td><strong>SJ/LC No.</strong> : <?= $transaction_no['sj'] ?></td>
   </tr>
 </table>
 

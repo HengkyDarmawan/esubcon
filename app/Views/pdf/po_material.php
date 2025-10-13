@@ -146,7 +146,7 @@
       </div>
 
       <div class="pono">
-        Po No : <?= esc($no_surat) ?>
+        Po No : <?= $transaction_no['po'] ?>
       </div>
     </div>
 
@@ -255,7 +255,7 @@
             <?php 
                 foreach ($items as $i => $row): 
                 $quantity_ordered = ($row['quantity_ordered2'] == 0) ? $row['quantity_ordered'] : $row['quantity_ordered2'];
-                $total_qty = $quantity_ordered*$row['total_price_per_pcs'];
+                $total_qty = $row['quantity_ordered']*$row['grand_total_price_per_pcs'];
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
@@ -267,7 +267,7 @@
               </td>
               <td class="center"><?= esc($quantity_ordered ?? '-') ?></td>
               <td class="center"><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
-              <td class="left">Rp <?= number_format($row['total_price_per_pcs'], 0, ',', '.') ?></td>
+              <td class="left">Rp <?= number_format($row['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
               <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
             <?php endforeach; ?>

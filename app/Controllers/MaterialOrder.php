@@ -116,6 +116,7 @@ class MaterialOrder extends BaseController
         }
 
         $updated_data['quantity_ordered'] = $this->request->getPost('quantity_ordered');
+        $updated_data['notes'] = $this->request->getPost('notes');
 
         if ($this->request->getPost('unit2') != null) {
             $unit1 = $this->unitModel->where('name', $this->request->getPost('unit1'))->get()->getFirstRow('array');
@@ -141,10 +142,6 @@ class MaterialOrder extends BaseController
         }
 
         try {
-            $this->materialOrderModel->update($id, [
-                'notes' => $this->request->getPost('notes') ?? null
-            ]);
-
             $this->materialOrderDetailModel->update($materialOrderDetail['id'], $updated_data);
 
             return redirect()->back()->with('success', 'Material order updated successfully!');
@@ -169,6 +166,7 @@ class MaterialOrder extends BaseController
         }
 
         $updated_data['quantity_received'] = $this->request->getPost('quantity_received');
+        $updated_data['notes_received'] = $this->request->getPost('notes_received');
 
         try {
             $this->materialOrderDetailModel->update($materialOrderDetail['id'], $updated_data);

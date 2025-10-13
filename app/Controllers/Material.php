@@ -39,6 +39,7 @@ class Material extends BaseController
             'name' => $this->request->getPost('name'),
             'unit_id' => $this->request->getPost('unit_id'),
             'subcon_id' => $this->request->getPost('subcon_id'),
+            'qty_temporary' => 0,
         ];
         
         if ($this->materialModel->insert($data)) {

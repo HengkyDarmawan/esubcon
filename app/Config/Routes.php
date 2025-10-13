@@ -60,6 +60,7 @@ $routes->group('dashboard', [
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
     
     $routes->get('transactions', 'Transaction::index', ['as' => 'dashboard.transactions', 'filter' => 'permission:transactions.view']);
+    $routes->get('checkups', 'Dashboard::checkups', ['as' => 'dashboard.checkups', 'filter' => 'permission:checkups.view']);
 
     $routes->get('profile', 'Dashboard::profile', ['as' => 'dashboard.profile']);
     $routes->post('profile', 'Dashboard::profileUpdate');
@@ -128,11 +129,11 @@ $routes->group('unit', ['filter' => 'auth'], function($routes) {
     $routes->post('update/(:num)', 'Unit::update/$1', ['as' => 'units.update', 'filter' => 'permission:units.edit']);
     $routes->get('delete/(:num)', 'Unit::delete/$1', ['as' => 'units.delete', 'filter' => 'permission:units.delete']);
 
-    $routes->group('(:any)/conversion', function($routes) {
-        $routes->post('', 'UnitConversion::create/$1', ['as' => 'units.conversions.create', 'filter' => 'permission:units.process']);
-        $routes->post('update/(:num)', 'UnitConversion::update/$1/$2', ['as' => 'units.conversions.update', 'filter' => 'permission:units.process']);
-        $routes->get('delete/(:num)', 'UnitConversion::delete/$1/$2', ['as' => 'units.conversions.delete', 'filter' => 'permission:units.process']);
-    });
+});
+$routes->group('conversion', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'UnitConversion::create/$1', ['as' => 'units.conversions.create', 'filter' => 'permission:units.process']);
+    $routes->post('update/(:num)', 'UnitConversion::update/$1', ['as' => 'units.conversions.update', 'filter' => 'permission:units.process']);
+    $routes->get('delete/(:num)', 'UnitConversion::delete/$1', ['as' => 'units.conversions.delete', 'filter' => 'permission:units.process']);
 });
 
 // Subcon
@@ -240,6 +241,12 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'filter' => 'permission:transactions.view'
     ]);
     
+    // Save imported data
+    $routes->get('cancel/(:num)', 'Transaction::cancel/$1', [
+        'as' => 'transactions.cancel',
+        'filter' => 'permission:transactions.view'
+    ]);
+    
     // Cancel import
     $routes->get('cancel-import', 'Transaction::cancelImport', [
         'as' => 'transactions.cancelImport',
@@ -293,6 +300,14 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
     
     // Reports
     $routes->get('reports', 'MaterialOrder::reports', ['as' => 'dashboard.material_orders.reports']);
+});
+
+// Checkups
+$routes->group('checkup', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'Checkup::create', ['as' => 'checkups.create', 'filter' => 'permission:checkups.process']);
+    $routes->post('update/(:num)', 'Checkup::update/$1', ['as' => 'checkups.update', 'filter' => 'permission:checkups.process']);
+    $routes->post('process/(:num)', 'Checkup::process/$1', ['as' => 'checkups.process', 'filter' => 'permission:checkups.process']);
+    $routes->get('delete/(:num)', 'Checkup::delete/$1', ['as' => 'checkups.delete', 'filter' => 'permission:checkups.process']);
 });
 
 // Additional route for manual material order creation from transaction

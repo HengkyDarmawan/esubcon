@@ -44,6 +44,95 @@ class PdfController extends BaseController
         $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
     }
 
+    public function getNumber($id, $column){
+        $no = "-";
+        $data_no = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_no as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $no = "NO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $po = "-";
+        $data_po = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_po as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $po = "PO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $so = "-";
+        $data_so = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_so as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $so = "SO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $pr = "-";
+        $data_pr = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_pr as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $pr = "PR".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $bob = "-";
+        $data_bob = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_bob as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $bob = "BOB".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sj = "-";
+        $data_sj = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sj as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sj = "SJ".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        return [
+            'no' => $no,
+            'po' => $po,
+            'so' => $so,
+            'pr' => $pr,
+            'bob' => $bob,
+            'sj' => $sj,
+        ];
+    }
+
     public function poFg($id)
     {
         $transaction = $this->transactionModel->getWithDetails($id);
@@ -101,6 +190,7 @@ class PdfController extends BaseController
             endforeach;
         endforeach;
 
+        $transaction_no = $this->getNumber($id,'created_at');
         $data = [
             'company_name' => 'PT Subcon',
             'company_address' => 'Jl. Contoh No.1, Jakarta',
@@ -113,6 +203,7 @@ class PdfController extends BaseController
             'total_qty' => 15,
             'products' => $products,
             'materials' => $materials,
+            'transaction_no' => $transaction_no,
         ];
         // echo json_encode($transaction);die;
 
@@ -130,6 +221,7 @@ class PdfController extends BaseController
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         // echo json_encode($materialOrders);die;
+        $transaction_no = $this->getNumber($id,'confirm_po_material_subcon_at');
 
         $data = [
             'company_name' => 'PT Subcon',
@@ -141,6 +233,7 @@ class PdfController extends BaseController
             'items' => $materialOrders,
             'total_qty' => 15,
             'transaction' => $transaction,
+            'transaction_no' => $transaction_no,
         ];
 
         $html = view('pdf/po_material', $data);
@@ -157,6 +250,7 @@ class PdfController extends BaseController
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         // echo json_encode($materialOrders);die;
+        $transaction_no = $this->getNumber($id,'finished_irc_at');
 
         $data = [
             'company_name' => 'PT Subcon',
@@ -168,6 +262,7 @@ class PdfController extends BaseController
             'items' => $materialOrders,
             'total_qty' => 15,
             'transaction' => $transaction,
+            'transaction_no' => $transaction_no,
         ];
 
         $html = view('pdf/po_gr', $data);

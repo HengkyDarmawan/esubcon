@@ -24,6 +24,7 @@ class MaterialOrderDetailModel extends Model
         'total_price',
         'status',
         'notes',
+        'notes_received',
         'unit1',
         'unit2',
         'quantity_ordered2',
@@ -60,6 +61,7 @@ class MaterialOrderDetailModel extends Model
                    ->join('units', 'units.id = materials.unit_id', 'left')
                    ->join('products', 'products.id = material_order_details.product_id', 'left')
                    ->where('material_order_id', $orderId)
+                    ->orderBy('materials.id', 'ASC')
                    ->findAll();
     }
     

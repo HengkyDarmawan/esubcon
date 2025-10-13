@@ -14,6 +14,8 @@ use App\Models\BomModel;
 use App\Models\MaterialModel;
 use App\Models\MaterialOrderModel;
 use App\Models\MaterialOrderDetailModel;
+use App\Models\MaterialTransactionModel;
+use App\Models\ProductTransactionModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -33,6 +35,8 @@ class Transaction extends BaseController
     protected $materialOrderModel;
     protected $materialOrderDetailModel;
     protected $subconModel;
+    protected $materialTransactionModel;
+    protected $productTransactionModel;
 
     public function __construct()
     {
@@ -48,6 +52,8 @@ class Transaction extends BaseController
         $this->materialOrderModel = new MaterialOrderModel();
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
         $this->subconModel = new SubconModel();
+        $this->materialTransactionModel = new MaterialTransactionModel();
+        $this->productTransactionModel = new ProductTransactionModel();
     }
 
     public function index()
@@ -143,7 +149,7 @@ class Transaction extends BaseController
                     continue;
                 }
 
-                $product = $this->productModel->where('code', trim($row[1]))->first();
+                $product = $this->productModel->select('products.*, units.name as unit_name')->join('units', 'units.id = products.unit_id', 'left')->where('code', trim($row[1]))->first();
                 $boms = [];
                 if($product){
                     $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
@@ -312,6 +318,65 @@ class Transaction extends BaseController
             session()->remove('import_data');
 
             $message = 'Schedule saved successfully!';
+
+
+            // save to another table
+            $transaction = $this->transactionModel->getWithDetails($poId);
+
+            $globalStock = [];
+            foreach ($transaction['details'] as $detail) {
+                foreach ($detail['boms'] as $idx => $mat) {
+                    if (!isset($globalStock[$idx])) {
+                        $globalStock[$idx] = $mat['material_quantity_real'];
+                    } else {
+                        $globalStock[$idx] += $mat['material_quantity_real'];
+                    }
+                }
+            }
+            foreach ($transaction['details'] as $index => $detail):
+                // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+            
+                $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
+                $quantity = $product->quantity - $detail['total'];
+                
+                $this->productModel->update($detail['product']['id'],[
+                    'quantity' => $quantity >= 0 ? $quantity : 0
+                ]);
+                $this->productTransactionModel->insert([
+                    'transaction_id' => $poId,
+                    'product_id' =>  $detail['product']['id'],
+                    'quantity' => $product->quantity,
+                ]);
+                foreach ($detail['boms'] as $index_bom => $material):
+                    $available_before = $globalStock[$index_bom];
+                    $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
+                    $shortage = 0;
+                    $available_after = $available_before;
+
+                    if ($needed > 0) {
+                        if ($needed <= $available_before) {
+                            $available_after = $available_before - $needed;
+                        } else {
+                            $shortage = $needed - $available_before;
+                            $available_after = 0;
+                        }
+                    }
+                    $globalStock[$index_bom] = $available_after;
+
+                    $material2 = $this->materialModel->where('id',$material['material_id'])->get()->getFirstRow();
+                    $quantity = $material2->quantity - $available_before;
+                    
+                    $this->materialModel->update($material['material_id'],[
+                        'quantity' => $quantity >= 0 ? $quantity : 0
+                    ]);
+                    $this->materialTransactionModel->insert([
+                        'transaction_id' => $poId,
+                        'material_id' =>  $material['material_id'],
+                        'quantity' => $available_before,
+                        'bom_quantity' => $material['material_quantity'],
+                    ]);
+                endforeach;
+            endforeach;
             
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
@@ -325,7 +390,6 @@ class Transaction extends BaseController
     {
         $transaction = $this->transactionModel->getWithDetails($transactionId);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($transactionId);
-
 
         $globalStock = [];
         foreach ($transaction['details'] as $detail) {
@@ -459,6 +523,8 @@ class Transaction extends BaseController
         try {
             $data = [
                 'status_sj' => 1,
+                'confirm_po_material_subcon_by' => session()->get('user_id'),
+                'confirm_po_material_subcon_at'=> date('Y-m-d H:i:s')
             ];
 
             $this->transactionModel->update($id, $data);
@@ -485,6 +551,8 @@ class Transaction extends BaseController
         try {
             $data = [
                 'status_sj' => 2,
+                'confirm_po_material_irc_by' => session()->get('user_id'),
+                'confirm_po_material_irc_at'=> date('Y-m-d H:i:s')
             ];
 
             $this->transactionModel->update($id, $data);
@@ -511,6 +579,8 @@ class Transaction extends BaseController
         try {
             $data = [
                 'status_sj' => 3,
+                'finished_irc_by' => session()->get('user_id'),
+                'finished_irc_at'=> date('Y-m-d H:i:s')
             ];
 
             $this->transactionModel->update($id, $data);
@@ -536,6 +606,10 @@ class Transaction extends BaseController
             
             if ($materialOrderId) {
                 return redirect()->back()->with('success', 'Material order created successfully!');
+                $this->transactionModel->update($id,[
+                    'generate_po_material_subcon_by' => session()->get('user_id'),
+                    'generate_po_material_subcon_at'=> date('Y-m-d H:i:s')
+                ]);
             } else {
                 return redirect()->back()->with('info', 'No material shortage found for this purchase order.');
             }
@@ -747,4 +821,27 @@ class Transaction extends BaseController
         session()->remove('import_data');
         return redirect()->to(route_to('dashboard.transactions'))->with('success', 'Import cancelled successfully!');
     }
+
+    public function cancel($id)
+    {
+        $transaction = $this->transactionModel->find($id);
+        if (!$transaction) {
+            return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
+        }
+
+        try {
+            $data = [
+                'status_cancel' => 1,
+            ];
+
+            $this->transactionModel->update($id, $data);
+
+            return redirect()->route('dashboard.transactions')->with('success', 'Transaction canceled successfully!');
+
+        } catch (\Exception $e) {
+            log_message('error', 'Transaction cancel error: ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Error canceling transaction: ' . $e->getMessage());
+        }
+    }
+    
 }

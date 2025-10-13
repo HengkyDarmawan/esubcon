@@ -8,7 +8,6 @@ class UpdateSchema5 extends Migration
 {
     public function up()
     {
-
         $this->forge->dropColumn('services', 'pricelist_id');
         $this->forge->addColumn('services', [
             'code' => [

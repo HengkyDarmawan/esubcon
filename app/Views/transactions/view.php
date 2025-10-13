@@ -87,8 +87,8 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Product_code</th>
-                                    <th>Product_name</th>
+                                    <th>Product Code</th>
+                                    <th>Product Name</th>
                                     <th>Description</th>
                                     <th>Qty</th>
                                     <th>1</th>
@@ -133,9 +133,9 @@
                                     <td><strong><?= esc($detail['product_code']) ?></strong></td>
                                     <td><strong><?= esc($detail['product_name']) ?></strong></td>
                                     <td><strong><?= esc($detail['description']) ?></strong></td>
-                                    <td class="d-flex justify-content-center align-items-center">
+                                    <td align="center">
                                         <strong><?= number_format($detail['qty'], 0) ?></strong>
-                                        <button type="button" class="btn btn-sm btn-warning ml-2" 
+                                        <button type="button" class="btn btn-sm btn-warning" 
                                                 data-toggle="modal" 
                                                 data-target="#stockModal<?= $index ?>"
                                                 title="View Stock Details">
@@ -249,15 +249,15 @@ foreach ($transaction['details'] as $detail) {
                                     <table class="table table-sm mb-0">
                                         <tr>
                                             <td>Available Stock:</td>
-                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0) ?></strong></td>
+                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                         <tr>
                                             <td>Required Quantity:</td>
-                                            <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
+                                            <td><strong><?= number_format($detail['qty'], 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                         <tr class="table-warning">
                                             <td>Shortage:</td>
-                                            <td><strong><?= number_format($main_shortage > 0 ? $main_shortage : 0, 0) ?></strong></td>
+                                            <td><strong><?= number_format($main_shortage > 0 ? $main_shortage : 0, 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                     </table>
                                 </div>
@@ -305,11 +305,11 @@ foreach ($transaction['details'] as $detail) {
                                                         ?>
                                                         <tr>
                                                             <td><?= esc($material['material_name']) ?></td>
-                                                            <td class="text-center"><?= number_format($needed, 2) ?></td>
-                                                            <td class="text-center"><?= number_format($available_before, 2) ?></td>
+                                                            <td class="text-center"><?= number_format($needed, 2).' '.$material['unit_name'] ?></td>
+                                                            <td class="text-center"><?= number_format($available_before, 2).' '.$material['unit_name'] ?></td>
                                                             <td class="text-center">
                                                                 <?php if ($shortage > 0): ?>
-                                                                    <strong class="text-danger"><?= number_format($shortage, 2) ?></strong>
+                                                                    <strong class="text-danger"><?= number_format($shortage, 2).' '.$material['unit_name'] ?></strong>
                                                                 <?php else: ?>
                                                                     <span class="text-success">-</span>
                                                                 <?php endif; ?>

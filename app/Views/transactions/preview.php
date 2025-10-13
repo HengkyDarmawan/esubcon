@@ -171,7 +171,7 @@
                                         <?php endif ?>
                                     </td>
                                     <td><strong><?= esc($detail['description']) ?></strong></td>
-                                    <td class="d-flex align-items-center">
+                                    <td align="center">
                                         <strong><?= number_format($detail['qty'], 0) ?></strong>
                                         <?php if ($detail['product_name'] != null): ?>
                                             <button type="button" class="btn btn-sm btn-warning ml-2" 
@@ -304,15 +304,15 @@ foreach ($data['details'] as $detail) {
                                     <table class="table table-sm mb-0">
                                         <tr>
                                             <td>Available Stock:</td>
-                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0) ?></strong></td>
+                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                         <tr>
                                             <td>Required Quantity:</td>
-                                            <td><strong><?= number_format($detail['qty'], 0) ?></strong></td>
+                                            <td><strong><?= number_format($detail['qty'], 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                         <tr class="table-warning">
                                             <td>Shortage:</td>
-                                            <td><strong><?= number_format($shortage, 0) ?></strong></td>
+                                            <td><strong><?= number_format($shortage, 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                     </table>
                                 </div>
@@ -360,11 +360,11 @@ foreach ($data['details'] as $detail) {
                                                         ?>
                                                         <tr>
                                                             <td><?= esc($material['material_name']) ?></td>
-                                                            <td class="text-center"><?= number_format($needed, 2) ?></td>
-                                                            <td class="text-center"><?= number_format($available_before, 2) ?></td>
+                                                            <td class="text-center"><?= number_format($needed, 2).' '.$material['unit_name'] ?></td>
+                                                            <td class="text-center"><?= number_format($available_before, 2).' '.$material['unit_name'] ?></td>
                                                             <td class="text-center">
                                                                 <?php if ($shortage > 0): ?>
-                                                                    <strong class="text-danger"><?= number_format($shortage, 2) ?></strong>
+                                                                    <strong class="text-danger"><?= number_format($shortage, 2).' '.$material['unit_name'] ?></strong>
                                                                 <?php else: ?>
                                                                     <span class="text-success">-</span>
                                                                 <?php endif; ?>

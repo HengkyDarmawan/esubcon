@@ -114,7 +114,7 @@
                                 <button type="button" class="btn btn-sm btn-success">Material delivery in process</button>
                                 <?php if(user_permission('transactions.approve')): ?>
                                     <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
-                                        <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Confirm material order received?')">
+                                        <button type="submit" class="btn btn-sm btn-primary" id="btn-confirm-receive" onclick="return confirm('Confirm material order received?')">
                                             <i class="fa fa-plus"></i> Confirm Material Received
                                         </button>
                                     </form>
@@ -143,9 +143,11 @@
                                     <th>Total Price</th>
                                     <th>Status</th> -->
                                     <?php if (in_array($transaction['status_sj'], [2,3])): ?>
-                                    <th>Quantity Received</th>
+                                        <th>Quantity Received</th>
+                                        <th>Note Received</th>
+                                    <?php else: ?>
+                                        <th>Note Order</th>
                                     <?php endif ?>
-                                    <th>Catatan</th>
                                     <th>Opsi</th>
                                 </tr>
                             </thead>
@@ -174,11 +176,20 @@
                                     <?php if (in_array($transaction['status_sj'], [2,3])): ?>
                                         <td>
                                             <?= ($materialOrder['quantity_received']) ?> <?= $materialOrder['unit2'] ? $materialOrder['unit2'] : $materialOrder['unit1'] ?> 
+                                            <?php if ($materialOrder['quantity_received'] == '0.00'): ?>
+                                                <script>
+                                                    document.getElementById("btn-confirm-receive").disabled = true
+                                                </script>
+                                            <?php endif ?>
+                                        </td>
+                                        <td>
+                                            <?= ($materialOrder['notes_received']) ?>
+                                        </td>
+                                    <?php else: ?>
+                                        <td>
+                                            <?= ($materialOrder['notes']) ?>
                                         </td>
                                     <?php endif ?>
-                                    <td>
-                                        <?= ($materialOrder['notes']) ?>
-                                    </td>
                                     <td>
                                         <!-- <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
                                            class="btn btn-sm btn-sm btn-primary" title="View Details">
@@ -215,7 +226,8 @@
                                                         '<?= esc($materialOrder['unit1']) ?>', 
                                                         '<?= esc($materialOrder['unit2']) ?>', 
                                                         <?= $materialOrder['quantity_received'] ?>,
-                                                        '<?= $materialOrder['notes'] ?>'
+                                                        '<?= $materialOrder['notes'] ?>',
+                                                        '<?= $materialOrder['notes_received'] ?>'
                                                     )" 
                                                     data-original-title="Receive Material">
                                                 Update Quantity Received
@@ -316,12 +328,16 @@
                         </select>
                     </div>
                     <div class="form-group">
+                        <label for="notes">Note</label>
+                        <textarea class="form-control" id="notes" name="notes" readonly></textarea>
+                    </div>
+                    <div class="form-group">
                         <label for="receive_quantity_received">Quantity Received</label>
                         <input type="text" class="form-control" id="receive_quantity_received" name="quantity_received" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
                     </div>
                     <div class="form-group">
-                        <label for="receive_notes">Note</label>
-                        <textarea class="form-control" id="receive_notes" name="notes" readonly></textarea>
+                        <label for="notes_received">Note Receive</label>
+                        <textarea class="form-control" id="notes_received" name="notes_received"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -336,16 +352,47 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
-    <style>
-        .modal-xl{
-            max-width:1140px
-        }
-    </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/css/selectize.default.min.css"
+        integrity="sha512-pTaEn+6gF1IeWv3W1+7X7eM60TFu/agjgoHmYhAfLEU8Phuf6JKiiE8YmsNC0aCgQv4192s4Vai8YZ6VNM6vyQ=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+<style>
+    .modal-xl{
+        max-width:1140px
+    }
+    .selectize-control.single .selectize-input,
+    .selectize-dropdown.single {
+        border: none;
+    }
+
+    .selectize-control.single .selectize-input {
+        box-shadow: none;
+        background-color: white;
+        background-image: none;
+        background-repeat: repeat-x;
+        font-family: "ubuntu-regular", sans-serif;
+        font-size: 14px;
+    }
+
+    .selectize-dropdown .selectize-dropdown-content .option {
+        font-size: 14px;   /* samain dengan input */
+        padding: 8px 12px;   /* biar nyaman */
+    }
+    .selectize-control {
+        position: relative;
+        padding: 3px;
+    }
+</style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/js/selectize.min.js"
+        integrity="sha512-IOebNkvA/HZjMM7MxL0NYeLYEalloZ8ckak+NDtOViP7oiYzG5vn6WVXyrJDiJPhl4yRdmNAG49iuLmhkUdVsQ=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
-    $(document).ready(function() {
+$(document).ready(function() {
+    $('#edit_unit2').selectize()
+    $('#receive_unit2').selectize()
+
         var table = $('#materialsTable').DataTable({
             order: [],
             columnDefs: [
@@ -367,19 +414,28 @@
     });
 
     function editMaterial(id, unit_price, total_price, quantity_ordered, quantity_ordered2, unit1, unit2, notes) {
+        $('#edit_unit2').selectize()[0].selectize.clear()
+
         $('#edit_id').val(id);
         $('#edit_unit_price').val(unit_price);
         $('#edit_total_price').val(total_price);
         $('#edit_quantity_ordered').val(quantity_ordered);
         $('#edit_quantity_ordered2').val(quantity_ordered2);
         $('#edit_unit1').val(unit1);
+
+        $('#edit_unit2').selectize()[0].selectize.destroy();
         $('#edit_unit2').val(unit2);
+        $('#edit_unit2').selectize();
+        // $('#edit_unit2')[0].selectize.disable();
+
         $('#edit_notes').val(notes);
         $('#editMaterialForm').attr('action', '<?= route('dashboard.material_orders.update', 0) ?>/' + id);
         $('#editMaterialModal').modal('show');
     }
 
-    function receiveMaterial(id, unit_price, total_price, quantity_ordered, quantity_ordered2, unit1, unit2, quantity_received, notes) {
+    function receiveMaterial(id, unit_price, total_price, quantity_ordered, quantity_ordered2, unit1, unit2, quantity_received, notes, notes_received) {
+        $('#receive_unit2').selectize()[0].selectize.clear()
+
         $('#receive_id').val(id);
         $('#receive_unit_price').val(unit_price);
         $('#receive_total_price').val(total_price);
@@ -387,8 +443,14 @@
         $('#receive_quantity_ordered2').val(quantity_ordered2);
         $('#receive_quantity_received').val(quantity_received);
         $('#receive_unit1').val(unit1);
+
+        $('#receive_unit2').selectize()[0].selectize.destroy();
         $('#receive_unit2').val(unit2);
+        $('#receive_unit2').selectize();
+        // $('#receive_unit2')[0].selectize.disable();
+
         $('#receive_notes').val(notes);
+        $('#receive_notes_received').val(notes_received);
         $('#receiveMaterialForm').attr('action', '<?= route('dashboard.material_orders.update_receive', 0) ?>/' + id);
         $('#receiveMaterialModal').modal('show');
     }

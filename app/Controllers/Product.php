@@ -59,6 +59,7 @@ class Product extends BaseController
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $this->request->getPost('subcon_id'),
             'code'    => $this->request->getPost('code'),
+            'qty_temporary'    => 0,
         ];
         
         if ($this->productModel->insert($data)) {

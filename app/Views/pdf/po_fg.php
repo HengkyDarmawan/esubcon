@@ -92,7 +92,7 @@
 </div>
 <center class="font-weight-bold">
   <b>
-        No. : <?= $transaction['code'] ?><br>
+        No. : <?= $transaction_no['no'] ?><br>
         Tanggal/Date : <?= date("d/m/Y",strtotime($transaction['created_at'])) ?>
         <br>
   </b>
@@ -100,7 +100,7 @@
 <div class="font-weight-bold">
   <b>
         <br><br>
-        PR No. : <?= $transaction['code'] ?>
+        PR No. : <?= $transaction_no['pr'] ?>
         <br><br><br>
   </b>
 </div>
@@ -126,7 +126,7 @@
                 <td><?= esc($row['product_name'] ?? '-') ?></td>
                 <td class="center"><?= esc($row['product']['unit_name'] ?? '-') ?></td>
                 <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
-                <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
+                <td class="center"><?= date("t/m/Y",strtotime($tanggal)) ?></td>
                 <td class="left"><?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
                 <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
@@ -134,7 +134,7 @@
         <?php if (false): ?>
             <?php 
                 foreach ($materials as $i => $row): 
-                $total_qty = $row['qty']*$row['material']['total_price_per_pcs'];
+                $total_qty = $row['qty']*$row['material']['grand_total_price_per_pcs'];
                 $grand_total_qty += $total_qty;
             ?>
                 <tr>
@@ -143,7 +143,7 @@
                     <td class="center"><?= esc($row['material']['unit_name'] ?? '-') ?></td>
                     <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
                     <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
-                    <td class="left"><?= number_format($row['material']['total_price_per_pcs'], 0, ',', '.') ?></td>
+                    <td class="left"><?= number_format($row['material']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
                     <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
                 </tr>
             <?php endforeach; ?>

@@ -99,20 +99,22 @@ class MaterialOrderModel extends Model
             mod.unit_price,
             mod.unit1,
             mod.unit2,
+            mod.notes,
+            mod.notes_received,
             materials.name as material_name,
             materials.code as material_code,
             products.name as product_name,
             products.code as product_code,
             units.name as unit_name,
-            pricelists.total_price_per_pcs
+            pricelists.grand_total_price_per_pcs
         ")
         ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
         ->join('products', 'products.id = mod.product_id')
-        ->join('pricelists', 'pricelists.product_id = mod.product_id')
+        ->join('pricelists', 'pricelists.material_id = mod.material_id','left')
         ->join('units', 'units.id = products.unit_id')
         ->join('materials', 'materials.id = mod.material_id')
         ->where('purchase_order_id', $purchaseOrderId)
-        ->orderBy('material_orders.created_at', 'DESC')
+        ->orderBy('materials.id', 'DESC')
         ->findAll();
     }
     

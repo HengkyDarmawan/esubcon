@@ -22,6 +22,7 @@ use App\Models\Transactions;
 use App\Models\TransactionDetail;
 use App\Models\EmployeeModel;
 use App\Models\MachineModel;
+use App\Models\CheckupModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Dashboard extends BaseController
@@ -46,6 +47,7 @@ class Dashboard extends BaseController
     protected $transactionDetailModel;
     protected $employeeModel;
     protected $machineModel;
+    protected $checkupModel;
 
     public function __construct()
     {
@@ -69,6 +71,7 @@ class Dashboard extends BaseController
         $this->transactionDetailModel = new TransactionDetail();
         $this->employeeModel = new EmployeeModel();
         $this->machineModel = new MachineModel();
+        $this->checkupModel = new CheckupModel();
     }
 
     public function profile()
@@ -416,11 +419,44 @@ class Dashboard extends BaseController
     {
         $title = '- Unit Conversions';
         $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
-        $unit_conversions = $this->unitConversionModel->select('unit_conversions.*')
+
+        $unit_conversions = [];
+        $unit_conversion = $this->unitConversionModel
+        ->select("
+            unit_conversions.*,
+            units.name as units_name,
+            units2.name as units2_name,
+        ")
+        ->join('units', 'units.id = unit_conversions.unit_id', 'left')        
+        ->join('units units2', 'units2.id = unit_conversions.unit_id2', 'left')        
         ->where('unit_id', $id)
-        // ->orWhere('unit_id2', $id)
-        ->orderBy('id', 'DESC')
+        ->orWhere('unit_id2', $id)
+        ->orderBy('unit_conversions.id', 'DESC')
         ->findAll();
+
+        foreach ($unit_conversion as $value) {
+            if ($value['unit_id'] == $id) {
+                array_push($unit_conversions,[
+                    'id' => $value['id'],
+                    'unit_id' => $value['unit_id'],
+                    'unit_id2' => $value['unit_id2'],
+                    'ratio' => $value['ratio'],
+                    'ratio2' => $value['ratio2'],
+                    'units_name' => $value['units_name'],
+                    'units2_name' => $value['units2_name'],
+                ]);
+            }else{
+                array_push($unit_conversions,[
+                    'id' => $value['id'],
+                    'unit_id' => $value['unit_id2'],
+                    'unit_id2' => $value['unit_id'],
+                    'ratio' => $value['ratio2'],
+                    'ratio2' => $value['ratio'],
+                    'units_name' => $value['units2_name'],
+                    'units2_name' => $value['units_name'],
+                ]);
+            }
+        }
         
         $unit = $this->unitModel->find($id);
         if (!$unit) {
@@ -428,7 +464,7 @@ class Dashboard extends BaseController
             return redirect()->to(route('dashboard.units'));
         }
 
-        return view('dashboards/unit_conversions', compact('title', 'units', 'unit_conversions', 'unit'));
+        return view('dashboards/unit_conversions', compact('title', 'unit_conversions','units','unit'));
     }
 
     public function schedules()
@@ -775,7 +811,7 @@ class Dashboard extends BaseController
 
     public function employee()
     {
-        $title = '- Employee';
+        $title = '- Employees';
         $employee = $this->employeeModel->select('employees.*')
         ->orderBy('id', 'DESC')
         ->findAll();
@@ -785,11 +821,53 @@ class Dashboard extends BaseController
 
     public function machine()
     {
-        $title = '- Machine';
+        $title = '- Machines';
         $machine = $this->machineModel->select('machines.*')
         ->orderBy('id', 'DESC')
         ->findAll();
         
         return view('dashboards/machine', compact('title', 'machine'));
+    }
+
+    public function checkups()
+    {
+        $title = '- Checkup';
+        $checkup = $this->checkupModel
+        ->select("
+            checkups.*,
+            transactions.code as transaction_name,
+            employees.name as employee_name,
+            machines.name as machine_name,
+            products.name as product_name,
+            users1.username as username1,
+            users2.username as username2,
+            users3.username as username3
+        ")
+        ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+        ->join('employees', 'employees.id = checkups.employee_id', 'left')
+        ->join('machines', 'machines.id = checkups.machine_id', 'left')
+        ->join('products', 'products.id = checkups.product_id', 'left')
+        ->join('users as users1', 'users1.id = checkups.confirm1_by', 'left')
+        ->join('users as users2', 'users2.id = checkups.confirm2_by', 'left')
+        ->join('users as users3', 'users3.id = checkups.confirm3_by', 'left')
+        ->orderBy('checkups.id', 'DESC')
+        ->get()
+        ->getResultArray();
+
+
+
+        $employee = $this->employeeModel->select('employees.*')
+        ->orderBy('id', 'DESC')->get()->getResultArray();
+
+        $machine = $this->machineModel->select('machines.*')
+        ->orderBy('id', 'DESC')->get()->getResultArray();
+
+        $transaction = $this->transactionModel->select('transactions.*')
+        ->orderBy('id', 'DESC')->get()->getResultArray();
+
+        $product = $this->productModel->select('products.*')
+        ->orderBy('id', 'DESC')->get()->getResultArray();
+        
+        return view('dashboards/checkup', compact('title', 'checkup', 'employee', 'machine', 'transaction', 'product'));
     }
 }
