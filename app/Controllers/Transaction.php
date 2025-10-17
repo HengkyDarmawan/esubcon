@@ -346,6 +346,7 @@ class Transaction extends BaseController
                     'transaction_id' => $poId,
                     'product_id' =>  $detail['product']['id'],
                     'quantity' => $product->quantity,
+                    'price' => $detail['product']['grand_total_price_per_pcs'],
                 ]);
                 foreach ($detail['boms'] as $index_bom => $material):
                     $available_before = $globalStock[$index_bom];
@@ -374,6 +375,7 @@ class Transaction extends BaseController
                         'material_id' =>  $material['material_id'],
                         'quantity' => $available_before,
                         'bom_quantity' => $material['material_quantity'],
+                        'price' => $material['grand_total_price_per_pcs'],
                     ]);
                 endforeach;
             endforeach;

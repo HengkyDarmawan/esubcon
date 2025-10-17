@@ -212,11 +212,11 @@
                                                     <i class="fa fa-trash"></i> Delete
                                                 </button>
                                                 <?php if ($transaction['status_sj'] == 0 && $transaction['status_cancel'] == 0): ?>
-                                                    <button type="button" class="btn btn-warning m-1 btn-sm" 
+                                                    <!-- <button type="button" class="btn btn-warning m-1 btn-sm" 
                                                             onclick="cancelTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
                                                             data-original-title="Remove">
                                                         <i class="fa fa-undo"></i> Cancel
-                                                    </button>
+                                                    </button> -->
                                                 <?php endif ?>
                                             <?php } ?>
                                             <?php if (user_permission('transactions.view')) { ?>

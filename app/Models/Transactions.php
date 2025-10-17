@@ -83,14 +83,15 @@ class Transactions extends Model
         $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
 
         foreach ($data['details'] as $no => $value) {
+            $today = date("Y-m-d");
             $product = $this->db->table('products')->select("
                 products.*, 
                 units.name as unit_name, 
-                pricelists.grand_total_price_per_pcs,
-                COALESCE(product_transactions.quantity, products.quantity) as quantity
+                COALESCE(product_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
+                COALESCE(product_transactions.quantity, products.quantity, 0) as quantity
             ")
             ->join('units', 'units.id = products.unit_id', 'left')
-            ->join('pricelists', 'pricelists.product_id = products.id', 'left')
+            ->join('pricelists', "pricelists.product_id = products.id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
             ->join('product_transactions', 'products.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
             ->where('products.id', $value['product_id'])->get()->getFirstRow('array');
 
@@ -103,14 +104,14 @@ class Transactions extends Model
                         materials.name as material_name, 
                         materials.code as material_code, 
                         units.name as unit_name, 
-                        COALESCE(material_transactions.quantity, materials.quantity) as material_quantity_real,
-                        pricelists.grand_total_price_per_pcs,
-                        COALESCE(material_transactions.bom_quantity, boms.material_quantity) AS material_quantity
+                        COALESCE(material_transactions.quantity, materials.quantity, 0) as material_quantity_real,
+                        COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
+                        COALESCE(material_transactions.bom_quantity, boms.material_quantity, 0) AS material_quantity
                     ")
                     ->join('materials', 'materials.id = boms.material_id')
                     ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = materials.unit_id', 'left')
-                    ->join('pricelists', 'pricelists.material_id = materials.id', 'left')
+                    ->join('pricelists', "pricelists.material_id = materials.id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
                     ->where('boms.product_id', $product['id'])
                     ->orderBy('boms.id', 'ASC')
                     ->get()

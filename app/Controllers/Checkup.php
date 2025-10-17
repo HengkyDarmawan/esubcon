@@ -7,6 +7,8 @@ use App\Models\EmployeeModel;
 use App\Models\MachineModel;
 use App\Models\Transactions;
 use App\Models\ProductModel;
+use App\Models\MaterialModel;
+use App\Models\BomModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -17,6 +19,8 @@ class Checkup extends BaseController
     protected $machineModel;
     protected $transactionModel;
     protected $productModel;
+    protected $materialModel;
+    protected $bomModel;
     
     public function __construct()
     {
@@ -25,6 +29,8 @@ class Checkup extends BaseController
         $this->machineModel = new MachineModel();
         $this->transactionModel = new Transactions();
         $this->productModel = new ProductModel();
+        $this->materialModel = new MaterialModel();
+        $this->bomModel = new BomModel();
     }
     
     public function create()
@@ -43,6 +49,14 @@ class Checkup extends BaseController
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
+
+        $boms = $this->bomModel->where('product_id', $this->request->getPost('product_id'))->get()->getResultArray();
+        foreach ($boms as $value) {
+            $material_quantity = $this->materialModel->where('id',$value->material_id)->get()->getRowArray()->quantity - ($value->material_quantity * $this->request->getPost('total_production'));
+            if ($material_quantity < 0) {
+                return redirect()->back()->withInput()->with('error', 'The required materials do not meet the requirements');
+            }
+        }
         
         $data = [
             'date_fix' => date("Y-m-d"),
@@ -60,6 +74,15 @@ class Checkup extends BaseController
         ];
         
         if ($this->checkupModel->insert($data)) {
+            foreach ($boms as $value) {
+                $material_quantity = $this->materialModel->where('id',$value->material_id)->get()->getRowArray()->quantity - ($value->material_quantity * $this->request->getPost('total_production'));
+                if ($material_quantity >= 0) {
+                    $this->materialModel->update($value->material_id, [
+                        'quantity' => $material_quantity
+                    ]);
+                }
+            }
+
             addLogHistory(session()->get('user_id'), 'CREATE', 'checkups');
             return redirect()->to('/dashboard/checkups')->with('success', 'Product created successfully!');
         } else {
@@ -77,7 +100,6 @@ class Checkup extends BaseController
             'product_id' => $this->request->getPost('product_id'),
             'total_production' => $this->request->getPost('total_production'),
         ];
-        // // echo json_encode($this->request->getPost());die;
         $data_get = $this->checkupModel->where('id', $id)->get()->getFirstRow();
         
         if($data_get->total_ok1 != 0 || $data_get->total_ng1 != 0){
@@ -113,7 +135,13 @@ class Checkup extends BaseController
                 'confirm3_at' => $this->request->getPost('confirm3_at'),
                 'status' => 3,
             ]);
+
+            $product_qty = $this->productModel->where('id', $this->request->getPost('product_id'))->get()->getFirstRow()->quantity+$this->request->getPost('total_ok3');
+            $this->productModel->update($this->request->getPost('product_id'), [
+                'quantity' => $product_qty
+            ]);
         }
+        
         // elseif ($this->request->getPost('status') == 3) {
         //     $data = array_merge($data, [
         //         'status' => 4,
@@ -136,6 +164,16 @@ class Checkup extends BaseController
         }
         
         if ($this->checkupModel->delete($id)) {
+            $boms = $this->bomModel->where('product_id', $this->request->getPost('product_id'))->get()->getResultArray();
+            foreach ($boms as $value) {
+                $material_quantity = $this->materialModel->where('id',$value->material_id)->get()->getRowArray()->quantity + ($value->material_quantity * $this->request->getPost('total_production'));
+                if ($material_quantity < 0) {
+                    $this->materialModel->update($value->material_id, [
+                        'quantity' => $material_quantity
+                    ]);
+                }
+            }
+
             addLogHistory(session()->get('user_id'), 'DELETE', 'checkups');
             return redirect()->to('/dashboard/checkups')->with('success', 'Product deleted successfully!');
         } else {
