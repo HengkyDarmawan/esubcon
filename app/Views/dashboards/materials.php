@@ -92,7 +92,7 @@
                                     <td><?= esc($material['code']) ?></td>
                                     <td><?= esc($material['name']) ?></td>
                                     <td>
-                                        <span class="badge badge-primary rounded-pill"><?= number_format($material['quantity'], 0, ',', '.') ?></span>
+                                        <span class="badge badge-primary rounded-pill"><?= number_format($material['quantity'], 2, ',', '.') ?></span>
                                     </td>
                                     <td>
                                         <span class="badge badge-secondary"><?= esc($material['unit_name'] ?? 'N/A') ?></span>

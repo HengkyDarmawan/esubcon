@@ -5,12 +5,12 @@
     <div class="page-inner py-5">
         <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
             <div>
-                <h2 class="text-white pb-2 fw-bold">Subcon Users Management</h2>
+                <h2 class="text-white pb-2 fw-bold">Company Users Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage users for <?= esc($subcon['name']) ?> (<?= esc($subcon['code']) ?>)</h5>
             </div>
             <div class="ml-md-auto py-2 py-md-0">
                 <a href="<?= route('dashboard.subcons') ?>" class="btn btn-white btn-border btn-round mr-2">
-                    <i class="fa fa-arrow-left"></i> Back to Subcons
+                    <i class="fa fa-arrow-left"></i> Back to Company
                 </a>
                 <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconUserModal">
                     <i class="fa fa-plus"></i> Add User
@@ -57,7 +57,7 @@
         <div class="col-md-12">
             <div class="card card-info">
                 <div class="card-header">
-                    <div class="card-title">Subcon Information</div>
+                    <div class="card-title">Company Information</div>
                 </div>
                 <div class="card-body">
                     <div class="row">
@@ -194,7 +194,7 @@
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="editSubconUserModalLabel">Edit Subcon User</h5>
+                <h5 class="modal-title" id="editSubconUserModalLabel">Edit Company User</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>

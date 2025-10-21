@@ -865,6 +865,7 @@ class Dashboard extends BaseController
         $transaction = $this->transactionModel
         ->select("transactions.*, COALESCE(string_agg(transaction_details.product_id::text, ','), '') AS product")
         ->join('transaction_details', 'transaction_details.transaction_id = transactions.id', 'left')
+        ->where('transactions.status_sj',3)
         ->groupBy('transactions.id')
         ->orderBy('transactions.id', 'DESC')
         ->get()
@@ -875,4 +876,42 @@ class Dashboard extends BaseController
         
         return view('dashboards/checkup', compact('title', 'checkup', 'employee', 'machine', 'transaction', 'product'));
     }
+    
+    public function deliveryProducts()
+    {
+        $deliveryProductModel = new \App\Models\DeliveryProductModel();
+        $transactionModel = new \App\Models\Transactions();
+        
+        $filters = [
+            'status' => $this->request->getGet('status'),
+            'search' => $this->request->getGet('search')
+        ];
+
+        if ($this->request->getGet('date_to') != null) {
+            $filters['date_to'] = $this->request->getGet('date_to');
+        }
+
+        if ($this->request->getGet('date_from') != null) {
+            $filters['date_from'] = $this->request->getGet('date_from');
+        }
+        
+        $builder = $deliveryProductModel->getList($filters);
+        $deliveryProducts = $builder->findAll();
+        
+        $transactions = $transactionModel
+            ->select('id, code, date')
+            ->where('transactions.status_sj',3)
+            ->orderBy('date', 'DESC')
+            ->findAll();
+        
+        $data = [
+            'title' => 'Delivery Products',
+            'deliveryProducts' => $deliveryProducts,
+            'transactions' => $transactions,
+            'filters' => $filters
+        ];
+        
+        return view('dashboards/delivery_products', $data);
+    }
+
 }

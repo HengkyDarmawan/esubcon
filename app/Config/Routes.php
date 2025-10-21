@@ -61,6 +61,8 @@ $routes->group('dashboard', [
     
     $routes->get('transactions', 'Transaction::index', ['as' => 'dashboard.transactions', 'filter' => 'permission:transactions.view']);
     $routes->get('checkups', 'Dashboard::checkups', ['as' => 'dashboard.checkups', 'filter' => 'permission:checkups.view']);
+    $routes->get('delivery-product', 'Dashboard::deliveryProducts', ['as' => 'dashboard.deliveryproducts', 'filter' => 'permission:deliveryproducts.view']);
+
 
     $routes->get('profile', 'Dashboard::profile', ['as' => 'dashboard.profile']);
     $routes->post('profile', 'Dashboard::profileUpdate');
@@ -194,6 +196,17 @@ $routes->group('material', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Material::create', ['as' => 'materials.create', 'filter' => 'permission:materials.create']);
     $routes->post('update/(:num)', 'Material::update/$1', ['as' => 'materials.update', 'filter' => 'permission:materials.edit']);
     $routes->get('delete/(:num)', 'Material::delete/$1', ['as' => 'materials.delete', 'filter' => 'permission:materials.delete']);
+});
+
+// Delivery Products
+$routes->group('delivery-product', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'DeliveryProduct::create', ['as' => 'deliveryproducts.create', 'filter' => 'permission:deliveryproducts.create']);
+    $routes->post('update/(:num)', 'DeliveryProduct::update/$1', ['as' => 'deliveryproducts.update', 'filter' => 'permission:deliveryproducts.edit']);
+    $routes->get('delete/(:num)', 'DeliveryProduct::delete/$1', ['as' => 'deliveryproducts.delete', 'filter' => 'permission:deliveryproducts.delete']);
+    $routes->get('status/(:num)', 'DeliveryProduct::updateStatus/$1', ['as' => 'deliveryproducts.status', 'filter' => 'permission:deliveryproducts.process']);
+    
+    $routes->get('get-transaction-details', 'DeliveryProduct::getTransactionDetails', ['filter' => 'permission:deliveryproducts.create']);
+    $routes->get('get-delivery-details', 'DeliveryProduct::getDeliveryDetails', ['filter' => 'permission:deliveryproducts.view']);
 });
 
 // Transactions

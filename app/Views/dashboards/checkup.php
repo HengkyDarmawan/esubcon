@@ -241,7 +241,7 @@
                         </div>
                         <div class="form-group">
                             <label for="transaction_id">Transaction</label>
-                            <select class="form-control" id="transaction_id" name="transaction_id">
+                            <select class="form-control selectpicker" data-live-search="true" id="transaction_id" name="transaction_id">
                                 <option value="">Choose Transaction</option>
                                 <?php foreach($transaction as $value): ?>
                                     <option 
@@ -253,7 +253,7 @@
                         </div>
                         <div class="form-group">
                             <label for="product_id">Product</label>
-                            <select class="form-control" id="product_id" name="product_id">
+                            <select class="form-control selectpicker" data-live-search="true" id="product_id" name="product_id">
                                 <option value="">Choose Product</option>
                                 <?php foreach($product as $value): ?>
                                     <option class="d-none" value="<?= $value['id'] ?>"><?= $value['code'] ?> - <?= $value['name'] ?></option>
@@ -628,39 +628,44 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/css/selectize.default.min.css"
-        integrity="sha512-pTaEn+6gF1IeWv3W1+7X7eM60TFu/agjgoHmYhAfLEU8Phuf6JKiiE8YmsNC0aCgQv4192s4Vai8YZ6VNM6vyQ=="
-        crossorigin="anonymous" referrerpolicy="no-referrer" />
-<style>
-    .selectize-control.single .selectize-input,
-    .selectize-dropdown.single {
-        border: none;
-    }
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/css/selectize.default.min.css"
+            integrity="sha512-pTaEn+6gF1IeWv3W1+7X7eM60TFu/agjgoHmYhAfLEU8Phuf6JKiiE8YmsNC0aCgQv4192s4Vai8YZ6VNM6vyQ=="
+            crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+    <style>
+        .selectize-control.single .selectize-input,
+        .selectize-dropdown.single {
+            border: none;
+        }
 
-    .selectize-control.single .selectize-input {
-        box-shadow: none;
-        background-color: white;
-        background-image: none;
-        background-repeat: repeat-x;
-        font-family: "ubuntu-regular", sans-serif;
-        font-size: 14px;
-    }
+        .selectize-control.single .selectize-input {
+            box-shadow: none;
+            background-color: white;
+            background-image: none;
+            background-repeat: repeat-x;
+            font-family: "ubuntu-regular", sans-serif;
+            font-size: 14px;
+        }
 
-    .selectize-dropdown .selectize-dropdown-content .option {
-        font-size: 14px;   /* samain dengan input */
-        padding: 8px 12px;   /* biar nyaman */
-    }
-    .selectize-control {
-        position: relative;
-        padding: 9px;
-    }
-</style>
+        .selectize-dropdown .selectize-dropdown-content .option {
+            font-size: 14px;   /* samain dengan input */
+            padding: 8px 12px;   /* biar nyaman */
+        }
+        .selectize-control {
+            position: relative;
+            padding: 9px;
+        }
+    </style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/js/selectize.min.js"
         integrity="sha512-IOebNkvA/HZjMM7MxL0NYeLYEalloZ8ckak+NDtOViP7oiYzG5vn6WVXyrJDiJPhl4yRdmNAG49iuLmhkUdVsQ=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+
+<!-- (Optional) Latest compiled and minified JavaScript translation files -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 $(document).ready(function() {
     // $('#addCheckupModal #transaction_id').selectize();
@@ -716,6 +721,7 @@ $('#addCheckupModal #transaction_id').on('change', function() {
         });
     }
     $('#addCheckupModal #product_id').val('');
+    $('#addCheckupModal #product_id').selectpicker('refresh');
 });
 
 $('#editCheckupModal #transaction_id').on('change', function() {
@@ -732,6 +738,7 @@ $('#editCheckupModal #transaction_id').on('change', function() {
         });
     }
     $('#editCheckupModal #product_id').val('');
+    $('#editCheckupModal #product_id').selectpicker('refresh');
 });
 
 $('#addCheckupModal #total_production, #addCheckupModal #total_ok1').keyup(function(){
@@ -804,6 +811,7 @@ function editCheckup(id, date_fix, date_use, employee_id, machine_id, transactio
     $('#editCheckupModal #machine_id').val(machine_id);
     $('#editCheckupModal #transaction_id').val(transaction_id).change();
     $('#editCheckupModal #product_id').val(product_id);
+    $('#editCheckupModal #product_id').selectpicker('refresh');
     $('#editCheckupModal #total_production').val(total_production);
     $('#editCheckupModal #total_ok1').val(total_ok1);
     $('#editCheckupModal #total_ok2').val(total_ok2);

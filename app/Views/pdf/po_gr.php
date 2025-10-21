@@ -116,7 +116,7 @@
                 <td><?= esc($row['material_name'] ?? '-') ?></td>
                 <td><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
                 <td class="left"><?= number_format($row['quantity_received'], 2, ',', '.') ?></td>
-                <td></td>
+                <td><?= esc($row['notes_received'] ?? '-') ?></td>
               </tr>
             <?php endforeach; ?>
         <?php else: ?>

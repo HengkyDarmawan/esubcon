@@ -5,13 +5,13 @@
     <div class="page-inner py-5">
         <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
             <div>
-                <h2 class="text-white pb-2 fw-bold">Subcons Management</h2>
-                <h5 class="text-white op-7 mb-2">Manage subcons</h5>
+                <h2 class="text-white pb-2 fw-bold">Company Management</h2>
+                <h5 class="text-white op-7 mb-2">Manage Company</h5>
             </div>
             <?php if (user_permission('subcons.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
-                        <i class="fa fa-plus"></i> Add Subcon
+                        <i class="fa fa-plus"></i> Add Company
                     </button>
                 </div>
             <?php } ?>
@@ -57,7 +57,7 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Subcons List</h4>
+                        <h4 class="card-title">Company List</h4>
                     </div>
                 </div>
                 <div class="card-body">
@@ -96,7 +96,7 @@
                                             <?php if (user_permission('subcons.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>')" 
-                                                        data-original-title="Edit Subcon">
+                                                        data-original-title="Edit Company">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
                                             <?php } ?>
@@ -126,7 +126,7 @@
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="addSubconModalLabel">Add New Subcon</h5>
+                    <h5 class="modal-title" id="addSubconModalLabel">Add New Company</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -162,7 +162,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                        <button type="submit" class="btn btn-primary">Add Subcon</button>
+                        <button type="submit" class="btn btn-primary">Add Company</button>
                     </div>
                 </form>
             </div>
@@ -175,7 +175,7 @@
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editSubconModalLabel">Edit Subcon</h5>
+                    <h5 class="modal-title" id="editSubconModalLabel">Edit Company</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -211,7 +211,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                        <button type="submit" class="btn btn-primary">Update Subcon</button>
+                        <button type="submit" class="btn btn-primary">Update Company</button>
                     </div>
                 </form>
             </div>
@@ -224,13 +224,13 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteSubconModalLabel">Delete Subcon</h5>
+                    <h5 class="modal-title" id="deleteSubconModalLabel">Delete Company</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete subcon <strong id="deleteSubconName"></strong>?</p>
+                    <p>Are you sure you want to delete Company <strong id="deleteSubconName"></strong>?</p>
                     <p class="text-danger">This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">

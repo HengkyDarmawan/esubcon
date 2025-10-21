@@ -50,11 +50,12 @@ class Checkup extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
+
         $boms = $this->bomModel->where('product_id', $this->request->getPost('product_id'))->get()->getResultArray();
         foreach ($boms as $value) {
-            $material_quantity = $this->materialModel->where('id',$value->material_id)->get()->getRowArray()->quantity - ($value->material_quantity * $this->request->getPost('total_production'));
+            $material_quantity = $this->materialModel->where('id',$value['material_id'])->get()->getRowArray()['quantity'] - ($value['material_quantity'] * $this->request->getPost('total_production'));
             if ($material_quantity < 0) {
-                return redirect()->back()->withInput()->with('error', 'The required materials do not meet the requirements');
+                return redirect()->back()->withInput()->with('error', 'The required quantity materials do not meet the requirements');
             }
         }
         
@@ -75,9 +76,9 @@ class Checkup extends BaseController
         
         if ($this->checkupModel->insert($data)) {
             foreach ($boms as $value) {
-                $material_quantity = $this->materialModel->where('id',$value->material_id)->get()->getRowArray()->quantity - ($value->material_quantity * $this->request->getPost('total_production'));
+                $material_quantity = $this->materialModel->where('id',$value['material_id'])->get()->getRowArray()['quantity'] - ($value['material_quantity'] * $this->request->getPost('total_production'));
                 if ($material_quantity >= 0) {
-                    $this->materialModel->update($value->material_id, [
+                    $this->materialModel->update($value['material_id'], [
                         'quantity' => $material_quantity
                     ]);
                 }
@@ -158,20 +159,21 @@ class Checkup extends BaseController
     
     public function delete($id)
     {
-        $checkup = $this->checkupModel->find($id);
+        $checkup = $this->checkupModel->where('id',$id)->get()->getFirstRow();
+        $product_id = $checkup->product_id;
+        $total_production = $checkup->total_production;
+
         if (!$checkup) {
             return redirect()->to('/dashboard/checkups')->with('error', 'Product not found!');
         }
         
         if ($this->checkupModel->delete($id)) {
-            $boms = $this->bomModel->where('product_id', $this->request->getPost('product_id'))->get()->getResultArray();
+            $boms = $this->bomModel->where('product_id', $product_id)->get()->getResultArray();
             foreach ($boms as $value) {
-                $material_quantity = $this->materialModel->where('id',$value->material_id)->get()->getRowArray()->quantity + ($value->material_quantity * $this->request->getPost('total_production'));
-                if ($material_quantity < 0) {
-                    $this->materialModel->update($value->material_id, [
-                        'quantity' => $material_quantity
-                    ]);
-                }
+                $material_quantity = $this->materialModel->where('id',$value['material_id'])->get()->getRowArray()['quantity'] + ($value['material_quantity'] * $total_production);
+                $this->materialModel->update($value['material_id'], [
+                    'quantity' => $material_quantity
+                ]);
             }
 
             addLogHistory(session()->get('user_id'), 'DELETE', 'checkups');

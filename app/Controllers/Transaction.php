@@ -16,6 +16,7 @@ use App\Models\MaterialOrderModel;
 use App\Models\MaterialOrderDetailModel;
 use App\Models\MaterialTransactionModel;
 use App\Models\ProductTransactionModel;
+use App\Models\PricelistModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -37,6 +38,7 @@ class Transaction extends BaseController
     protected $subconModel;
     protected $materialTransactionModel;
     protected $productTransactionModel;
+    protected $pricelistModel;
 
     public function __construct()
     {
@@ -54,6 +56,7 @@ class Transaction extends BaseController
         $this->subconModel = new SubconModel();
         $this->materialTransactionModel = new MaterialTransactionModel();
         $this->productTransactionModel = new ProductTransactionModel();
+        $this->pricelistModel = new PricelistModel();
     }
 
     public function index()
@@ -314,12 +317,6 @@ class Transaction extends BaseController
 
             $resultInsert = $this->transactionDetailModel->insertBatch($importDetail);
             
-            $this->transactionModel->transComplete();
-            session()->remove('import_data');
-
-            $message = 'Schedule saved successfully!';
-
-
             // save to another table
             $transaction = $this->transactionModel->getWithDetails($poId);
 
@@ -334,7 +331,12 @@ class Transaction extends BaseController
                 }
             }
             foreach ($transaction['details'] as $index => $detail):
+                // dd($transaction['details']);die;
                 // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+            
+                if ($detail['product']['pricelists_code'] == null) {
+                    throw new \Exception("Product ".$detail['product']['code']." - ".$detail['product']['name']." Pricelist Expired");
+                }
             
                 $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
                 $quantity = $product->quantity - $detail['total'];
@@ -349,6 +351,9 @@ class Transaction extends BaseController
                     'price' => $detail['product']['grand_total_price_per_pcs'],
                 ]);
                 foreach ($detail['boms'] as $index_bom => $material):
+                    if ($material['pricelists_code'] == null) {
+                        throw new \Exception("Material ".$material['material_code']." - ".$material['material_name']." Don't Have Pricelist");
+                    }
                     $available_before = $globalStock[$index_bom];
                     $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
                     $shortage = 0;
@@ -379,6 +384,11 @@ class Transaction extends BaseController
                     ]);
                 endforeach;
             endforeach;
+
+            $this->transactionModel->transComplete();
+            session()->remove('import_data');
+
+            $message = 'Schedule saved successfully!';
             
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
@@ -450,6 +460,22 @@ class Transaction extends BaseController
                         'unit1' => $material['unit_name'],
                     ];
                     $this->materialOrderDetailModel->insert($detailData);
+
+                    $row = $this->pricelistModel
+                        ->where('material_id', $material['material_id'])
+                        ->where('start_date >=', date('Y-m-d'))
+                        ->where('end_date <=', date('Y-m-d'))
+                        ->get()
+                        ->getRowArray();
+
+                    $price = $row['grand_total_price_per_pcs'] ?? 0;
+
+                    $this->materialTransactionModel->update([
+                        'material_id' => $material['material_id'],
+                        'transaction_id' => $transactionId,
+                    ],[
+                        'price' => $price
+                    ]);
                 }
             endforeach;
         endforeach;
@@ -579,18 +605,50 @@ class Transaction extends BaseController
         }
 
         try {
-            $data = [
-                'status_sj' => 3,
-                'finished_irc_by' => session()->get('user_id'),
-                'finished_irc_at'=> date('Y-m-d H:i:s')
-            ];
+            // $data = [
+            //     'status_sj' => 3,
+            //     'finished_irc_by' => session()->get('user_id'),
+            //     'finished_irc_at'=> date('Y-m-d H:i:s')
+            // ];
 
-            $this->transactionModel->update($id, $data);
+            // $this->transactionModel->update($id, $data);
+            $materialOrders = $this->materialOrderModel->where('purchase_order_id', $id)->get()->getResultArray();
 
-            return redirect()->back()->with('success', 'Surat Jalan Generated!');
+            foreach ($materialOrders as $value) {
+                $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id',$value['id'])->get()->getRowArray();
+
+                $quantity_received = $materialOrderDetail['quantity_received'];
+                $material_id = $materialOrderDetail['material_id'];
+
+                $unit1 = $this->unitModel->where('name', $materialOrderDetail['unit1'])->get()->getFirstRow('array');
+                $unit2 = $this->unitModel->where('name', $materialOrderDetail['unit2'])->get()->getFirstRow('array');
+
+                if ($unit1 != null && $unit2 != null) {
+                    $unit_conversions = $this->unitConversionModel->where('unit_id',$unit1['id'])->where('unit_id2',$unit2['id'])->get()->getFirstRow('array');
+                    if ($unit_conversions == null) {
+
+                        $unit_conversions = $this->unitConversionModel->where('unit_id',$unit2['id'])->where('unit_id2',$unit1['id'])->get()->getFirstRow('array');
+                        if ($unit_conversions == null) {
+                            return redirect()->back()->with('error', 'Unit Conversion not found');
+                        }else{
+                            $quantity_received = $quantity_received * $unit_conversions['ratio2'] / $unit_conversions['ratio'];
+                        }
+
+                    }else{
+                        $quantity_received = $quantity_received * $unit_conversions['ratio'] / $unit_conversions['ratio2'];
+                    }
+                }
+
+                $material_quantity = $this->materialModel->where('id',$material_id)->get()->getRowArray()['quantity'] + $quantity_received;
+                $this->materialModel->update($material_id, [
+                    'quantity' => $material_quantity
+                ]);
+            }
+
+            return redirect()->back()->with('success', 'GR Generated!');
 
         } catch (\Exception $e) {
-            log_message('error', 'Surat Jalan update error: ' . $e->getMessage());
+            log_message('error', 'GR update error: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error updating Surat Jalan: ' . $e->getMessage());
         }
     }
