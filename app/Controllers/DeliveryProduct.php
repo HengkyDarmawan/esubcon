@@ -215,8 +215,20 @@ class DeliveryProduct extends BaseController
 
     public function updateStatus($id)
     {
-        $result = $this->deliveryProductModel->approveDelivery($id);
+        $detailsJson = $this->request->getPost('details');
+        
+        if (!$detailsJson) {
+            return redirect()->back()->with('error', 'Received quantities are required');
+        }
 
+        $receivedDetails = json_decode($detailsJson, true);
+        
+        if (!is_array($receivedDetails) || empty($receivedDetails)) {
+            return redirect()->back()->with('error', 'Invalid received quantities data');
+        }
+
+        $result = $this->deliveryProductModel->approveDelivery($id, $receivedDetails);
+        
         if ($result['success']) {
             return redirect()->to(route_to('dashboard.deliveryproducts'))
                 ->with('success', $result['message']);

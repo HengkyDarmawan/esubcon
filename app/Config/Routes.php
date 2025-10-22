@@ -203,7 +203,7 @@ $routes->group('delivery-product', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'DeliveryProduct::create', ['as' => 'deliveryproducts.create', 'filter' => 'permission:deliveryproducts.create']);
     $routes->post('update/(:num)', 'DeliveryProduct::update/$1', ['as' => 'deliveryproducts.update', 'filter' => 'permission:deliveryproducts.edit']);
     $routes->get('delete/(:num)', 'DeliveryProduct::delete/$1', ['as' => 'deliveryproducts.delete', 'filter' => 'permission:deliveryproducts.delete']);
-    $routes->get('status/(:num)', 'DeliveryProduct::updateStatus/$1', ['as' => 'deliveryproducts.status', 'filter' => 'permission:deliveryproducts.process']);
+    $routes->post('status/(:num)', 'DeliveryProduct::updateStatus/$1', ['as' => 'deliveryproducts.status', 'filter' => 'permission:deliveryproducts.process']);
     
     $routes->get('get-transaction-details', 'DeliveryProduct::getTransactionDetails', ['filter' => 'permission:deliveryproducts.create']);
     $routes->get('get-delivery-details', 'DeliveryProduct::getDeliveryDetails', ['filter' => 'permission:deliveryproducts.view']);

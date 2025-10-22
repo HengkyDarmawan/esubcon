@@ -74,7 +74,7 @@ class DeliveryProductModel extends Model
         $db = \Config\Database::connect();
 
         $details = $detailModel->where('delivery_product_id', $deliveryProductId)->findAll();
-
+        
         foreach ($details as $detail) {
             $db->table('products')
                 ->where('id', $detail['product_id'])
@@ -84,10 +84,10 @@ class DeliveryProductModel extends Model
         }
     }
 
-    public function approveDelivery($id)
+    public function approveDelivery($id, $receivedDetails = [])
     {
         $delivery = $this->find($id);
-        
+       
         if (!$delivery) {
             return [
                 'success' => false,
@@ -106,9 +106,39 @@ class DeliveryProductModel extends Model
         $db->transStart();
 
         try {
-            $this->update($id, ['status' => 'confirm']);
+            $this->update($id, [
+                'status' => 'confirm',
+                'updated_by' => session()->get('user_id')
+            ]);
 
             $this->reduceProductStock($id);
+
+            $deliveryDetailModel = new DeliveryProductDetailModel();
+            $db = \Config\Database::connect();
+
+            $deliveryDetails = $deliveryDetailModel
+                ->where('delivery_product_id', $id)
+                ->findAll();
+
+            $receivedMap = [];
+            foreach ($receivedDetails as $detail) {
+                $receivedMap[$detail['product_id']] = $detail['qty_received'];
+            }
+            
+            foreach ($deliveryDetails as $detail) {
+                $productId = $detail['product_id'];
+                $qtyReceived = $receivedMap[$productId];
+
+                if ($detail['qty'] < $qtyReceived) {
+                    throw new \Exception("Qty received ($qtyReceived) tidak boleh lebih besar dari qty delivery ($detail[qty])");
+                }
+
+                $db->table('delivery_product_details')
+                    ->where('id', $detail['id'])
+                    ->set('qty_received', (float)$qtyReceived)
+                    ->set('updated_at', date('Y-m-d H:i:s'))
+                    ->update();
+            }
 
             $db->transComplete();
 
@@ -121,10 +151,13 @@ class DeliveryProductModel extends Model
 
             return [
                 'success' => true,
-                'message' => 'Delivery product berhasil di-approve dan stok telah dikurangi'
+                'message' => 'Delivery product berhasil di-approve.'
             ];
+
         } catch (\Exception $e) {
             $db->transRollback();
+            log_message('error', 'Error approving delivery: ' . $e->getMessage());
+            
             return [
                 'success' => false,
                 'message' => 'Error: ' . $e->getMessage()

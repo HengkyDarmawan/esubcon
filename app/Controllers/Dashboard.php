@@ -5,24 +5,25 @@ use App\Models\BomModel;
 use App\Models\MenuModel;
 use App\Models\RoleModel;
 use App\Models\UnitModel;
-use App\Models\UnitConversionModel;
 use App\Models\UserModel;
 use App\Models\SubconModel;
+use App\Models\CheckupModel;
+use App\Models\MachineModel;
 use App\Models\ProductModel;
 use App\Models\ServiceModel;
+use App\Models\Transactions;
+use App\Models\EmployeeModel;
 use App\Models\MaterialModel;
 use App\Models\PricelistModel;
 use App\Models\PermissionModel;
 use App\Models\SubconUserModel;
 use App\Models\MenuCategoryModel;
+use App\Models\TransactionDetail;
 use App\Controllers\BaseController;
 use App\Models\RolePermissionModel;
+use App\Models\UnitConversionModel;
+use App\Models\DeliveryProductModel;
 use App\Models\MenuCategoryDetailModel;
-use App\Models\Transactions;
-use App\Models\TransactionDetail;
-use App\Models\EmployeeModel;
-use App\Models\MachineModel;
-use App\Models\CheckupModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Dashboard extends BaseController
@@ -48,6 +49,7 @@ class Dashboard extends BaseController
     protected $employeeModel;
     protected $machineModel;
     protected $checkupModel;
+    protected $deliveryProductModel;
 
     public function __construct()
     {
@@ -72,6 +74,7 @@ class Dashboard extends BaseController
         $this->employeeModel = new EmployeeModel();
         $this->machineModel = new MachineModel();
         $this->checkupModel = new CheckupModel();
+        $this->deliveryProductModel = new DeliveryProductModel();
     }
 
     public function profile()
@@ -879,8 +882,8 @@ class Dashboard extends BaseController
     
     public function deliveryProducts()
     {
-        $deliveryProductModel = new \App\Models\DeliveryProductModel();
-        $transactionModel = new \App\Models\Transactions();
+        $deliveryProductModel = $this->deliveryProductModel;
+        $transactionModel = $this->transactionModel;
         
         $filters = [
             'status' => $this->request->getGet('status'),

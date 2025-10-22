@@ -300,6 +300,7 @@
     </div>
 <?php } ?>
 
+<!-- Modal View Delivery Details -->
 <div class="modal fade" id="viewDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="viewDeliveryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
@@ -339,9 +340,11 @@
                             <tr>
                                 <th width="5%">#</th>
                                 <th width="20%">Product Code</th>
-                                <th width="35%">Product Name</th>
-                                <th width="20%">Unit</th>
-                                <th width="20%" class="text-right">Quantity</th>
+                                <th width="25%">Product Name</th>
+                                <th width="15%">Unit</th>
+                                <th width="15%" class="text-right">Qty Delivered</th>
+                                <th width="15%" class="text-right" id="qtyReceivedHeader" style="display: none;">Qty Received</th>
+                                <th width="5%" class="text-center" id="statusHeader" style="display: none;">Status</th>
                             </tr>
                         </thead>
                         <tbody id="viewDetailsBody">
@@ -357,8 +360,9 @@
 </div>
 
 <?php if (user_permission('deliveryproducts.process')) { ?>
+    <!-- Modal Confirm Delivery -->
     <div class="modal fade" id="confirmDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="confirmDeliveryModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="confirmDeliveryModalLabel">Confirm Delivery Product</h5>
@@ -366,16 +370,56 @@
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <div class="modal-body">
-                    <p>Are you sure you want to confirm this delivery product?</p>
-                    <p class="text-warning"><strong>Warning:</strong> This action will reduce product stock and cannot be undone!</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeliveryBtn" class="btn btn-success">
-                        <i class="fa fa-check"></i> Confirm Delivery
-                    </a>
-                </div>
+                <form id="confirmDeliveryForm" method="post">
+                    <div class="modal-body">
+                        <div class="alert alert-warning">
+                            <strong>Warning:</strong> Please verify the quantity received for each product. This action will reduce product stock and cannot be undone!
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Delivery Code</label>
+                                    <input type="text" class="form-control" id="confirm_code" readonly>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Delivery Date</label>
+                                    <input type="text" class="form-control" id="confirm_date" readonly>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr>
+                        <h5 class="mb-3">Enter Received Quantities</h5>
+                        <div class="table-responsive">
+                            <table class="table table-bordered">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th width="5%">#</th>
+                                        <th width="20%">Product Code</th>
+                                        <th width="25%">Product Name</th>
+                                        <th width="12%">Unit</th>
+                                        <th width="15%" class="text-center">Qty Delivered</th>
+                                        <th width="18%" class="text-center">Qty Received <span class="text-danger">*</span></th>
+                                        <th width="5%" class="text-center">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="confirmDetailsBody">
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <input type="hidden" name="details" id="confirmDetailsData">
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fa fa-check"></i> Confirm Delivery
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -449,6 +493,16 @@
     .text-muted {
         font-size: 0.9em;
     }
+
+    .badge-match {
+        background-color: #28a745;
+        color: white;
+    }
+
+    .badge-mismatch {
+        background-color: #dc3545;
+        color: white;
+    }
 </style>
 <?= $this->endSection() ?>
 
@@ -509,7 +563,7 @@ function loadTransactionDetails(transactionId) {
                 
                 $.each(response.data.details, function(index, detail) {
                     if (detail.remaining_qty > 0) {
-                    
+                        hasRemaining = true;
                         html += '<tr>';
                         html += '<td>' + (index + 1) + '</td>';
                         html += '<td>' + (detail.product?.code || '-') + '</td>';
@@ -527,6 +581,10 @@ function loadTransactionDetails(transactionId) {
                         html += '</tr>';
                     }
                 });
+                
+                if (!hasRemaining) {
+                    html = '<tr><td colspan="8" class="text-center text-warning">All products have been fully delivered</td></tr>';
+                }
                 
                 $('#transactionDetailsBody').html(html);
                 
@@ -612,6 +670,15 @@ function viewDelivery(id) {
                 $('#view_date').val(formatDate(delivery.date));
                 $('#view_status').val(delivery.status === 'pending' ? 'Pending' : 'Confirmed');
                 
+                // Show/hide qty_received column based on status
+                if (delivery.status === 'confirm') {
+                    $('#qtyReceivedHeader').show();
+                    $('#statusHeader').show();
+                } else {
+                    $('#qtyReceivedHeader').hide();
+                    $('#statusHeader').hide();
+                }
+                
                 let html = '';
                 $.each(delivery.details, function(index, detail) {
                     html += '<tr>';
@@ -620,6 +687,21 @@ function viewDelivery(id) {
                     html += '<td>' + (detail.product_name || '-') + '</td>';
                     html += '<td>' + (detail.unit_name || '-') + '</td>';
                     html += '<td class="text-right"><strong>' + parseFloat(detail.qty).toFixed(2) + '</strong></td>';
+                    
+                    if (delivery.status === 'confirm') {
+                        html += '<td class="text-right"><strong>' + parseFloat(detail.qty_received || 0).toFixed(2) + '</strong></td>';
+                        
+                        // Status badge
+                        let qtyDelivered = parseFloat(detail.qty);
+                        let qtyReceived = parseFloat(detail.qty_received || 0);
+                        
+                        if (qtyReceived === qtyDelivered) {
+                            html += '<td class="text-center"><span class="badge badge-match">Sama</span></td>';
+                        } else {
+                            html += '<td class="text-center"><span class="badge badge-mismatch">Selisih</span></td>';
+                        }
+                    }
+                    
                     html += '</tr>';
                 });
                 
@@ -704,9 +786,82 @@ $('#editDeliveryForm').on('submit', function(e) {
 });
 
 function confirmDelivery(id) {
-    $('#confirmDeliveryBtn').attr('href', '<?= route('deliveryproducts.status', 0) ?>/' + id);
-    $('#confirmDeliveryModal').modal('show');
+    $.ajax({
+        url: '<?= base_url('delivery-product/get-delivery-details') ?>',
+        type: 'GET',
+        data: { delivery_id: id },
+        dataType: 'json',
+        success: function(response) {
+            if (response.success) {
+                let delivery = response.data;
+                
+                $('#confirm_code').val(delivery.code);
+                $('#confirm_date').val(formatDate(delivery.date));
+                $('#confirmDeliveryForm').attr('action', '<?= route('deliveryproducts.status', 0) ?>/' + id);
+                
+                let html = '';
+                $.each(delivery.details, function(index, detail) {
+                    html += '<tr>';
+                    html += '<td>' + (index + 1) + '</td>';
+                    html += '<td>' + (detail.product_code || '-') + '</td>';
+                    html += '<td>' + (detail.product_name || '-') + '</td>';
+                    html += '<td>' + (detail.unit_name || '-') + '</td>';
+                    html += '<td class="text-center"><strong>' + parseFloat(detail.qty).toFixed(2) + '</strong></td>';
+                    html += '<td style="padding:0 !important;">';
+                    html += '<input type="number" class="form-control qty-input confirm-qty-received" ';
+                    html += 'data-product-id="' + detail.product_id + '" ';
+                    html += 'data-qty-delivered="' + detail.qty + '" ';
+                    html += 'step="1" min="0" value="' + detail.qty + '" required>';
+                    html += '</td>';
+                    html += '<td class="text-center status-indicator-' + detail.product_id + '">';
+                    html += '<span class="badge badge-match">Sama</span>';
+                    html += '</td>';
+                    html += '</tr>';
+                });
+                
+                $('#confirmDetailsBody').html(html);
+                
+                $('.confirm-qty-received').on('input', function() {
+                    let productId = $(this).data('product-id');
+                    let qtyDelivered = parseFloat($(this).data('qty-delivered'));
+                    let qtyReceived = parseFloat($(this).val()) || 0;
+                    
+                    let statusCell = $('.status-indicator-' + productId);
+                    
+                    if (qtyReceived === qtyDelivered) {
+                        statusCell.html('<span class="badge badge-match">Sama</span>');
+                    } else {
+                        statusCell.html('<span class="badge badge-mismatch">Selisih</span>');
+                    }
+                });
+                
+                $('#confirmDeliveryModal').modal('show');
+            } else {
+                alert(response.message);
+            }
+        },
+        error: function() {
+            alert('Failed to load delivery details');
+        }
+    });
 }
+
+$('#confirmDeliveryForm').on('submit', function(e) {
+    e.preventDefault();
+    
+    let details = [];
+    
+    $('.confirm-qty-received').each(function() {
+        let qtyReceived = parseFloat($(this).val()) || 0;
+        details.push({
+            product_id: $(this).data('product-id'),
+            qty_received: qtyReceived
+        });
+    });
+    
+    $('#confirmDetailsData').val(JSON.stringify(details));
+    this.submit();
+});
 
 function deleteDelivery(id) {
     $('#confirmDeleteBtn').attr('href', '<?= route('deliveryproducts.delete', 0) ?>/' + id);
