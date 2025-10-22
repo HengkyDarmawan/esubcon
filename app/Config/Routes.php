@@ -133,7 +133,7 @@ $routes->group('unit', ['filter' => 'auth'], function($routes) {
 
 });
 $routes->group('conversion', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'UnitConversion::create/$1', ['as' => 'units.conversions.create', 'filter' => 'permission:units.process']);
+    $routes->post('(:num)', 'UnitConversion::create/$1', ['as' => 'units.conversions.create', 'filter' => 'permission:units.process']);
     $routes->post('update/(:num)', 'UnitConversion::update/$1', ['as' => 'units.conversions.update', 'filter' => 'permission:units.process']);
     $routes->get('delete/(:num)', 'UnitConversion::delete/$1', ['as' => 'units.conversions.delete', 'filter' => 'permission:units.process']);
 });
@@ -204,9 +204,10 @@ $routes->group('delivery-product', ['filter' => 'auth'], function($routes) {
     $routes->post('update/(:num)', 'DeliveryProduct::update/$1', ['as' => 'deliveryproducts.update', 'filter' => 'permission:deliveryproducts.edit']);
     $routes->get('delete/(:num)', 'DeliveryProduct::delete/$1', ['as' => 'deliveryproducts.delete', 'filter' => 'permission:deliveryproducts.delete']);
     $routes->post('status/(:num)', 'DeliveryProduct::updateStatus/$1', ['as' => 'deliveryproducts.status', 'filter' => 'permission:deliveryproducts.process']);
-    
+   
     $routes->get('get-transaction-details', 'DeliveryProduct::getTransactionDetails', ['filter' => 'permission:deliveryproducts.create']);
     $routes->get('get-delivery-details', 'DeliveryProduct::getDeliveryDetails', ['filter' => 'permission:deliveryproducts.view']);
+    $routes->get('get-unit-conversions', 'DeliveryProduct::getUnitConversions', ['filter' => 'permission:deliveryproducts.create']);
 });
 
 // Transactions
