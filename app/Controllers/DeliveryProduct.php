@@ -70,6 +70,23 @@ class DeliveryProduct extends BaseController
                 throw new \Exception('Details cannot be empty');
             }
             
+            $productQtyUsed = [];
+            
+            foreach ($details as $detail) {
+                if ($detail['qty'] <= 0) {
+                    continue;
+                }
+                
+                if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
+                    $originalProductId = $detail['original_product_id'];
+                    
+                    if (!isset($productQtyUsed[$originalProductId])) {
+                        $productQtyUsed[$originalProductId] = 0;
+                    }
+                    $productQtyUsed[$originalProductId] += $detail['original_qty_used'];
+                }
+            }
+            
             foreach ($details as $detail) {
                 if ($detail['qty'] <= 0) {
                     continue;
@@ -84,7 +101,7 @@ class DeliveryProduct extends BaseController
                     $builder = $builder
                         ->where('code', $originalProduct['code'])
                         ->where('name', $originalProduct['name'])
-                        ->where('unit_id', $detail['unit_id'])
+                        ->where('unit_id', $detail['target_unit_id'])
                         ->where('is_active', true);
 
                     if (!empty($originalProduct['subcon_id'])) {
@@ -106,7 +123,7 @@ class DeliveryProduct extends BaseController
                             'subcon_id' => $originalProduct['subcon_id'],
                             'code' => $originalProduct['code'],
                             'name' => $originalProduct['name'],
-                            'unit_id' => $detail['unit_id'],
+                            'unit_id' => $detail['target_unit_id'],
                             'is_active' => $originalProduct['is_active'],
                             'quantity' => $detail['qty']
                         ];
@@ -114,29 +131,34 @@ class DeliveryProduct extends BaseController
                         $productIdToUse = $this->productModel->insert($newProductData);
                     }
                 
-                    if (isset($detail['original_qty_reduction']) && $detail['original_qty_reduction'] > 0) {
-                        $currentQty = $originalProduct['quantity'];
-                        $newQty = $currentQty - $detail['original_qty_reduction'];
-                    
-                        $this->productModel->update($detail['original_product_id'], [
-                            'quantity' => $newQty
-                        ]);
-                    }
-                
                     $detailData = [
                         'delivery_product_id' => $deliveryId,
                         'product_id' => $productIdToUse,
                         'qty' => $detail['qty']
                     ];
+                    
+                    $this->deliveryProductDetailModel->insert($detailData);
                 } else {
                     $detailData = [
                         'delivery_product_id' => $deliveryId,
                         'product_id' => $detail['product_id'],
                         'qty' => $detail['qty']
                     ];
+                    
+                    $this->deliveryProductDetailModel->insert($detailData);
                 }
-                
-                $this->deliveryProductDetailModel->insert($detailData);
+            }
+            
+            foreach ($productQtyUsed as $productId => $totalQtyUsed) {
+                if ($totalQtyUsed > 0) {
+                    $product = $this->productModel->find($productId);
+                    if ($product) {
+                        $newQty = $product['quantity'] - $totalQtyUsed;
+                        $this->productModel->update($productId, [
+                            'quantity' => max(0, $newQty)
+                        ]);
+                    }
+                }
             }
             
             $db->transComplete();
@@ -203,6 +225,23 @@ class DeliveryProduct extends BaseController
                 throw new \Exception('Details cannot be empty');
             }
 
+            $productQtyUsed = [];
+            
+            foreach ($details as $detail) {
+                if ($detail['qty'] <= 0) {
+                    continue;
+                }
+                
+                if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
+                    $originalProductId = $detail['original_product_id'];
+                    
+                    if (!isset($productQtyUsed[$originalProductId])) {
+                        $productQtyUsed[$originalProductId] = 0;
+                    }
+                    $productQtyUsed[$originalProductId] += $detail['original_qty_used'];
+                }
+            }
+
             foreach ($details as $detail) {
                 if ($detail['qty'] <= 0) {
                     continue;
@@ -217,7 +256,7 @@ class DeliveryProduct extends BaseController
                     $builder = $builder
                         ->where('code', $originalProduct['code'])
                         ->where('name', $originalProduct['name'])
-                        ->where('unit_id', $detail['unit_id'])
+                        ->where('unit_id', $detail['target_unit_id'])
                         ->where('is_active', true);
 
                     if (!empty($originalProduct['subcon_id'])) {
@@ -239,7 +278,7 @@ class DeliveryProduct extends BaseController
                             'subcon_id' => $originalProduct['subcon_id'],
                             'code' => $originalProduct['code'],
                             'name' => $originalProduct['name'],
-                            'unit_id' => $detail['unit_id'],
+                            'unit_id' => $detail['target_unit_id'],
                             'is_active' => $originalProduct['is_active'],
                             'quantity' => $detail['qty']
                         ];
@@ -247,29 +286,34 @@ class DeliveryProduct extends BaseController
                         $productIdToUse = $this->productModel->insert($newProductData);
                     }
                     
-                    if (isset($detail['original_qty_reduction']) && $detail['original_qty_reduction'] > 0) {
-                        $currentQty = $originalProduct['quantity'];
-                        $newQty = $currentQty - $detail['original_qty_reduction'];
-                        
-                        $this->productModel->update($detail['original_product_id'], [
-                            'quantity' => $newQty
-                        ]);
-                    }
-                    
                     $detailData = [
                         'delivery_product_id' => $id,
                         'product_id' => $productIdToUse,
                         'qty' => $detail['qty']
                     ];
+                    
+                    $this->deliveryProductDetailModel->insert($detailData);
                 } else {
                     $detailData = [
                         'delivery_product_id' => $id,
                         'product_id' => $detail['product_id'],
                         'qty' => $detail['qty']
                     ];
-                }
 
-                $this->deliveryProductDetailModel->insert($detailData);
+                    $this->deliveryProductDetailModel->insert($detailData);
+                }
+            }
+
+            foreach ($productQtyUsed as $productId => $totalQtyUsed) {
+                if ($totalQtyUsed > 0) {
+                    $product = $this->productModel->find($productId);
+                    if ($product) {
+                        $newQty = $product['quantity'] - $totalQtyUsed;
+                        $this->productModel->update($productId, [
+                            'quantity' => max(0, $newQty)
+                        ]);
+                    }
+                }
             }
 
             $db->transComplete();

@@ -49,7 +49,6 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <!-- Filter Section -->
                     <div class="row mb-3">
                         <div class="col-md-12">
                             <form method="get" action="<?= route('dashboard.deliveryproducts') ?>">
@@ -206,6 +205,9 @@
                         <div id="transactionInfo" style="display: none;">
                             <hr>
                             <h5 class="mb-3">Transaction Details</h5>
+                            <div class="alert alert-info">
+                                <strong>Info:</strong> Click <i class="fa fa-clone"></i> button to clone product with unit conversion. You can clone multiple times with different units. Enter delivery qty after cloning.
+                            </div>
                             <div class="table-responsive">
                                 <table class="table table-bordered">
                                     <thead class="bg-light">
@@ -213,11 +215,11 @@
                                             <th width="3%">#</th>
                                             <th width="15%">Product Code</th>
                                             <th width="20%">Product Name</th>
-                                            <th width="8%">Unit</th>
+                                            <th width="10%">Unit</th>
                                             <th width="10%" class="text-center">Ordered</th>
                                             <th width="10%" class="text-center">Delivered</th>
                                             <th width="10%" class="text-center">Remaining</th>
-                                            <th width="12%" class="text-center">Delivery Qty</th>
+                                            <th width="10%" class="text-center">Delivery Qty</th>
                                             <th width="12%" class="text-center">Action</th>
                                         </tr>
                                     </thead>
@@ -241,7 +243,6 @@
     </div>
 <?php } ?>
 
-<!-- Modal Clone Product -->
 <div class="modal fade" id="cloneProductModal" tabindex="-1" role="dialog" aria-labelledby="cloneProductModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -259,7 +260,7 @@
                     <label>Current Unit: <strong id="clone_current_unit"></strong></label>
                 </div>
                 <div class="form-group">
-                    <label>Current Qty: <strong id="clone_current_qty"></strong></label>
+                    <label>Max Available: <strong id="clone_max_qty"></strong></label>
                 </div>
                 <hr>
                 <div class="form-group">
@@ -273,7 +274,12 @@
                     <div id="clone_conversion_info" class="alert alert-info" style="display: none;"></div>
                 </div>
                 <div class="form-group">
-                    <label>Result</label>
+                    <label for="clone_qty">Quantity to Convert (in <?= '' ?><span id="clone_unit_label"></span>) <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control" id="clone_qty" min="1" step="1" placeholder="Enter quantity">
+                    <small class="text-muted">This will be converted to the target unit</small>
+                </div>
+                <div class="form-group">
+                    <label>Conversion Result</label>
                     <div id="clone_result_info" class="alert alert-success" style="display: none;"></div>
                 </div>
             </div>
@@ -347,7 +353,6 @@
     </div>
 <?php } ?>
 
-<!-- Modal View Delivery Details -->
 <div class="modal fade" id="viewDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="viewDeliveryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
@@ -407,7 +412,6 @@
 </div>
 
 <?php if (user_permission('deliveryproducts.process')) { ?>
-    <!-- Modal Confirm Delivery -->
     <div class="modal fade" id="confirmDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="confirmDeliveryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
@@ -576,6 +580,7 @@
 let clonedProducts = [];
 let currentCloneData = null;
 let productRowCounter = 0;
+let transactionProducts = {};
 
 $(document).ready(function() {
     var table = $('#deliveryTable').DataTable({
@@ -601,8 +606,7 @@ $(document).ready(function() {
         placeholder: 'Select Transaction',
         onChange: function(value) {
             if (value) {
-                clonedProducts = [];
-                productRowCounter = 0;
+                resetDeliveryForm();
                 loadTransactionDetails(value);
             } else {
                 $('#transactionInfo').hide();
@@ -614,7 +618,11 @@ $(document).ready(function() {
     $('[data-toggle="tooltip"]').tooltip();
 
     $('#clone_target_unit').on('change', function() {
-        calculateConversion();
+        calculateConversionPreview();
+    });
+
+    $('#clone_qty').on('input', function() {
+        calculateConversionPreview();
     });
 
     $('#confirmCloneBtn').on('click', function() {
@@ -622,18 +630,31 @@ $(document).ready(function() {
     });
 
     $('#cloneProductModal').on('hidden.bs.modal', function() {
-        currentCloneData = null;
-        $('#clone_target_unit').val('').empty().append('<option value="">Select Target Unit</option>');
-        $('#clone_conversion_info').hide();
-        $('#clone_result_info').hide();
-        $('#confirmCloneBtn').prop('disabled', true);
+        resetCloneModal();
     });
 
     $('#addDeliveryModal').on('hidden.bs.modal', function() {
-        clonedProducts = [];
-        productRowCounter = 0;
+        resetDeliveryForm();
     });
 });
+
+function resetDeliveryForm() {
+    clonedProducts = [];
+    productRowCounter = 0;
+    transactionProducts = {};
+    $('#transactionDetailsBody').empty();
+    $('#transactionInfo').hide();
+    $('#submitDeliveryBtn').prop('disabled', true);
+}
+
+function resetCloneModal() {
+    currentCloneData = null;
+    $('#clone_target_unit').val('').empty().append('<option value="">Select Target Unit</option>');
+    $('#clone_qty').val('');
+    $('#clone_conversion_info').hide();
+    $('#clone_result_info').hide();
+    $('#confirmCloneBtn').prop('disabled', true);
+}
 
 function loadTransactionDetails(transactionId) {
     $.ajax({
@@ -656,7 +677,17 @@ function loadTransactionDetails(transactionId) {
                         productRowCounter++;
                         let rowId = 'row-' + productRowCounter;
                         
-                        html += '<tr id="' + rowId + '" data-product-id="' + detail.product_id + '">';
+                        transactionProducts[detail.product_id] = {
+                            code: detail.product?.code || '-',
+                            name: detail.product?.name || '-',
+                            unit_name: detail.product?.unit_name || '-',
+                            unit_id: detail.product.unit_id,
+                            max_qty: detail.remaining_qty,
+                            ordered_qty: detail.qty,
+                            delivered_qty: detail.delivered_qty
+                        };
+                        
+                        html += '<tr id="' + rowId + '" data-product-id="' + detail.product_id + '" data-is-original="true">';
                         html += '<td>' + productRowCounter + '</td>';
                         html += '<td>' + (detail.product?.code || '-') + '</td>';
                         html += '<td>' + (detail.product?.name || '-') + '</td>';
@@ -667,12 +698,11 @@ function loadTransactionDetails(transactionId) {
                         html += '<td style="padding:0 !important;">';
                         html += '<input type="number" class="form-control qty-input delivery-qty" ';
                         html += 'data-product-id="' + detail.product_id + '" ';
-                        html += 'data-unit-id="' + detail.product.unit_id + '" ';
-                        html += 'data-max="' + detail.remaining_qty + '" ';
-                        html += 'step="1" min="0" max="' + detail.remaining_qty + '" value="0">';
+                        html += 'data-row-id="' + rowId + '" ';
+                        html += 'step="1" min="0" max="' + detail.remaining_qty + '" value="0" placeholder="0">';
                         html += '</td>';
                         html += '<td class="text-center">';
-                        html += '<button type="button" class="btn btn-sm btn-info" onclick="openCloneModal(\'' + rowId + '\', ' + detail.product_id + ', \'' + (detail.product?.name || '') + '\', \'' + (detail.product?.unit_name || '') + '\', ' + detail.product.unit_id + ', ' + detail.remaining_qty + ')" title="Clone with conversion">';
+                        html += '<button type="button" class="btn btn-sm btn-info" onclick="openCloneModal(\'' + rowId + '\', ' + detail.product_id + ')" title="Clone with conversion">';
                         html += '<i class="fa fa-clone"></i>';
                         html += '</button>';
                         html += '</td>';
@@ -687,13 +717,6 @@ function loadTransactionDetails(transactionId) {
                 $('#transactionDetailsBody').html(html);
                 
                 $('.delivery-qty').on('input', function() {
-                    let max = parseFloat($(this).data('max'));
-                    let val = parseFloat($(this).val()) || 0;
-                    
-                    if (val > max) {
-                        $(this).val(max);
-                    }
-                    
                     validateDeliveryQty();
                 });
                 
@@ -709,37 +732,36 @@ function loadTransactionDetails(transactionId) {
     });
 }
 
-function openCloneModal(rowId, productId, productName, unitName, unitId, maxQty) {
-    let qtyInput = $('#' + rowId + ' .delivery-qty');
-    let currentQty = parseFloat(qtyInput.val()) || 0;
+function openCloneModal(rowId, productId) {
+    let productData = transactionProducts[productId];
     
-    if (currentQty <= 0) {
-        alert('Please enter delivery quantity first!');
+    if (!productData) {
+        alert('Product data not found!');
         return;
     }
     
     currentCloneData = {
         rowId: rowId,
         productId: productId,
-        productName: productName,
-        unitName: unitName,
-        unitId: unitId,
-        currentQty: currentQty,
-        maxQty: maxQty
+        productName: productData.name,
+        unitName: productData.unit_name,
+        unitId: productData.unit_id,
+        maxQty: productData.max_qty
     };
     
-    $('#clone_product_name').text(productName);
-    $('#clone_current_unit').text(unitName);
-    $('#clone_current_qty').text(currentQty);
+    $('#clone_product_name').text(productData.name);
+    $('#clone_current_unit').text(productData.unit_name);
+    $('#clone_max_qty').text(productData.max_qty);
+    $('#clone_unit_label').text(productData.unit_name);
+    $('#clone_qty').attr('max', productData.max_qty).val('');
     $('#clone_conversion_info').hide();
     $('#clone_result_info').hide();
     $('#confirmCloneBtn').prop('disabled', true);
     
-    // Load unit conversions
     $.ajax({
         url: '<?= base_url('delivery-product/get-unit-conversions') ?>',
         type: 'GET',
-        data: { unit_id: unitId },
+        data: { unit_id: productData.unit_id },
         dataType: 'json',
         success: function(response) {
             if (response.success && response.data.length > 0) {
@@ -747,12 +769,9 @@ function openCloneModal(rowId, productId, productName, unitName, unitId, maxQty)
                 $.each(response.data, function(index, conversion) {
                     options += '<option value="' + conversion.target_unit_id + '" ';
                     options += 'data-ratio-from="' + conversion.ratio_from + '" ';
-                    options += 'data-ratio-to="' + conversion.ratio_to + '">';
-                    const ratioFrom = parseFloat(conversion.ratio_from) || 0;
-                    const ratioTo = parseFloat(conversion.ratio_to) || 0;
-
-                    options += `${conversion.target_unit_name} (${ratioFrom.toFixed(2)}:${ratioTo.toFixed(2)})`;
-
+                    options += 'data-ratio-to="' + conversion.ratio_to + '" ';
+                    options += 'data-unit-name="' + conversion.target_unit_name + '">';
+                    options += conversion.target_unit_name + ' (' + parseFloat(conversion.ratio_from).toFixed(2) + ':' + parseFloat(conversion.ratio_to).toFixed(2) + ')';
                     options += '</option>';
                 });
                 $('#clone_target_unit').html(options);
@@ -767,36 +786,33 @@ function openCloneModal(rowId, productId, productName, unitName, unitId, maxQty)
     });
 }
 
-function calculateConversion() {
+function calculateConversionPreview() {
     let targetUnitId = $('#clone_target_unit').val();
+    let cloneQty = parseFloat($('#clone_qty').val()) || 0;
     
-    if (!targetUnitId || !currentCloneData) {
+    if (!targetUnitId || !currentCloneData || cloneQty <= 0) {
         $('#clone_conversion_info').hide();
         $('#clone_result_info').hide();
         $('#confirmCloneBtn').prop('disabled', true);
         return;
     }
     
+    if (cloneQty > currentCloneData.maxQty) {
+        $('#clone_qty').val(currentCloneData.maxQty);
+        cloneQty = currentCloneData.maxQty;
+    }
+    
     let selectedOption = $('#clone_target_unit option:selected');
     let ratioFrom = parseFloat(selectedOption.data('ratio-from'));
     let ratioTo = parseFloat(selectedOption.data('ratio-to'));
-    let targetUnitName = selectedOption.text().split('(')[0].trim();
+    let targetUnitName = selectedOption.data('unit-name');
     
-    let currentQty = currentCloneData.currentQty;
-    let convertedQty, remainingQty;
-    
-    if (ratioFrom > ratioTo) {
-        convertedQty = Math.floor(currentQty / ratioFrom) * ratioTo;
-        remainingQty = currentQty % ratioFrom;
-    } else {
-        convertedQty = currentQty * (ratioTo / ratioFrom);
-        remainingQty = 0;
-    }
+    let convertedQty = Math.floor(cloneQty / ratioFrom) * ratioTo;
     
     currentCloneData.targetUnitId = targetUnitId;
     currentCloneData.targetUnitName = targetUnitName;
+    currentCloneData.cloneQty = cloneQty;
     currentCloneData.convertedQty = convertedQty;
-    currentCloneData.remainingQty = remainingQty;
     currentCloneData.ratioFrom = ratioFrom;
     currentCloneData.ratioTo = ratioTo;
     
@@ -804,73 +820,62 @@ function calculateConversion() {
     $('#clone_conversion_info').html('<strong>Conversion:</strong> ' + conversionText).show();
     
     let resultText = '<strong>Result:</strong><br>';
-    resultText += '- Converted: ' + convertedQty + ' ' + targetUnitName + '<br>';
-    if (remainingQty > 0) {
-        resultText += '- Remaining: ' + remainingQty + ' ' + currentCloneData.unitName;
-    } else {
-        resultText += '- All quantity converted';
-    }
+    resultText += cloneQty + ' ' + currentCloneData.unitName + ' will be converted to ' + convertedQty + ' ' + targetUnitName;
     $('#clone_result_info').html(resultText).show();
     
     $('#confirmCloneBtn').prop('disabled', false);
 }
 
 function confirmClone() {
-    if (!currentCloneData || !currentCloneData.targetUnitId) {
+    if (!currentCloneData || !currentCloneData.targetUnitId || !currentCloneData.cloneQty) {
         return;
     }
     
     productRowCounter++;
     let newRowId = 'row-' + productRowCounter;
-    let originalRowId = currentCloneData.rowId;
     
-    let clonedRow = '<tr id="' + newRowId + '" class="cloned-row" data-original-product-id="' + currentCloneData.productId + '">';
+    let clonedRow = '<tr id="' + newRowId + '" class="cloned-row" data-original-product-id="' + currentCloneData.productId + '" data-is-clone="true">';
     clonedRow += '<td>' + productRowCounter + '</td>';
-    clonedRow += '<td>' + $('#' + originalRowId + ' td:eq(1)').text() + ' <span class="badge badge-cloned">CLONED</span></td>';
+    clonedRow += '<td>' + transactionProducts[currentCloneData.productId].code + ' <span class="badge badge-cloned">CLONED</span></td>';
     clonedRow += '<td>' + currentCloneData.productName + '</td>';
     clonedRow += '<td>' + currentCloneData.targetUnitName + '</td>';
     clonedRow += '<td class="text-center">-</td>';
     clonedRow += '<td class="text-center">-</td>';
-    clonedRow += '<td class="text-center"><strong>' + currentCloneData.convertedQty + '</strong></td>';
+    clonedRow += '<td class="text-center"><strong>-</strong></td>';
     clonedRow += '<td style="padding:0 !important;">';
     clonedRow += '<input type="number" class="form-control qty-input delivery-qty cloned-qty" ';
     clonedRow += 'data-original-product-id="' + currentCloneData.productId + '" ';
     clonedRow += 'data-target-unit-id="' + currentCloneData.targetUnitId + '" ';
-    clonedRow += 'data-is-clone="true" ';
-    clonedRow += 'data-max="' + currentCloneData.convertedQty + '" ';
-    clonedRow += 'step="1" min="0" max="' + currentCloneData.convertedQty + '" value="' + currentCloneData.convertedQty + '">';
+    clonedRow += 'data-clone-qty="' + currentCloneData.cloneQty + '" ';
+    clonedRow += 'data-converted-qty="' + currentCloneData.convertedQty + '" ';
+    clonedRow += 'data-ratio-from="' + currentCloneData.ratioFrom + '" ';
+    clonedRow += 'data-ratio-to="' + currentCloneData.ratioTo + '" ';
+    clonedRow += 'data-row-id="' + newRowId + '" ';
+    clonedRow += 'step="1" min="0" max="' + currentCloneData.convertedQty + '" value="' + currentCloneData.convertedQty + '" placeholder="0">';
     clonedRow += '</td>';
     clonedRow += '<td class="text-center">';
-    clonedRow += '<button type="button" class="btn btn-sm btn-danger" onclick="removeClonedRow(\'' + newRowId + '\', \'' + originalRowId + '\')">';
+    clonedRow += '<button type="button" class="btn btn-sm btn-danger" onclick="removeClonedRow(\'' + newRowId + '\')">';
     clonedRow += '<i class="fa fa-trash"></i>';
     clonedRow += '</button>';
     clonedRow += '</td>';
     clonedRow += '</tr>';
     
-    $('#' + originalRowId).after(clonedRow);
-    
-    if (currentCloneData.remainingQty > 0) {
-        $('#' + originalRowId + ' .delivery-qty').val(currentCloneData.remainingQty).data('max', currentCloneData.remainingQty);
-        $('#' + originalRowId + ' td:eq(6)').html('<strong>' + currentCloneData.remainingQty + '</strong>');
-    } else {
-        $('#' + originalRowId + ' .delivery-qty').val(0).prop('disabled', true);
-        $('#' + originalRowId + ' td:eq(6)').html('<strong>0</strong>');
-        $('#' + originalRowId + ' button').prop('disabled', true);
-    }
-    
-    clonedProducts.push({
-        rowId: newRowId,
-        originalRowId: originalRowId,
-        originalProductId: currentCloneData.productId,
-        targetUnitId: currentCloneData.targetUnitId,
-        convertedQty: currentCloneData.convertedQty,
-        remainingQty: currentCloneData.remainingQty,
-        ratioFrom: currentCloneData.ratioFrom,
-        ratioTo: currentCloneData.ratioTo
+    let insertAfter = null;
+    $('#transactionDetailsBody tr').each(function() {
+        let prodId = $(this).data('original-product-id') || $(this).data('product-id');
+        if (prodId == currentCloneData.productId) {
+            insertAfter = $(this);
+        }
     });
     
+    if (insertAfter) {
+        insertAfter.after(clonedRow);
+    } else {
+        $('#' + currentCloneData.rowId).after(clonedRow);
+    }
+    
     $('#' + newRowId + ' .delivery-qty').on('input', function() {
-        let max = parseFloat($(this).data('max'));
+        let max = parseFloat($(this).attr('max'));
         let val = parseFloat($(this).val()) || 0;
         
         if (val > max) {
@@ -884,37 +889,19 @@ function confirmClone() {
     $('#cloneProductModal').modal('hide');
 }
 
-function removeClonedRow(clonedRowId, originalRowId) {
+function removeClonedRow(clonedRowId) {
     if (!confirm('Remove this cloned product?')) {
         return;
     }
     
-    let cloneIndex = clonedProducts.findIndex(c => c.rowId === clonedRowId);
-    if (cloneIndex > -1) {
-        let cloneData = clonedProducts[cloneIndex];
-        
-        let originalQty = cloneData.convertedQty;
-        if (cloneData.ratioFrom > cloneData.ratioTo) {
-            originalQty = (cloneData.convertedQty / cloneData.ratioTo) * cloneData.ratioFrom + cloneData.remainingQty;
-        } else {
-            originalQty = (cloneData.convertedQty / cloneData.ratioTo) * cloneData.ratioFrom;
-        }
-        
-        $('#' + originalRowId + ' .delivery-qty').val(originalQty).prop('disabled', false).data('max', originalQty);
-        $('#' + originalRowId + ' td:eq(6)').html('<strong>' + originalQty + '</strong>');
-        $('#' + originalRowId + ' button').prop('disabled', false);
-        
-        $('#' + clonedRowId).remove();
-        clonedProducts.splice(cloneIndex, 1);
-    }
-    
+    $('#' + clonedRowId).remove();
     validateDeliveryQty();
 }
 
 function validateDeliveryQty() {
     let hasQty = false;
     
-    $('.delivery-qty:not(:disabled)').each(function() {
+    $('.delivery-qty').each(function() {
         let qty = parseFloat($(this).val()) || 0;
         if (qty > 0) {
             hasQty = true;
@@ -931,45 +918,41 @@ $('#addDeliveryForm').on('submit', function(e) {
     let details = [];
     let hasQty = false;
     
-    $('.delivery-qty:not(.cloned-qty)').each(function() {
-        let qty = parseFloat($(this).val()) || 0;
-        if (qty > 0 && !$(this).prop('disabled')) {
+    $('#transactionDetailsBody tr[data-is-original="true"]').each(function() {
+        let qtyInput = $(this).find('.delivery-qty');
+        let qty = parseFloat(qtyInput.val()) || 0;
+        
+        if (qty > 0) {
             hasQty = true;
             details.push({
-                product_id: $(this).data('product-id'),
+                product_id: qtyInput.data('product-id'),
                 qty: qty,
                 is_clone: false
             });
         }
     });
     
-    $('.delivery-qty.cloned-qty').each(function() {
-        let qty = parseFloat($(this).val()) || 0;
+    $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
+        let qtyInput = $(this).find('.delivery-qty');
+        let qty = parseFloat(qtyInput.val()) || 0;
+        
         if (qty > 0) {
             hasQty = true;
-            let originalProductId = $(this).data('original-product-id');
-            let targetUnitId = $(this).data('target-unit-id');
+            let originalProductId = qtyInput.data('original-product-id');
+            let targetUnitId = qtyInput.data('target-unit-id');
+            let cloneQty = parseFloat(qtyInput.data('clone-qty'));
+            let convertedQty = parseFloat(qtyInput.data('converted-qty'));
             
-            let originalQtyReduction = 0;
-            let cloneData = clonedProducts.find(c => 
-                c.originalProductId === originalProductId && 
-                c.targetUnitId === targetUnitId
-            );
-            
-            if (cloneData) {
-                if (cloneData.ratioFrom > cloneData.ratioTo) {
-                    originalQtyReduction = (qty / cloneData.ratioTo) * cloneData.ratioFrom;
-                } else {
-                    originalQtyReduction = (qty / cloneData.ratioTo) * cloneData.ratioFrom;
-                }
-            }
+            let ratioFrom = parseFloat(qtyInput.data('ratio-from'));
+            let ratioTo = parseFloat(qtyInput.data('ratio-to'));
+            let originalQtyUsed = (qty / ratioTo) * ratioFrom;
             
             details.push({
                 original_product_id: originalProductId,
-                unit_id: targetUnitId,
+                target_unit_id: targetUnitId,
                 qty: qty,
                 is_clone: true,
-                original_qty_reduction: originalQtyReduction
+                original_qty_used: originalQtyUsed
             });
         }
     });
@@ -1021,9 +1004,9 @@ function viewDelivery(id) {
                         let qtyReceived = parseFloat(detail.qty_received || 0);
                         
                         if (qtyReceived === qtyDelivered) {
-                            html += '<td class="text-center"><span class="badge badge-match">Sama</span></td>';
+                            html += '<td class="text-center"><span class="badge badge-match">Match</span></td>';
                         } else {
-                            html += '<td class="text-center"><span class="badge badge-mismatch">Selisih</span></td>';
+                            html += '<td class="text-center"><span class="badge badge-mismatch">Diff</span></td>';
                         }
                     }
                     
@@ -1139,7 +1122,7 @@ function confirmDelivery(id) {
                     html += 'step="1" min="0" value="' + detail.qty + '" required>';
                     html += '</td>';
                     html += '<td class="text-center status-indicator-' + detail.product_id + '">';
-                    html += '<span class="badge badge-match">Sama</span>';
+                    html += '<span class="badge badge-match">Match</span>';
                     html += '</td>';
                     html += '</tr>';
                 });
@@ -1154,9 +1137,9 @@ function confirmDelivery(id) {
                     let statusCell = $('.status-indicator-' + productId);
                     
                     if (qtyReceived === qtyDelivered) {
-                        statusCell.html('<span class="badge badge-match">Sama</span>');
+                        statusCell.html('<span class="badge badge-match">Match</span>');
                     } else {
-                        statusCell.html('<span class="badge badge-mismatch">Selisih</span>');
+                        statusCell.html('<span class="badge badge-mismatch">Diff</span>');
                     }
                 });
                 
