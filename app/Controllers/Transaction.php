@@ -605,13 +605,13 @@ class Transaction extends BaseController
         }
 
         try {
-            // $data = [
-            //     'status_sj' => 3,
-            //     'finished_irc_by' => session()->get('user_id'),
-            //     'finished_irc_at'=> date('Y-m-d H:i:s')
-            // ];
+            $data = [
+                'status_sj' => 3,
+                'finished_irc_by' => session()->get('user_id'),
+                'finished_irc_at'=> date('Y-m-d H:i:s')
+            ];
 
-            // $this->transactionModel->update($id, $data);
+            $this->transactionModel->update($id, $data);
             $materialOrders = $this->materialOrderModel->where('purchase_order_id', $id)->get()->getResultArray();
 
             foreach ($materialOrders as $value) {
