@@ -102,7 +102,7 @@
                                         <div class="form-button-action">
                                             <?php if (user_permission('materials.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editMaterial(<?= $material['id'] ?>, '<?= esc($material['name']) ?>', <?= $material['unit_id'] ?>)" 
+                                                        onclick="editMaterial(<?= $material['id'] ?>, '<?= esc($material['code']) ?>', '<?= esc($material['name']) ?>', <?= $material['unit_id'] ?>, <?= $material['subcon_id'] ?>)" 
                                                         data-original-title="Edit Material">
                                                     <i class="fa fa-edit"></i>
                                                 </button>

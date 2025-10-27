@@ -108,7 +108,7 @@ class MaterialOrder extends BaseController
             return redirect()->back()->with('error', 'Invalid request method');
         }
 
-        $materialOrder = $this->materialOrderModel->find($id);
+        $materialOrder = $this->materialOrderModel->where('id',$id)->first();
         $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id', $id)->get()->getFirstRow('array');
 
         if (!$materialOrder) {
@@ -117,6 +117,10 @@ class MaterialOrder extends BaseController
 
         $updated_data['quantity_ordered'] = $this->request->getPost('quantity_ordered');
         $updated_data['notes'] = $this->request->getPost('notes');
+        $materialTransactionPrice = $this->materialTransactionModel
+        ->where('transaction_id',$materialOrder->purchase_order_id)
+        ->where('material_id',$materialOrderDetail->material_id)
+        ->first()->price;
 
         if ($this->request->getPost('unit2') != null) {
             $unit1 = $this->unitModel->where('name', $this->request->getPost('unit1'))->get()->getFirstRow('array');
@@ -132,11 +136,19 @@ class MaterialOrder extends BaseController
                     }else{
                         $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio2'] * $unit_conversions['ratio'];
                         $updated_data['unit2'] = $unit2['name'];
+                        $price2 = $materialTransactionPrice / $unit_conversions['ratio2'] * $unit_conversions['ratio'];
+                        $this->materialTransactionModel->where('transaction_id',$materialOrder->purchase_order_id)->where('material_id',$materialOrderDetail->material_id)->update([
+                            'price2' => $price2
+                        ]);
                     }
 
                 }else{
                     $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio'] * $unit_conversions['ratio2'];
                     $updated_data['unit2'] = $unit2['name'];
+                    $price2 = $materialTransactionPrice / $unit_conversions['ratio'] * $unit_conversions['ratio2'];
+                    $this->materialTransactionModel->where('transaction_id',$materialOrder->purchase_order_id)->where('material_id',$materialOrderDetail->material_id)->update([
+                        'price2' => $price2
+                    ]);
                 }
             }
         }

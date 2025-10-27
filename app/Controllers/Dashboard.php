@@ -565,9 +565,13 @@ class Dashboard extends BaseController
     {
         $title = '- Pricelists';
         $pricelists = $this->pricelistModel->select('pricelists.*, sc.name as subcon_name')
-                                        ->join('subcons sc', 'sc.id = pricelists.subcon_id', 'left')
-                                        ->orderBy('id', 'DESC')
-                                        ->findAll();
+            ->join('subcons sc', 'sc.id = pricelists.subcon_id', 'left');
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $pricelists = $pricelists->where('subcon_id',$subconId);
+        }
+        $pricelists = $pricelists->orderBy('id', 'DESC')->findAll();
+
         $subcons = $this->subconModel->findAll();
         $products = $this->productModel->select('products.*, sc.name as subcon_name')
                                         ->join('subcons sc', 'sc.id = products.subcon_id', 'left')
@@ -588,6 +592,9 @@ class Dashboard extends BaseController
     public function services()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }
         $title = '- Services';
         $services = $this->serviceModel->select('services.*, sc.name as subcon_name')
                                     ->join('subcons sc', 'sc.id = services.subcon_id', 'left');
@@ -603,6 +610,9 @@ class Dashboard extends BaseController
     public function products()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }
         $productId = $this->request->getGet('product_id') ?? null;
 
         $title = '- Products';
@@ -703,6 +713,9 @@ class Dashboard extends BaseController
     public function materials()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }
         $title = '- Materials';
         $materials = $this->materialModel
             ->select('materials.*, units.name as unit_name, sc.name as subcon_name')
@@ -903,8 +916,12 @@ class Dashboard extends BaseController
         
         $transactions = $transactionModel
             ->select('id, code, date')
-            ->where('transactions.status_sj',3)
-            ->orderBy('date', 'DESC')
+            ->where('transactions.status_sj',3);
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $transactions = $transactions->where('subcon_id', $subconId);
+        }
+        $transactions = $transactions->orderBy('date', 'DESC')
             ->findAll();
         
         $data = [

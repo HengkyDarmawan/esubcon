@@ -67,9 +67,14 @@ class Transaction extends BaseController
         $builder = $this->transactionModel;
         
         if ($search) {
-            $builder->like('code', $search)
+            $builder = $builder->like('code', $search)
                    ->orLike('date', $search)
                    ->orLike('name_sj', $search);
+        }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $builder = $builder->where('subcon_id', $subconId);
         }
         
         $transactions = $builder->orderBy('created_at', 'DESC')->paginate($perPage);
@@ -152,7 +157,17 @@ class Transaction extends BaseController
                     continue;
                 }
 
-                $product = $this->productModel->select('products.*, units.name as unit_name')->join('units', 'units.id = products.unit_id', 'left')->where('code', trim($row[1]))->first();
+                $subcon = $this->subconModel->where('name',$header['vendor'])->first();
+                if ($subcon) {
+                    $product = $this->productModel->select('products.*, units.name as unit_name')
+                    ->join('units', 'units.id = products.unit_id', 'left')
+                    ->where('products.code', trim($row[1]))
+                    ->where('products.subcon_id', $subcon->id)
+                    ->first();
+                }else{
+                    return redirect()->back()->with('error', 'Subcon '.$header['vendor'].' Not Found');
+                }
+
                 $boms = [];
                 if($product){
                     $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
@@ -339,10 +354,10 @@ class Transaction extends BaseController
                 }
             
                 $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
-                $quantity = $product->quantity - $detail['total'];
+                $quantity = $product->qty_temporary + $detail['total'];
                 
                 $this->productModel->update($detail['product']['id'],[
-                    'quantity' => $quantity >= 0 ? $quantity : 0
+                    'qty_temporary' => $quantity
                 ]);
                 $this->productTransactionModel->insert([
                     'transaction_id' => $poId,
@@ -370,10 +385,10 @@ class Transaction extends BaseController
                     $globalStock[$index_bom] = $available_after;
 
                     $material2 = $this->materialModel->where('id',$material['material_id'])->get()->getFirstRow();
-                    $quantity = $material2->quantity - $available_before;
+                    $quantity = $material2->qty_temporary + $available_before;
                     
                     $this->materialModel->update($material['material_id'],[
-                        'quantity' => $quantity >= 0 ? $quantity : 0
+                        'qty_temporary' => $quantity
                     ]);
                     $this->materialTransactionModel->insert([
                         'transaction_id' => $poId,
@@ -401,11 +416,15 @@ class Transaction extends BaseController
     protected function createMaterialOrder($transactionId)
     {
         $transaction = $this->transactionModel->getWithDetails($transactionId);
+
         $materialOrders = $this->materialOrderModel->getOrdersByPO($transactionId);
 
         $globalStock = [];
         foreach ($transaction['details'] as $detail) {
             foreach ($detail['boms'] as $idx => $mat) {
+                if ($mat['pricelists_code'] == null) {
+                    return "Pricelist Material $mat[material_name] Not Found";
+                }
                 if (!isset($globalStock[$idx])) {
                     $globalStock[$idx] = $mat['material_quantity_real'];
                 } else {
@@ -664,14 +683,14 @@ class Transaction extends BaseController
             $details = $this->transactionDetailModel->where('transaction_id', $id)->findAll();
             $materialOrderId = $this->createMaterialOrder($id, $details);
             
-            if ($materialOrderId) {
+            if (is_int($materialOrderId)) {
                 return redirect()->back()->with('success', 'Material order created successfully!');
                 $this->transactionModel->update($id,[
                     'generate_po_material_subcon_by' => session()->get('user_id'),
                     'generate_po_material_subcon_at'=> date('Y-m-d H:i:s')
                 ]);
-            } else {
-                return redirect()->back()->with('info', 'No material shortage found for this purchase order.');
+            }else {
+                return redirect()->back()->with('error', $materialOrderId);
             }
 
         } catch (\Exception $e) {

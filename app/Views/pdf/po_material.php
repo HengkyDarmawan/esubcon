@@ -141,7 +141,7 @@
       </div>
 
       <div class="title">
-        <div class="company-name">PT.YONGAN INDOMAJU</div>
+        <div class="company-name"><?= $transaction['vendor'] ?></div>
         <div class="doc-name">PURCHASE ORDER</div>
       </div>
 
@@ -159,9 +159,9 @@
             <tr>
               <td class="col-no">No</td>
               <td class="col-label">Company Name</td>
-              <td class="col-value">: <?= $transaction['subcons_address'] ?></td>
+              <td class="col-value">: <?= $transaction['vendor'] ?></td>
               <td class="col-supp-label">Supplier Name</td>
-              <td class="col-supp-value">: PT. IRC INOAC INDONESIA</td>
+              <td class="col-supp-value">: <?= $irc['name'] ?></td>
             </tr>
 
             <!-- baris 1 (Address) -->
@@ -169,13 +169,11 @@
               <td style="border-top:none;border-bottom:none" class="col-no">1</td>
               <td style="border-top:none;border-bottom:none" class="col-label">Address</td>
               <td style="border-top:none;border-bottom:none" class="col-value">
-                : Jl. Raya Tigaraksa Kp. Ciapus Indah<br>
-                RT. 004/RW.002 Desa Budimulya<br>
-                Cikupa Tangerang - 15710
+                : <?= $transaction['subcons_address'] ?>
               </td>
               <td style="border-top:none;border-bottom:none" class="col-supp-label">Address</td>
               <td style="border-top:none;border-bottom:none" class="col-supp-value">
-                : <?= $transaction['subcons_address'] ?>
+                : <?= $irc['address'] ?>
               </td>
             </tr>
 
@@ -183,7 +181,7 @@
             <tr>
               <td style="border-top:none;border-bottom:none" class="col-no">2</td>
               <td style="border-top:none;border-bottom:none" class="col-label">NPWP</td>
-              <td style="border-top:none;border-bottom:none" class="col-value">: 01.822.231.5-451.000</td>
+              <td style="border-top:none;border-bottom:none" class="col-value">: </td>
               <td style="border-top:none;border-bottom:none" class="col-supp-label">NPWP</td>
               <td style="border-top:none;border-bottom:none" class="col-supp-value">: </td>
             </tr>
@@ -192,9 +190,9 @@
             <tr>
               <td style="border-top:none;border-bottom:none" class="col-no">3</td>
               <td style="border-top:none;border-bottom:none" class="col-label">Telp/Fax</td>
-              <td style="border-top:none;border-bottom:none" class="col-value">: 021. 599 3334 / 599 3325</td>
+              <td style="border-top:none;border-bottom:none" class="col-value">: <?= $transaction['subcons_phone'] ?></td>
               <td style="border-top:none;border-bottom:none" class="col-supp-label">Telp/Fax</td>
-              <td style="border-top:none;border-bottom:none" class="col-supp-value">: <?= $transaction['subcons_phone'] ?></td>
+              <td style="border-top:none;border-bottom:none" class="col-supp-value">: <?= $irc['phone'] ?></td>
             </tr>
 
             <tr>
@@ -255,7 +253,8 @@
             <?php 
                 foreach ($items as $i => $row): 
                 $quantity_ordered = ($row['quantity_ordered2'] == 0) ? $row['quantity_ordered'] : $row['quantity_ordered2'];
-                $total_qty = $row['quantity_ordered']*$row['grand_total_price_per_pcs'];
+                $grand_total_price_per_pcs = $row['price2'] != 0 ? $row['price'] : $row['grand_total_price_per_pcs'];
+                $total_qty = $quantity_ordered*$grand_total_price_per_pcs;
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
@@ -267,7 +266,7 @@
               </td>
               <td class="center"><?= esc($quantity_ordered ?? '-') ?></td>
               <td class="center"><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
-              <td class="left">Rp <?= number_format($row['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+              <td class="left">Rp <?= number_format($grand_total_price_per_pcs, 0, ',', '.') ?></td>
               <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
             <?php endforeach; ?>

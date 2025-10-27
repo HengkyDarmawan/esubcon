@@ -75,7 +75,7 @@
 <body>
   <!-- HEADER -->
   <div class="header">
-    <h2>PT. IRC INOAC INDONESIA</h2>
+    <h2><?= $irc['name'] ?></h2>
   </div>
 
 <!-- TITLE -->

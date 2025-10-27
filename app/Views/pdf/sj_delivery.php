@@ -26,17 +26,17 @@
   <table width="100%" style="margin-bottom:10px;">
     <tr>
       <td width="60%">
-        <h2><?= esc($company_name ?? 'PT Contoh') ?></h2>
+        <h2><?= esc($transaction['subcons_name']) ?></h2>
         <p style="margin:2px 0; font-size:11px;">
-          <?= esc($company_address ?? 'Jl. Contoh No.1, Jakarta') ?>
+          <?= esc($transaction['subcons_address']) ?>
         </p>
         <p style="margin:2px 0; font-size:11px;">
-          Telp: <?= esc($company_phone ?? '-') ?> | Email: <?= esc($company_email ?? '-') ?>
+          Telp: <?= esc($transaction['subcons_phone']) ?> | Email: <?= esc($transaction['subcons_email']) ?>
         </p>
       </td>
       <td width="40%" align="right" valign="top">
         <div style="font-size:16px; font-weight:bold;">SURAT JALAN</div>
-        <div style="font-size:12px;">No: <b><?= esc($no_surat ?? 'SJ-0001') ?></b></div>
+        <div style="font-size:12px;">No : <b><?= $transaction_no['sj'] ?></b></div>
         <div style="font-size:12px;">Tanggal: <?= esc($tanggal ?? date('Y-m-d')) ?></div>
         <div style="font-size:12px;">Ref: <?= esc($ref ?? '-') ?></div>
       </td>
@@ -48,15 +48,15 @@
     <tr>
       <td width="50%" valign="top">
         <b>Pengirim</b><br>
-        <?= esc($pengirim_name ?? '-') ?><br>
-        Alamat: <?= esc($pengirim_address ?? '-') ?><br>
-        Telp: <?= esc($pengirim_phone ?? '-') ?>
+        <?= esc($irc['name'] ?? '-') ?><br>
+        Alamat: <?= esc($irc['address'] ?? '-') ?><br>
+        Telp: <?= esc($irc['phone'] ?? '-') ?>
       </td>
       <td width="50%" valign="top">
         <b>Penerima</b><br>
-        <?= esc($penerima_name ?? '-') ?><br>
-        Alamat: <?= esc($penerima_address ?? '-') ?><br>
-        Telp: <?= esc($penerima_phone ?? '-') ?>
+        <?= esc($transaction['subcons_name'] ?? '-') ?><br>
+        Alamat: <?= esc($transaction['subcons_address'] ?? '-') ?><br>
+        Telp: <?= esc($transaction['subcons_phone'] ?? '-') ?>
       </td>
     </tr>
   </table>
@@ -67,7 +67,7 @@
       <tr>
         <th>No</th>
         <th>Order Number</th>
-        <th>Nama Barang</th>
+        <th>Nama Barang Material</th>
         <th>Kode</th>
         <th>Qty</th>
         <th>Satuan</th>
@@ -80,8 +80,8 @@
           <tr>
             <td class="center"><?= $i+1 ?></td>
             <td><?= esc($row['order_number'] ?? '-') ?></td>
-            <td><?= esc($row['product_name'] ?? '-') ?></td>
-            <td><?= esc($row['product_code'] ?? '-') ?></td>
+            <td><?= esc($row['material_name'] ?? '-') ?></td>
+            <td><?= esc($row['material_code'] ?? '-') ?></td>
             <td><?= esc($row['quantity_ordered'] ?? '-') ?></td>
             <td><?= esc($row['unit_name'] ?? '-') ?></td>
             <td><?= esc($row['notes'] ?? '-') ?></td>

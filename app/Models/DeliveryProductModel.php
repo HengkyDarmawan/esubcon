@@ -201,6 +201,11 @@ class DeliveryProductModel extends Model
             $builder->where('delivery_products.date <=', $filters['date_to']);
         }
 
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $builder->where('subcon_id', $subconId);
+        }
+
         if (isset($filters['search'])) {
             $builder->groupStart()
                 ->like('delivery_products.code', $filters['search'])
@@ -208,6 +213,6 @@ class DeliveryProductModel extends Model
                 ->groupEnd();
         }
 
-        return $builder->orderBy('delivery_products.id', 'DESC');
+        return $builder->orderBy('delivery_products.id', 'asc');
     }
 }

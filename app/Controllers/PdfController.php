@@ -5,23 +5,28 @@ use Dompdf\Dompdf;
 use App\Models\Transactions;
 use App\Models\MaterialOrderModel;
 use App\Models\MaterialOrderDetailModel;
+use App\Models\SubconModel;
 
 class PdfController extends BaseController
 {
     protected $transactionModel;
     protected $materialOrderModel;
     protected $materialOrderDetailModel;
+    protected $subconModel;
 
     public function __construct(){
         $this->transactionModel = new Transactions();
         $this->materialOrderModel = new MaterialOrderModel();
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
+        $this->subconModel = new SubconModel();
     }
 
-    public function suratJalan($id)
+    public function download_sj_mo($id)
     {
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        $transaction_no = $this->getNumber($id,'created_at');
+        $irc = $this->subconModel->where('main',1)->first();
         // echo json_encode($materialOrders);die;
 
         $data = [
@@ -33,9 +38,43 @@ class PdfController extends BaseController
             'penerima_name' => $transaction['vendor'],
             'items' => $materialOrders,
             'total_qty' => 15,
+            'transaction_no' => $transaction_no,
+            'irc' => $irc,
+            'transaction' => $transaction,
         ];
 
-        $html = view('pdf/surat_jalan', $data);
+        $html = view('pdf/sj_mo', $data);
+
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+    }
+
+    public function download_sj_delivery($id)
+    {
+        $transaction = $this->transactionModel->getWithDetails($id);
+        $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        $transaction_no = $this->getNumber($id,'created_at');
+        $irc = $this->subconModel->where('main',1)->first();
+        // echo json_encode($materialOrders);die;
+
+        $data = [
+            'company_name' => 'PT Subcon',
+            'company_address' => 'Jl. Contoh No.1, Jakarta',
+            'no_surat' => $transaction['code'],
+            'tanggal' => $transaction['date'],
+            'pengirim_name' => 'Subcon',
+            'penerima_name' => $transaction['vendor'],
+            'items' => $materialOrders,
+            'total_qty' => 15,
+            'transaction_no' => $transaction_no,
+            'irc' => $irc,
+            'transaction' => $transaction,
+        ];
+
+        $html = view('pdf/sj_delivery', $data);
 
         $dompdf = new Dompdf();
         $dompdf->loadHtml($html);
@@ -137,6 +176,7 @@ class PdfController extends BaseController
     {
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        $irc = $this->subconModel->where('main',1)->first();
 
 
         // Hitung FG
@@ -204,6 +244,7 @@ class PdfController extends BaseController
             'products' => $products,
             'materials' => $materials,
             'transaction_no' => $transaction_no,
+            'irc' => $irc,
         ];
         // echo json_encode($transaction);die;
 
@@ -222,6 +263,7 @@ class PdfController extends BaseController
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         // echo json_encode($materialOrders);die;
         $transaction_no = $this->getNumber($id,'confirm_po_material_subcon_at');
+        $irc = $this->subconModel->where('main',1)->first();
 
         $data = [
             'company_name' => 'PT Subcon',
@@ -234,6 +276,7 @@ class PdfController extends BaseController
             'total_qty' => 15,
             'transaction' => $transaction,
             'transaction_no' => $transaction_no,
+            'irc' => $irc,
         ];
 
         $html = view('pdf/po_material', $data);
@@ -251,6 +294,7 @@ class PdfController extends BaseController
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         // echo json_encode($materialOrders);die;
         $transaction_no = $this->getNumber($id,'finished_irc_at');
+        $irc = $this->subconModel->where('main',1)->first();
 
         $data = [
             'company_name' => 'PT Subcon',
@@ -263,6 +307,7 @@ class PdfController extends BaseController
             'total_qty' => 15,
             'transaction' => $transaction,
             'transaction_no' => $transaction_no,
+            'irc' => $irc,
         ];
 
         $html = view('pdf/po_gr', $data);

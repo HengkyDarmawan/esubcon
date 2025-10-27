@@ -17,7 +17,7 @@
     }
     .header .company {
         float: left;
-        width: 65%;
+        width: 50%;
     }
     .header .po-info {
         float: right;
@@ -75,13 +75,12 @@
 
 <div class="header">
     <div class="company">
-        <strong>PT. IRC INOAC INDONESIA</strong><br>
-        Jl. Hayam Wuruk No.8 Wisma Hayam Wuruk Lt.7<br>
-        Kebon Kelapa Gambir Jakarta Pusat DKI Jakarta 10120<br>
-        Telepon : (021) 3500098, Factory: (021) 5903299
+        <strong><?= $irc['name'] ?></strong><br>
+        <?= $irc['address'] ?> <br>
+        Telepon : <?= $irc['phone'] ?>
     </div>
     <div class="po-info">
-        <strong>Vendor : PT.YONGAN INDOMAJU</strong><br>
+        <strong>Vendor : <?= $transaction['subcons_name'] ?></strong><br>
 
     </div>
 </div>

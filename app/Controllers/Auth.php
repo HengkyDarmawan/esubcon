@@ -5,12 +5,16 @@ namespace App\Controllers;
 use App\Models\RoleModel;
 use App\Models\UserModel;
 use App\Models\LoginAttemptModel;
+use App\Models\SubconUserModel;
+use App\Models\SubconModel;
 
 class Auth extends BaseController
 {
     protected $userModel;
     protected $roleModel;
     protected $attemptModel;
+    protected $subconUserModel;
+    protected $subconModel;
 
     protected $maxAttempts;
     protected $lockoutTime;
@@ -20,6 +24,8 @@ class Auth extends BaseController
         $this->userModel = new UserModel();
         $this->roleModel = new RoleModel();
         $this->attemptModel = new LoginAttemptModel();
+        $this->subconUserModel     = new SubconUserModel();
+        $this->subconModel     = new SubconModel();
 
         $this->maxAttempts = 100000;
         $this->lockoutTime = 300;
@@ -98,9 +104,13 @@ class Auth extends BaseController
 
         if ($user && password_verify($password, $user['password'])) {
             session()->remove('login_fail_count');
+            $subcon = $this->subconUserModel->where('user_id', $user['id'])->first();
+            $subcon2 = $this->subconModel->where('id', $subcon['subcon_id'])->first();
 
             session()->set([
                 'user_id'    => $user['id'],
+                'subcon_id'    => $subcon['subcon_id'],
+                'main'    => $subcon2['main'],
                 'username'   => $user['username'],
                 'email'      => $user['email'],
                 'role'       => $this->roleModel->where('id', $user['role_id'])->first()['name'],

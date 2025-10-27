@@ -67,6 +67,8 @@ class Transactions extends Model
             transactions.*,
             subcons.address as subcons_address,
             subcons.name as subcons_name,
+            subcons.phone as subcons_phone,
+            subcons.email as subcons_email,
             users1.username as users1_username,
             users2.username as users2_username,
             users3.username as users3_username,
@@ -109,7 +111,8 @@ class Transactions extends Model
                         COALESCE(material_transactions.quantity, materials.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
                         COALESCE(material_transactions.bom_quantity, boms.material_quantity, 0) AS material_quantity,
-                        pricelists.code as pricelists_code
+                        pricelists.code as pricelists_code,
+                        material_transactions.price2
                     ")
                     ->join('materials', 'materials.id = boms.material_id')
                     ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')

@@ -112,6 +112,7 @@
                             
                             <?php if (($transaction['status_sj'] == 2)): ?>
                                 <button type="button" class="btn btn-sm btn-success">Material delivery in process</button>
+                                <a href="<?= route("dashboard.transactions.download_sj_mo", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
                                 <?php if(user_permission('transactions.approve')): ?>
                                     <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
                                         <button type="submit" class="btn btn-sm btn-primary" id="btn-confirm-receive" onclick="return confirm('Confirm material order received?')">
@@ -434,7 +435,7 @@ $(document).ready(function() {
         $('#receive_id').val(id);
         $('#receive_unit_price').val(unit_price);
         $('#receive_total_price').val(total_price);
-        $('#receive_quantity_ordered').val(quantity_ordered2);
+        $('#receive_quantity_ordered').val(quantity_ordered2 ? quantity_ordered2 : quantity_ordered);
         $('#receive_quantity_ordered2').val(quantity_ordered2);
         $('#receive_quantity_received').val(quantity_received);
         $('#receive_unit').html(unit2 ? unit2 : unit1);

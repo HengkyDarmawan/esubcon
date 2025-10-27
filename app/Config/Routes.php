@@ -329,7 +329,8 @@ $routes->post('dashboard/transactions/create-material-order/(:num)', 'Transactio
 $routes->get('pdf/po_fg/(:num)', 'PdfController::poFg/$1', ['as' => 'dashboard.transactions.download_po_fg']);
 $routes->get('pdf/po_material/(:num)', 'PdfController::poMaterial/$1', ['as' => 'dashboard.transactions.download_po_material']);
 $routes->get('pdf/po_gr/(:num)', 'PdfController::poGr/$1', ['as' => 'dashboard.transactions.download_po_gr']);
-$routes->get('pdf/suratJalan/(:num)', 'PdfController::suratJalan/$1', ['as' => 'dashboard.transactions.download_sj']);
+$routes->get('pdf/download_sj_mo/(:num)', 'PdfController::download_sj_mo/$1', ['as' => 'dashboard.transactions.download_sj_mo']);
+$routes->get('pdf/download_sj_delivery/(:num)', 'PdfController::download_sj_delivery/$1', ['as' => 'dashboard.transactions.download_sj_delivery']);
 
 
 
