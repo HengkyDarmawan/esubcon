@@ -120,6 +120,10 @@ class Transaction extends BaseController
             $parsedData = $this->parseExcelData($data);
             
             if (empty($parsedData['details'])) {
+                if ($parsedData['message'] != null) {
+                    return redirect()->back()->with('error', $parsedData['message']);
+                    
+                }
                 return redirect()->back()->with('error', 'No valid data found in the Excel file');
             }
 
@@ -157,16 +161,19 @@ class Transaction extends BaseController
                     continue;
                 }
 
-                $subcon = $this->subconModel->where('name',$header['vendor'])->first();
-                if ($subcon) {
-                    $product = $this->productModel->select('products.*, units.name as unit_name')
-                    ->join('units', 'units.id = products.unit_id', 'left')
-                    ->where('products.code', trim($row[1]))
-                    ->where('products.subcon_id', $subcon->id)
-                    ->first();
-                }else{
-                    return redirect()->back()->with('error', 'Subcon '.$header['vendor'].' Not Found');
-                }
+                // $subcon = $this->subconModel->where('name',$header['vendor'])->first();
+                $product = $this->productModel->select('products.*, units.name as unit_name')
+                ->join('units', 'units.id = products.unit_id', 'left')
+                ->join('subcons', 'subcons.id = products.subcon_id', 'left')
+                ->where('products.code', trim($row[1]))
+                ->where('subcons.main', 1)
+                ->first();
+
+                // return [
+                //     'header' => $header,
+                //     'details' => $details,
+                //     'message' => 'Subcon '.$header['vendor'].' Not Found'
+                // ];
 
                 $boms = [];
                 if($product){
@@ -201,7 +208,8 @@ class Transaction extends BaseController
 
         return [
             'header' => $header,
-            'details' => $details
+            'details' => $details,
+            'message' => null
         ];
     }
 
@@ -345,16 +353,23 @@ class Transaction extends BaseController
                     }
                 }
             }
+
             foreach ($transaction['details'] as $index => $detail):
                 // dd($transaction['details']);die;
                 // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+                $shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+                if ($shortage < 0) {
+                    $shortage = $detail['qty'];
+                }else{
+                    $shortage = $detail['product']['quantity'];
+                }
             
                 if ($detail['product']['pricelists_code'] == null) {
                     throw new \Exception("Product ".$detail['product']['code']." - ".$detail['product']['name']." Pricelist Expired");
                 }
             
                 $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
-                $quantity = $product->qty_temporary + $detail['total'];
+                $quantity = $product->qty_temporary + $shortage;
                 
                 $this->productModel->update($detail['product']['id'],[
                     'qty_temporary' => $quantity
@@ -366,9 +381,9 @@ class Transaction extends BaseController
                     'price' => $detail['product']['grand_total_price_per_pcs'],
                 ]);
                 foreach ($detail['boms'] as $index_bom => $material):
-                    if ($material['pricelists_code'] == null) {
-                        throw new \Exception("Material ".$material['material_code']." - ".$material['material_name']." Don't Have Pricelist");
-                    }
+                    // if ($material['pricelists_code'] == null) {
+                    //     throw new \Exception("Material ".$material['material_code']." - ".$material['material_name']." Don't Have Pricelist");
+                    // }
                     $available_before = $globalStock[$index_bom];
                     $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
                     $shortage = 0;
