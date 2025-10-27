@@ -581,6 +581,7 @@ let clonedProducts = [];
 let currentCloneData = null;
 let productRowCounter = 0;
 let transactionProducts = {};
+let originalRemainingQty = {}; // Store original remaining qty for each product
 
 $(document).ready(function() {
     var table = $('#deliveryTable').DataTable({
@@ -642,6 +643,7 @@ function resetDeliveryForm() {
     clonedProducts = [];
     productRowCounter = 0;
     transactionProducts = {};
+    originalRemainingQty = {};
     $('#transactionDetailsBody').empty();
     $('#transactionInfo').hide();
     $('#submitDeliveryBtn').prop('disabled', true);
@@ -677,6 +679,9 @@ function loadTransactionDetails(transactionId) {
                         productRowCounter++;
                         let rowId = 'row-' + productRowCounter;
                         
+                        // Store original remaining qty for validation
+                        originalRemainingQty[detail.product_id] = detail.remaining_qty;
+                        
                         transactionProducts[detail.product_id] = {
                             code: detail.product?.code || '-',
                             name: detail.product?.name || '-',
@@ -684,7 +689,8 @@ function loadTransactionDetails(transactionId) {
                             unit_id: detail.product.unit_id,
                             max_qty: detail.remaining_qty,
                             ordered_qty: detail.qty,
-                            delivered_qty: detail.delivered_qty
+                            delivered_qty: detail.delivered_qty,
+                            remaining_qty: detail.remaining_qty
                         };
                         
                         html += '<tr id="' + rowId + '" data-product-id="' + detail.product_id + '" data-is-original="true">';
@@ -694,7 +700,7 @@ function loadTransactionDetails(transactionId) {
                         html += '<td>' + (detail.product?.unit_name || '-') + '</td>';
                         html += '<td class="text-center">' + parseFloat(detail.qty).toFixed(2) + '</td>';
                         html += '<td class="text-center">' + parseFloat(detail.delivered_qty).toFixed(2) + '</td>';
-                        html += '<td class="text-center"><strong>' + parseFloat(detail.remaining_qty).toFixed(2) + '</strong></td>';
+                        html += '<td class="text-center remaining-qty" data-product-id="' + detail.product_id + '"><strong>' + parseFloat(detail.remaining_qty).toFixed(2) + '</strong></td>';
                         html += '<td style="padding:0 !important;">';
                         html += '<input type="number" class="form-control qty-input delivery-qty" ';
                         html += 'data-product-id="' + detail.product_id + '" ';
@@ -717,6 +723,7 @@ function loadTransactionDetails(transactionId) {
                 $('#transactionDetailsBody').html(html);
                 
                 $('.delivery-qty').on('input', function() {
+                    updateRemainingQty();
                     validateDeliveryQty();
                 });
                 
@@ -882,9 +889,11 @@ function confirmClone() {
             $(this).val(max);
         }
         
+        updateRemainingQty();
         validateDeliveryQty();
     });
     
+    updateRemainingQty();
     validateDeliveryQty();
     $('#cloneProductModal').modal('hide');
 }
@@ -895,6 +904,7 @@ function removeClonedRow(clonedRowId) {
     }
     
     $('#' + clonedRowId).remove();
+    updateRemainingQty();
     validateDeliveryQty();
 }
 
@@ -910,6 +920,131 @@ function validateDeliveryQty() {
     });
     
     $('#submitDeliveryBtn').prop('disabled', !hasQty);
+}
+
+function updateRemainingQty() {
+    // Calculate total delivery qty for each original product
+    let productDeliveries = {};
+    
+    // Initialize with original remaining qty
+    $.each(originalRemainingQty, function(productId, remainingQty) {
+        productDeliveries[productId] = {
+            totalDelivered: 0,
+            remaining: remainingQty
+        };
+    });
+    
+    // Calculate from original rows (direct delivery)
+    $('#transactionDetailsBody tr[data-is-original="true"]').each(function() {
+        let qtyInput = $(this).find('.delivery-qty');
+        let productId = qtyInput.data('product-id');
+        let qty = parseFloat(qtyInput.val()) || 0;
+        
+        if (productDeliveries[productId]) {
+            productDeliveries[productId].totalDelivered += qty;
+        }
+    });
+    
+    // Calculate from cloned rows (with conversion to original unit)
+    $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
+        let qtyInput = $(this).find('.delivery-qty');
+        let originalProductId = qtyInput.data('original-product-id');
+        let qtyInTargetUnit = parseFloat(qtyInput.val()) || 0;
+        
+        // Get conversion ratios
+        let ratioFrom = parseFloat(qtyInput.data('ratio-from')); // Original unit
+        let ratioTo = parseFloat(qtyInput.data('ratio-to'));     // Target unit
+        
+        // Convert back to original unit
+        // If 12 pcs = 1 lusin (12:1), and we deliver 2 lusin, then original qty = (2 * 12) / 1 = 24 pcs
+        // If 1 pcs = 5 unit (1:5), and we deliver 25 unit, then original qty = (25 * 1) / 5 = 5 pcs
+        let qtyInOriginalUnit = (qtyInTargetUnit * ratioFrom) / ratioTo;
+        
+        if (productDeliveries[originalProductId]) {
+            productDeliveries[originalProductId].totalDelivered += qtyInOriginalUnit;
+        }
+    });
+    
+    // Calculate remaining and validate
+    $.each(productDeliveries, function(productId, data) {
+        let remaining = data.remaining - data.totalDelivered;
+        
+        // Update remaining display
+        $('.remaining-qty[data-product-id="' + productId + '"]').html(
+            '<strong>' + remaining.toFixed(2) + '</strong>'
+        );
+        
+        // Change color if exceeded
+        if (remaining < 0) {
+            $('.remaining-qty[data-product-id="' + productId + '"]').addClass('text-danger');
+        } else {
+            $('.remaining-qty[data-product-id="' + productId + '"]').removeClass('text-danger');
+        }
+        
+        // Update max attribute for original row input
+        let originalInput = $('#transactionDetailsBody tr[data-is-original="true"][data-product-id="' + productId + '"] .delivery-qty');
+        let currentVal = parseFloat(originalInput.val()) || 0;
+        let maxAllowed = originalRemainingQty[productId];
+        
+        // Calculate how much is used by cloned rows
+        let usedByClones = 0;
+        $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
+            let cloneInput = $(this).find('.delivery-qty');
+            if (cloneInput.data('original-product-id') == productId) {
+                let qtyInTargetUnit = parseFloat(cloneInput.val()) || 0;
+                let ratioFrom = parseFloat(cloneInput.data('ratio-from'));
+                let ratioTo = parseFloat(cloneInput.data('ratio-to'));
+                usedByClones += (qtyInTargetUnit * ratioFrom) / ratioTo;
+            }
+        });
+        
+        // Adjust input if exceeds remaining
+        let availableForOriginal = maxAllowed - usedByClones;
+        if (currentVal > availableForOriginal) {
+            originalInput.val(Math.max(0, Math.floor(availableForOriginal)));
+        }
+        
+        // Validate cloned rows
+        $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
+            let cloneInput = $(this).find('.delivery-qty');
+            if (cloneInput.data('original-product-id') == productId) {
+                let currentCloneVal = parseFloat(cloneInput.val()) || 0;
+                let maxCloneVal = parseFloat(cloneInput.attr('max'));
+                
+                // Check if total exceeds original remaining
+                let otherClones = 0;
+                let thisClone = $(this);
+                $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
+                    if (!$(this).is(thisClone)) {
+                        let otherInput = $(this).find('.delivery-qty');
+                        if (otherInput.data('original-product-id') == productId) {
+                            let qtyInTargetUnit = parseFloat(otherInput.val()) || 0;
+                            let ratioFrom = parseFloat(otherInput.data('ratio-from'));
+                            let ratioTo = parseFloat(otherInput.data('ratio-to'));
+                            otherClones += (qtyInTargetUnit * ratioFrom) / ratioTo;
+                        }
+                    }
+                });
+                
+                let originalRowQty = parseFloat(originalInput.val()) || 0;
+                let totalOtherUsage = originalRowQty + otherClones;
+                
+                let ratioFrom = parseFloat(cloneInput.data('ratio-from'));
+                let ratioTo = parseFloat(cloneInput.data('ratio-to'));
+                
+                // Calculate max allowed for this clone in target unit
+                let availableInOriginal = maxAllowed - totalOtherUsage;
+                let maxAllowedInTarget = Math.floor((availableInOriginal * ratioTo) / ratioFrom);
+                
+                // Don't exceed the initially calculated max
+                maxAllowedInTarget = Math.min(maxAllowedInTarget, maxCloneVal);
+                
+                if (currentCloneVal > maxAllowedInTarget) {
+                    cloneInput.val(Math.max(0, maxAllowedInTarget));
+                }
+            }
+        });
+    });
 }
 
 $('#addDeliveryForm').on('submit', function(e) {
