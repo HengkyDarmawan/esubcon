@@ -12,7 +12,7 @@ class SubconModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['code', 'name', 'email', 'phone', 'address'];
+    protected $allowedFields    = ['code', 'name', 'email', 'phone', 'address', 'main'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
