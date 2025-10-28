@@ -7,8 +7,10 @@ use App\Models\DeliveryProductDetailModel;
 use App\Models\Transactions;
 use App\Models\TransactionDetail;
 use App\Models\ProductModel;
+use App\Models\SecondProductModel;
 use App\Models\UnitConversionModel;
 use App\Models\UnitModel;
+use App\Models\SubconModel;
 
 class DeliveryProduct extends BaseController
 {
@@ -17,8 +19,10 @@ class DeliveryProduct extends BaseController
     protected $transactionModel;
     protected $transactionDetailModel;
     protected $productModel;
+    protected $secondProductModel;
     protected $unitConversionModel;
     protected $unitModel;
+    protected $subconModel;
 
     public function __construct()
     {
@@ -27,8 +31,37 @@ class DeliveryProduct extends BaseController
         $this->transactionModel = new Transactions();
         $this->transactionDetailModel = new TransactionDetail();
         $this->productModel = new ProductModel();
+        $this->secondProductModel = new SecondProductModel();
         $this->unitConversionModel = new UnitConversionModel();
         $this->unitModel = new UnitModel();
+        $this->subconModel = new SubconModel();
+    }
+
+    private function convertToBaseUnit($fromUnitId, $toUnitId, $quantity)
+    {
+        if ($fromUnitId == $toUnitId) {
+            return $quantity;
+        }
+
+        $conversion = $this->unitConversionModel
+            ->where('unit_id', $toUnitId)
+            ->where('unit_id2', $fromUnitId)
+            ->first();
+
+        if ($conversion) {
+            return $quantity * ($conversion['ratio'] / $conversion['ratio2']);
+        }
+
+        $conversion = $this->unitConversionModel
+            ->where('unit_id', $fromUnitId)
+            ->where('unit_id2', $toUnitId)
+            ->first();
+
+        if ($conversion) {
+            return $quantity * ($conversion['ratio2'] / $conversion['ratio']);
+        }
+
+        throw new \Exception("No conversion found between unit $fromUnitId and unit $toUnitId");
     }
 
     public function create()
@@ -70,95 +103,88 @@ class DeliveryProduct extends BaseController
                 throw new \Exception('Details cannot be empty');
             }
             
-            $productQtyUsed = [];
-            
-            foreach ($details as $detail) {
-                if ($detail['qty'] <= 0) {
-                    continue;
-                }
-                
-                if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
-                    $originalProductId = $detail['original_product_id'];
-                    
-                    if (!isset($productQtyUsed[$originalProductId])) {
-                        $productQtyUsed[$originalProductId] = 0;
-                    }
-                    $productQtyUsed[$originalProductId] += $detail['original_qty_used'];
-                }
+            $transaction = $this->transactionModel->find($this->request->getPost('transaction_id'));
+            if (!$transaction) {
+                throw new \Exception('Transaction not found');
             }
             
+            $productQtyToReduce = [];
+            
             foreach ($details as $detail) {
                 if ($detail['qty'] <= 0) {
                     continue;
                 }
                 
+                $originalProductId = $detail['original_product_id'];
+                $originalProduct = $this->productModel->find($originalProductId);
+                
+                if (!$originalProduct) {
+                    throw new \Exception("Original product with ID $originalProductId not found");
+                }
+                
+                $qtyInBaseUnit = 0;
+                
                 if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
-                    $originalProduct = $this->productModel->find($detail['original_product_id']);
-                    $productIdToUse = null;
-                
-                    $builder = $this->productModel; 
-                    
-                    $builder = $builder
-                        ->where('code', $originalProduct['code'])
-                        ->where('name', $originalProduct['name'])
-                        ->where('unit_id', $detail['target_unit_id'])
-                        ->where('is_active', true);
-
-                    if (!empty($originalProduct['subcon_id'])) {
-                        $builder->where('subcon_id', $originalProduct['subcon_id']);
-                    } else {
-                        $builder->where('subcon_id', null);
-                    }
-
-                    $existingProduct = $builder->first();
-                    
-                    if ($existingProduct) {
-                        $newQty = $existingProduct['quantity'] + $detail['qty'];
-                        $this->productModel->update($existingProduct['id'], [
-                            'quantity' => $newQty
-                        ]);
-                        $productIdToUse = $existingProduct['id'];
-                    } else {
-                        $newProductData = [
-                            'subcon_id' => $originalProduct['subcon_id'],
-                            'code' => $originalProduct['code'],
-                            'name' => $originalProduct['name'],
-                            'unit_id' => $detail['target_unit_id'],
-                            'is_active' => $originalProduct['is_active'],
-                            'quantity' => $detail['qty']
-                        ];
-                    
-                        $productIdToUse = $this->productModel->insert($newProductData);
-                    }
-                
-                    $detailData = [
-                        'delivery_product_id' => $deliveryId,
-                        'product_id' => $productIdToUse,
-                        'qty' => $detail['qty']
-                    ];
-                    
-                    $this->deliveryProductDetailModel->insert($detailData);
+                    $qtyInBaseUnit = $this->convertToBaseUnit(
+                        $detail['target_unit_id'],
+                        $originalProduct['unit_id'],
+                        $detail['qty']
+                    );
                 } else {
-                    $detailData = [
-                        'delivery_product_id' => $deliveryId,
-                        'product_id' => $detail['product_id'],
-                        'qty' => $detail['qty']
-                    ];
-                    
-                    $this->deliveryProductDetailModel->insert($detailData);
+                    $qtyInBaseUnit = $detail['qty'];
                 }
+                
+                if (!isset($productQtyToReduce[$originalProductId])) {
+                    $productQtyToReduce[$originalProductId] = 0;
+                }
+                $productQtyToReduce[$originalProductId] += $qtyInBaseUnit;
             }
             
-            foreach ($productQtyUsed as $productId => $totalQtyUsed) {
-                if ($totalQtyUsed > 0) {
+            foreach ($productQtyToReduce as $productId => $totalQty) {
+                if ($totalQty > 0) {
                     $product = $this->productModel->find($productId);
                     if ($product) {
-                        $newQty = $product['quantity'] - $totalQtyUsed;
+                        if ($product['quantity'] < $totalQty) {
+                            throw new \Exception("Insufficient stock for product {$product['name']}. Available: {$product['quantity']}, Required: {$totalQty}");
+                        }
+                        
+                        $newQty = $product['quantity'] - $totalQty;
                         $this->productModel->update($productId, [
                             'quantity' => max(0, $newQty)
                         ]);
                     }
                 }
+            }
+            
+            foreach ($details as $detail) {
+                if ($detail['qty'] <= 0) {
+                    continue;
+                }
+                
+                $originalProduct = $this->productModel->find($detail['original_product_id']);
+                
+                $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
+                    ? $detail['target_unit_id'] 
+                    : $originalProduct['unit_id'];
+                
+                $subconId = $transaction['subcon_id'] ?? $originalProduct['subcon_id'];
+                
+                $secondProductId = $this->secondProductModel->findOrCreate(
+                    $originalProduct['code'],
+                    $originalProduct['name'],
+                    $targetUnitId,
+                    $subconId,
+                    $detail['qty'],
+                    isset($detail['is_clone']) && $detail['is_clone'] === true ? 0 : 1
+                );
+                
+                $detailData = [
+                    'delivery_product_id' => $deliveryId,
+                    'product_id' => $secondProductId,
+                    'qty' => $detail['qty']
+                ];
+                
+                $this->deliveryProductDetailModel->insert($detailData);
             }
             
             $db->transComplete();
@@ -211,10 +237,58 @@ class DeliveryProduct extends BaseController
         $db->transStart();
 
         try {
+            $transaction = $this->transactionModel->find($delivery['transaction_id']);
+            if (!$transaction) {
+                throw new \Exception('Transaction not found');
+            }
+            
+            $oldDetails = $this->deliveryProductDetailModel
+                ->where('delivery_product_id', $id)
+                ->findAll();
+            
+            $oldProductQty = [];
+            
+            foreach ($oldDetails as $oldDetail) {
+                $secondProduct = $this->secondProductModel->find($oldDetail['product_id']);
+                if ($secondProduct) {
+                    $originalProduct = $this->productModel
+                        ->where('code', $secondProduct['code'])
+                        ->first();
+                    
+                    if ($originalProduct) {
+                        $qtyInBaseUnit = $this->convertToBaseUnit(
+                            $secondProduct['unit_id'],
+                            $originalProduct['unit_id'],
+                            $oldDetail['qty']
+                        );
+                        
+                        if (!isset($oldProductQty[$originalProduct['id']])) {
+                            $oldProductQty[$originalProduct['id']] = 0;
+                        }
+                        $oldProductQty[$originalProduct['id']] += $qtyInBaseUnit;
+                    }
+                    
+                    $this->secondProductModel->updateQuantity(
+                        $oldDetail['product_id'], 
+                        $oldDetail['qty'], 
+                        'subtract'
+                    );
+                }
+            }
+            
+            foreach ($oldProductQty as $productId => $qty) {
+                if ($qty > 0) {
+                    $product = $this->productModel->find($productId);
+                    if ($product) {
+                        $newQty = $product['quantity'] + $qty;
+                        $this->productModel->update($productId, ['quantity' => $newQty]);
+                    }
+                }
+            }
+
             $deliveryData = [
                 'date' => $this->request->getPost('date')
             ];
-
             $this->deliveryProductModel->update($id, $deliveryData);
 
             $this->deliveryProductDetailModel->deleteByDeliveryId($id);
@@ -225,95 +299,80 @@ class DeliveryProduct extends BaseController
                 throw new \Exception('Details cannot be empty');
             }
 
-            $productQtyUsed = [];
+            $productQtyToReduce = [];
             
             foreach ($details as $detail) {
                 if ($detail['qty'] <= 0) {
                     continue;
                 }
                 
+                $originalProductId = $detail['original_product_id'];
+                $originalProduct = $this->productModel->find($originalProductId);
+                
+                if (!$originalProduct) {
+                    throw new \Exception("Original product with ID $originalProductId not found");
+                }
+                
+                $qtyInBaseUnit = 0;
+                
                 if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
-                    $originalProductId = $detail['original_product_id'];
-                    
-                    if (!isset($productQtyUsed[$originalProductId])) {
-                        $productQtyUsed[$originalProductId] = 0;
+                    $qtyInBaseUnit = $this->convertToBaseUnit(
+                        $detail['target_unit_id'],
+                        $originalProduct['unit_id'],
+                        $detail['qty']
+                    );
+                } else {
+                    $qtyInBaseUnit = $detail['qty'];
+                }
+                
+                if (!isset($productQtyToReduce[$originalProductId])) {
+                    $productQtyToReduce[$originalProductId] = 0;
+                }
+                $productQtyToReduce[$originalProductId] += $qtyInBaseUnit;
+            }
+            
+            foreach ($productQtyToReduce as $productId => $totalQty) {
+                if ($totalQty > 0) {
+                    $product = $this->productModel->find($productId);
+                    if ($product) {
+                        if ($product['quantity'] < $totalQty) {
+                            throw new \Exception("Insufficient stock for product {$product['name']}. Available: {$product['quantity']}, Required: {$totalQty}");
+                        }
+                        
+                        $newQty = $product['quantity'] - $totalQty;
+                        $this->productModel->update($productId, ['quantity' => max(0, $newQty)]);
                     }
-                    $productQtyUsed[$originalProductId] += $detail['original_qty_used'];
                 }
             }
-
+            
             foreach ($details as $detail) {
                 if ($detail['qty'] <= 0) {
                     continue;
                 }
-
-                if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
-                    $originalProduct = $this->productModel->find($detail['original_product_id']);
-                    $productIdToUse = null;
                 
-                    $builder = $this->productModel; 
-                    
-                    $builder = $builder
-                        ->where('code', $originalProduct['code'])
-                        ->where('name', $originalProduct['name'])
-                        ->where('unit_id', $detail['target_unit_id'])
-                        ->where('is_active', true);
-
-                    if (!empty($originalProduct['subcon_id'])) {
-                        $builder->where('subcon_id', $originalProduct['subcon_id']);
-                    } else {
-                        $builder->where('subcon_id', null);
-                    }
-
-                    $existingProduct = $builder->first();
-                    
-                    if ($existingProduct) {
-                        $newQty = $existingProduct['quantity'] + $detail['qty'];
-                        $this->productModel->update($existingProduct['id'], [
-                            'quantity' => $newQty
-                        ]);
-                        $productIdToUse = $existingProduct['id'];
-                    } else {
-                        $newProductData = [
-                            'subcon_id' => $originalProduct['subcon_id'],
-                            'code' => $originalProduct['code'],
-                            'name' => $originalProduct['name'],
-                            'unit_id' => $detail['target_unit_id'],
-                            'is_active' => $originalProduct['is_active'],
-                            'quantity' => $detail['qty']
-                        ];
-                    
-                        $productIdToUse = $this->productModel->insert($newProductData);
-                    }
-                    
-                    $detailData = [
-                        'delivery_product_id' => $id,
-                        'product_id' => $productIdToUse,
-                        'qty' => $detail['qty']
-                    ];
-                    
-                    $this->deliveryProductDetailModel->insert($detailData);
-                } else {
-                    $detailData = [
-                        'delivery_product_id' => $id,
-                        'product_id' => $detail['product_id'],
-                        'qty' => $detail['qty']
-                    ];
-
-                    $this->deliveryProductDetailModel->insert($detailData);
-                }
-            }
-
-            foreach ($productQtyUsed as $productId => $totalQtyUsed) {
-                if ($totalQtyUsed > 0) {
-                    $product = $this->productModel->find($productId);
-                    if ($product) {
-                        $newQty = $product['quantity'] - $totalQtyUsed;
-                        $this->productModel->update($productId, [
-                            'quantity' => max(0, $newQty)
-                        ]);
-                    }
-                }
+                $originalProduct = $this->productModel->find($detail['original_product_id']);
+                
+                $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
+                    ? $detail['target_unit_id'] 
+                    : $originalProduct['unit_id'];
+                
+                $subconId = $transaction['subcon_id'] ?? $originalProduct['subcon_id'];
+                
+                $secondProductId = $this->secondProductModel->findOrCreate(
+                    $originalProduct['code'],
+                    $originalProduct['name'],
+                    $targetUnitId,
+                    $subconId,
+                    $detail['qty']
+                );
+                
+                $detailData = [
+                    'delivery_product_id' => $id,
+                    'product_id' => $secondProductId,
+                    'qty' => $detail['qty']
+                ];
+                
+                $this->deliveryProductDetailModel->insert($detailData);
             }
 
             $db->transComplete();
@@ -352,8 +411,40 @@ class DeliveryProduct extends BaseController
         $db->transStart();
 
         try {
-            $this->deliveryProductDetailModel->deleteByDeliveryId($id);
+            $oldDetails = $this->deliveryProductDetailModel
+                ->where('delivery_product_id', $id)
+                ->findAll();
             
+            foreach ($oldDetails as $oldDetail) {
+                $secondProduct = $this->secondProductModel->find($oldDetail['product_id']);
+                if ($secondProduct) {
+                    $originalProduct = $this->productModel
+                        ->where('code', $secondProduct['code'])
+                        ->first();
+                    
+                    if ($originalProduct) {
+                        $qtyInBaseUnit = $this->convertToBaseUnit(
+                            $secondProduct['unit_id'],
+                            $originalProduct['unit_id'],
+                            $oldDetail['qty']
+                        );
+                        
+                        $product = $this->productModel->find($originalProduct['id']);
+                        if ($product) {
+                            $newQty = $product['quantity'] + $qtyInBaseUnit;
+                            $this->productModel->update($originalProduct['id'], ['quantity' => $newQty]);
+                        }
+                    }
+                    
+                    $this->secondProductModel->updateQuantity(
+                        $oldDetail['product_id'], 
+                        $oldDetail['qty'], 
+                        'subtract'
+                    );
+                }
+            }
+            
+            $this->deliveryProductDetailModel->deleteByDeliveryId($id);
             $this->deliveryProductModel->delete($id);
 
             $db->transComplete();
@@ -431,10 +522,25 @@ class DeliveryProduct extends BaseController
                     ->findAll();
                 
                 foreach ($details as $detail) {
-                    if (!isset($deliveredQty[$detail['product_id']])) {
-                        $deliveredQty[$detail['product_id']] = 0;
+                    $secondProduct = $this->secondProductModel->find($detail['product_id']);
+                    if ($secondProduct) {
+                        $originalProduct = $this->productModel
+                            ->where('code', $secondProduct['code'])
+                            ->first();
+                        
+                        if ($originalProduct) {
+                            if (!isset($deliveredQty[$originalProduct['id']])) {
+                                $deliveredQty[$originalProduct['id']] = 0;
+                            }
+                            
+                            $qtyInBaseUnit = $this->convertToBaseUnit(
+                                $secondProduct['unit_id'],
+                                $originalProduct['unit_id'],
+                                $detail['qty']
+                            );
+                            $deliveredQty[$originalProduct['id']] += $qtyInBaseUnit;
+                        }
                     }
-                    $deliveredQty[$detail['product_id']] += $detail['qty'];
                 }
             }
             
@@ -524,7 +630,7 @@ class DeliveryProduct extends BaseController
                     'target_unit_name' => $conv['unit_name'],
                     'ratio_from' => $conv['ratio'],
                     'ratio_to' => $conv['ratio2'],
-                    'description' => $conv['ratio'] . ' to ' . $conv['ratio2']
+                    'description' => $conv['ratio'] . ' : ' . $conv['ratio2']
                 ];
             }
             
@@ -534,7 +640,7 @@ class DeliveryProduct extends BaseController
                     'target_unit_name' => $conv['unit_name'],
                     'ratio_from' => $conv['ratio2'],
                     'ratio_to' => $conv['ratio'],
-                    'description' => $conv['ratio2'] . ' to ' . $conv['ratio']
+                    'description' => $conv['ratio2'] . ' : ' . $conv['ratio']
                 ];
             }
 

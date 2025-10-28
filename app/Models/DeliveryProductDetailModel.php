@@ -12,7 +12,7 @@ class DeliveryProductDetailModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['delivery_product_id', 'product_id', 'qty'];
+    protected $allowedFields    = ['delivery_product_id', 'product_id', 'qty', 'qty_received'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
@@ -75,9 +75,9 @@ class DeliveryProductDetailModel extends Model
 
     public function getDetailWithProduct($deliveryProductId)
     {
-        return $this->select('delivery_product_details.*, products.code as product_code, products.name as product_name, products.qty_temporary, units.name as unit_name')
-            ->join('products', 'products.id = delivery_product_details.product_id')
-            ->join('units', 'units.id = products.unit_id', 'left')
+        return $this->select('delivery_product_details.*, second_products.code as product_code, second_products.name as product_name, second_products.quantity, units.name as unit_name')
+            ->join('second_products', 'second_products.id = delivery_product_details.product_id')
+            ->join('units', 'units.id = second_products.unit_id', 'left')
             ->where('delivery_product_id', $deliveryProductId)
             ->findAll();
     }
@@ -102,7 +102,7 @@ class DeliveryProductDetailModel extends Model
             foreach ($details as $detail) {
                 $this->insert([
                     'delivery_product_id' => $deliveryProductId,
-                    'product_id'          => $detail['product_id'],
+                    'product_id'          => $detail['product_id'], 
                     'qty'                 => $detail['qty']
                 ]);
             }
