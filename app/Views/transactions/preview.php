@@ -289,7 +289,7 @@ foreach ($data['details'] as $detail) {
                 <div class="modal-body">
                     <div class="row">
                         <?php  
-                            $shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+                            $shortage = (($detail['product'] ? ($detail['product']['quantity']) : 0) - ($detail['product'] ? ($detail['product']['qty_temporary']) : 0) - $detail['qty']) * -1;
                             if ($shortage < 0) {
                                 $shortage = 0;
                             }
@@ -304,7 +304,7 @@ foreach ($data['details'] as $detail) {
                                     <table class="table table-sm mb-0">
                                         <tr>
                                             <td>Available Stock:</td>
-                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
+                                            <td><strong><?= number_format(($detail['product'] ? ($detail['product']['quantity'] - $detail['product']['qty_temporary']) : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                         <tr>
                                             <td>Required Quantity:</td>
@@ -340,9 +340,9 @@ foreach ($data['details'] as $detail) {
                                                 <tbody>
                                                     <?php foreach ($detail['boms'] as $index_bom => $material): ?>
                                                         <?php
-                                                            $available_before = $globalStock[$index_bom];
+                                                            $available_before = $globalStock[$index_bom] - $material['qty_temporary'];
 
-                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
+                                                            $needed = (($detail['product']['quantity'] - $detail['product']['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
 
                                                             $shortage = 0;
                                                             $available_after = $available_before;

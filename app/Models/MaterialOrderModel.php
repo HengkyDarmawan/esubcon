@@ -115,7 +115,7 @@ class MaterialOrderModel extends Model
         ->join('materials', 'materials.id = mod.material_id')
         ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')
         ->where('purchase_order_id', $purchaseOrderId)
-        ->orderBy('materials.id', 'DESC')
+        ->orderBy('materials.id', 'ASC')
         ->findAll();
     }
     

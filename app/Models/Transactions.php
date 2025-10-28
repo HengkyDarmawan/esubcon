@@ -92,6 +92,7 @@ class Transactions extends Model
                 units.name as unit_name, 
                 COALESCE(product_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
                 COALESCE(product_transactions.quantity, products.quantity, 0) as quantity,
+                products.qty_temporary,
                 pricelists.code as pricelists_code
             ")
             ->join('units', 'units.id = products.unit_id', 'left')
@@ -112,6 +113,7 @@ class Transactions extends Model
                         COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
                         COALESCE(material_transactions.bom_quantity, boms.material_quantity, 0) AS material_quantity,
                         pricelists.code as pricelists_code,
+                        materials.qty_temporary,
                         material_transactions.price2
                     ")
                     ->join('materials', 'materials.id = boms.material_id')

@@ -177,7 +177,7 @@ class Transaction extends BaseController
 
                 $boms = [];
                 if($product){
-                    $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real')
+                    $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real,materials.qty_temporary')
                         ->join('materials', 'materials.id = boms.material_id')
                         ->join('units', 'units.id = materials.unit_id', 'left')
                         ->where('boms.product_id', $product['id'])
@@ -335,6 +335,7 @@ class Transaction extends BaseController
                     'product_code'   => $value['product_code'],
                     'product_name'   => $value['product_name'],
                     'detail'         => $value['detail'],
+                    'qty_available'  => $value['product']['quantity'] - $value['product']['qty_temporary'],
                 ];
             }
 
@@ -357,11 +358,11 @@ class Transaction extends BaseController
             foreach ($transaction['details'] as $index => $detail):
                 // dd($transaction['details']);die;
                 // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
-                $shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+                $shortage = (($detail['product'] ? ($detail['product']['quantity'] - $detail['product']['qty_temporary']) : 0) - $detail['qty']) * -1;
                 if ($shortage < 0) {
                     $shortage = $detail['qty'];
                 }else{
-                    $shortage = $detail['product']['quantity'];
+                    $shortage = ($detail['product']['quantity'] - $detail['product']['qty_temporary']);
                 }
             
                 if ($detail['product']['pricelists_code'] == null) {
@@ -384,8 +385,8 @@ class Transaction extends BaseController
                     // if ($material['pricelists_code'] == null) {
                     //     throw new \Exception("Material ".$material['material_code']." - ".$material['material_name']." Don't Have Pricelist");
                     // }
-                    $available_before = $globalStock[$index_bom];
-                    $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
+                    $available_before = $globalStock[$index_bom] - $material['qty_temporary'];
+                    $needed = (($detail['product']['quantity'] - $detail['product']['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
                     $shortage = 0;
                     $available_after = $available_before;
 
@@ -437,9 +438,9 @@ class Transaction extends BaseController
         $globalStock = [];
         foreach ($transaction['details'] as $detail) {
             foreach ($detail['boms'] as $idx => $mat) {
-                if ($mat['pricelists_code'] == null) {
-                    return "Pricelist Material $mat[material_name] Not Found";
-                }
+                // if ($mat['pricelists_code'] == null) {
+                //     return "Pricelist Material $mat[material_name] Not Found";
+                // }
                 if (!isset($globalStock[$idx])) {
                     $globalStock[$idx] = $mat['material_quantity_real'];
                 } else {
@@ -452,7 +453,7 @@ class Transaction extends BaseController
             foreach ($detail['boms'] as $index_bom => $material):
                 $available_before = $globalStock[$index_bom];
 
-                $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
+                $needed = ($detail['qty'] - $detail['qty_available']) * $material['material_quantity'];
 
                 $shortage = 0;
                 $available_after = $available_before;
@@ -646,7 +647,11 @@ class Transaction extends BaseController
             ];
 
             $this->transactionModel->update($id, $data);
-            $materialOrders = $this->materialOrderModel->where('purchase_order_id', $id)->get()->getResultArray();
+            $materialOrders = $this->materialOrderModel
+            ->select("material_orders.*, material_orders.code as material_code")
+            ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
+            ->join('materials', 'materials.id = mod.material_id')
+            ->where('material_orders.purchase_order_id', $id)->get()->getResultArray();
 
             foreach ($materialOrders as $value) {
                 $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id',$value['id'])->get()->getRowArray();
@@ -673,7 +678,17 @@ class Transaction extends BaseController
                     }
                 }
 
-                $material_quantity = $this->materialModel->where('id',$material_id)->get()->getRowArray()['quantity'] + $quantity_received;
+                $material_irc = $this->materialModel->where('id',$material_id)->get()->getRowArray();
+                $material_qty_temporary = $material_irc['qty_temporary'] - $quantity_received;
+                $material_quantity = $material_irc['quantity'] + (($materialOrderDetail['quantity_ordered2'] ? $materialOrderDetail['quantity_ordered2'] : $materialOrderDetail['quantity_ordered']) - $quantity_received);
+
+                $this->materialModel->update($material_id, [
+                    'qty_temporary' => $material_qty_temporary,
+                    'quantity' => $material_quantity,
+                ]);
+
+                $material_subcon = $this->materialModel->where('code',$value['material_code'])->where('subcon_id',$transaction->subcon_id)->get()->getRowArray();
+                $material_quantity = $material_subcon['quantity'] + $quantity_received;
                 $this->materialModel->update($material_id, [
                     'quantity' => $material_quantity
                 ]);

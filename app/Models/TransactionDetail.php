@@ -25,6 +25,7 @@ class TransactionDetail extends Model
         'product_code',
         'product_name',
         'detail',
+        'qty_available',
     ];
 
     // Dates

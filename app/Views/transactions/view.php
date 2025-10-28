@@ -237,7 +237,7 @@ foreach ($transaction['details'] as $detail) {
                 <div class="modal-body">
                     <div class="row">
                         <?php  
-                            $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
+                            $main_shortage = ($detail['qty_available'] - $detail['qty']) * -1;
                         ?>
                         
                         <div class="col-md-5 mb-3">
@@ -249,7 +249,7 @@ foreach ($transaction['details'] as $detail) {
                                     <table class="table table-sm mb-0">
                                         <tr>
                                             <td>Available Stock:</td>
-                                            <td><strong><?= number_format(($detail['product'] ? $detail['product']['quantity'] : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
+                                            <td><strong><?= number_format($detail['qty_available'], 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
                                         <tr>
                                             <td>Required Quantity:</td>
