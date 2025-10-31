@@ -66,6 +66,8 @@ $routes->group('dashboard', [
 
     $routes->get('profile', 'Dashboard::profile', ['as' => 'dashboard.profile']);
     $routes->post('profile', 'Dashboard::profileUpdate');
+
+    $routes->get('retur', 'Dashboard::retur', ['as' => 'dashboard.retur', 'filter' => 'permission:retur.view']);
 });
 
 // Roles
@@ -322,6 +324,39 @@ $routes->group('checkup', ['filter' => 'auth'], function($routes) {
     $routes->post('update/(:num)', 'Checkup::update/$1', ['as' => 'checkups.update', 'filter' => 'permission:checkups.process']);
     $routes->post('process/(:num)', 'Checkup::process/$1', ['as' => 'checkups.process', 'filter' => 'permission:checkups.process']);
     $routes->get('delete/(:num)', 'Checkup::delete/$1', ['as' => 'checkups.delete', 'filter' => 'permission:checkups.process']);
+});
+
+// Retur CRUD Routes
+$routes->group('retur', [
+    'filter' => 'auth'
+], function($routes) {
+    $routes->post('', 'Retur::create', ['as' => 'retur.create', 'filter' => 'permission:retur.create']);
+    $routes->post('update/(:num)', 'Retur::update/$1', ['as' => 'retur.update', 'filter' => 'permission:retur.edit']);
+    $routes->get('delete/(:num)', 'Retur::delete/$1', ['as' => 'retur.delete', 'filter' => 'permission:retur.delete']);
+    $routes->get('approve/(:num)', 'Retur::approve/$1', ['as' => 'retur.approve', 'filter' => 'permission:retur.process']);
+    
+    // API
+    $routes->get('getTransactionMaterials', 'Retur::getTransactionMaterials');
+    $routes->get('getDeliveryProducts', 'Retur::getDeliveryProducts');
+    $routes->get('getReturDetails', 'Retur::getReturDetails');
+});
+
+// Report Routes Group
+$routes->group('report', [
+    'filter' => 'auth'
+], function($routes) {
+    $routes->get('', 'Report::index', ['as' => 'reports.index', 'filter' => 'permission:reports.view']);
+    $routes->get('detail/(:num)', 'Report::detail/$1', ['as' => 'reports.detail', 'filter' => 'permission:reports.view']);
+    
+    $routes->get('export', 'Report::export', ['as' => 'reports.export', 'filter' => 'permission:reports.view']);
+    $routes->get('print', 'Report::print', ['as' => 'reports.print', 'filter' => 'permission:reports.view']);
+    $routes->get('print/(:num)', 'Report::print/$1', ['as' => 'reports.print.detail', 'filter' => 'permission:reports.view']);
+    
+    // API
+    $routes->get('getData', 'Report::getReportData', ['filter' => 'permission:reports.view']);
+    $routes->get('getStatsByEmployee', 'Report::getStatsByEmployee', ['filter' => 'permission:reports.view']);
+    $routes->get('getStatsByProduct', 'Report::getStatsByProduct', ['filter' => 'permission:reports.view']);
+    $routes->get('getStatsByMachine', 'Report::getStatsByMachine', ['filter' => 'permission:reports.view']);
 });
 
 // Additional route for manual material order creation from transaction
