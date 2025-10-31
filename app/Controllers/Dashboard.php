@@ -6,6 +6,7 @@ use App\Models\MenuModel;
 use App\Models\RoleModel;
 use App\Models\UnitModel;
 use App\Models\UserModel;
+use App\Models\ReturModel;
 use App\Models\SubconModel;
 use App\Models\CheckupModel;
 use App\Models\MachineModel;
@@ -50,6 +51,7 @@ class Dashboard extends BaseController
     protected $machineModel;
     protected $checkupModel;
     protected $deliveryProductModel;
+    protected $returModel;
 
     public function __construct()
     {
@@ -75,6 +77,7 @@ class Dashboard extends BaseController
         $this->machineModel = new MachineModel();
         $this->checkupModel = new CheckupModel();
         $this->deliveryProductModel = new DeliveryProductModel();
+        $this->returModel = new ReturModel();
     }
 
     public function profile()
@@ -932,6 +935,37 @@ class Dashboard extends BaseController
         ];
         
         return view('dashboards/delivery_products', $data);
+    }
+
+    public function retur()
+    {
+        $filters = [
+            'retur_type' => $this->request->getGet('retur_type'),
+            'status' => $this->request->getGet('status'),
+            'transaction_id' => $this->request->getGet('transaction_id'),
+            'date_from' => $this->request->getGet('date_from'),
+            'date_to' => $this->request->getGet('date_to'),
+            'search' => $this->request->getGet('search')
+        ];
+
+        $returQuery = $this->returModel->getList($filters);
+        
+        $data['returs'] = $returQuery->findAll();
+
+        $data['transactions'] = $this->transactionModel
+            ->select('transactions.id, transactions.code, transactions.name_sj, subcons.name as subcon_name')
+            ->join('subcons', 'subcons.id = transactions.subcon_id', 'left')
+            ->orderBy('transactions.id', 'DESC')
+            ->findAll();
+
+        $data['deliveries'] = $this->deliveryProductModel
+            ->select('delivery_products.id, delivery_products.code, delivery_products.date, transactions.code as transaction_code')
+            ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
+            ->where('delivery_products.status', 'confirm')
+            ->orderBy('delivery_products.id', 'DESC')
+            ->findAll();
+
+        return view('dashboards/retur', $data);
     }
 
 }

@@ -307,7 +307,7 @@ class DeliveryProduct extends BaseController
                 }
                 
                 $originalProductId = $detail['original_product_id'];
-                $originalProduct = $this->productModel->find($originalProductId);
+                $originalProduct = $this->secondProductModel->find($originalProductId);
                 
                 if (!$originalProduct) {
                     throw new \Exception("Original product with ID $originalProductId not found");
@@ -350,7 +350,7 @@ class DeliveryProduct extends BaseController
                     continue;
                 }
                 
-                $originalProduct = $this->productModel->find($detail['original_product_id']);
+                $originalProduct = $this->secondProductModel->find($detail['original_product_id']);
                 
                 $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
                     ? $detail['target_unit_id'] 
@@ -387,6 +387,9 @@ class DeliveryProduct extends BaseController
 
         } catch (\Exception $e) {
             $db->transRollback();
+
+            log_message('error', $e);
+
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Error: ' . $e->getMessage());
