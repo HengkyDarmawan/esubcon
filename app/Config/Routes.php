@@ -60,6 +60,22 @@ $routes->group('dashboard', [
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
     
     $routes->get('transactions', 'Transaction::index', ['as' => 'dashboard.transactions', 'filter' => 'permission:transactions.view']);
+    $routes->get('transactions/reports', 'Transaction::reports', [
+        'as' => 'transactions.reports',
+        'filter' => 'permission:transactions.view'
+    ]);
+
+    $routes->get('transactions/get-deliveries/(:num)', 'Transaction::getDeliveries/$1', [
+        'as' => 'transactions.getDeliveries',
+        'filter' => 'permission:transactions.view'
+    ]);
+
+    $routes->get('transactions/get-delivery-invoice/(:num)', 'Transaction::getDeliveryInvoice/$1', [
+        'as' => 'transactions.getDeliveryInvoice',
+        'filter' => 'permission:transactions.view'
+    ]); 
+
+
     $routes->get('checkups', 'Dashboard::checkups', ['as' => 'dashboard.checkups', 'filter' => 'permission:checkups.view']);
     $routes->get('delivery-product', 'Dashboard::deliveryProducts', ['as' => 'dashboard.deliveryproducts', 'filter' => 'permission:deliveryproducts.view']);
 
@@ -365,7 +381,12 @@ $routes->get('pdf/po_fg/(:num)', 'PdfController::poFg/$1', ['as' => 'dashboard.t
 $routes->get('pdf/po_material/(:num)', 'PdfController::poMaterial/$1', ['as' => 'dashboard.transactions.download_po_material']);
 $routes->get('pdf/po_gr/(:num)', 'PdfController::poGr/$1', ['as' => 'dashboard.transactions.download_po_gr']);
 $routes->get('pdf/download_sj_mo/(:num)', 'PdfController::download_sj_mo/$1', ['as' => 'dashboard.transactions.download_sj_mo']);
-$routes->get('pdf/download_sj_delivery/(:num)', 'PdfController::download_sj_delivery/$1', ['as' => 'dashboard.transactions.download_sj_delivery']);
+
+$routes->get('pdf/delivery/sj/(:num)', 'PdfController::deliverySj/$1', ['as' => 'dashboard.transactions.delivery-sj']);
+$routes->get('pdf/delivery/po-gr/(:num)', 'PdfController::deliveryPoGr/$1', ['as' => 'dashboard.transactions.delivery-po-gr']);
+
+$routes->get('pdf/retur/sj/(:any)/(:num)', 'PdfController::returSj/$1/$2', ['as' => 'dashboard.transactions.retur-sj']);
+$routes->get('pdf/retur/po-gr/(:num)', 'PdfController::returPoGr/$1', ['as' => 'dashboard.transactions.retur-po-gr']);
 
 
 

@@ -339,7 +339,7 @@ class Retur extends BaseController
                             'material_code' => $bom['material_code'],
                             'material_name' => $bom['material_name'],
                             'unit_name' => $bom['unit_name'],
-                            'quantity' => $bom['material_quantity_real']
+                            'quantity' => $bom['materials_quantity']
                         ];
                     }
                 }

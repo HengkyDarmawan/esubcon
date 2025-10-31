@@ -122,6 +122,19 @@
                                                     title="View Invoice">
                                                 <i class="fa fa-file-invoice"></i>
                                             </button>
+                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                    onclick="window.open('<?= route_to('dashboard.transactions.retur-sj', $retur['retur_type'], $retur['id']) ?>')" 
+                                                    data-toggle="tooltip" title="SJ Retur">
+                                                <i class="fa fa-file-invoice"></i>
+                                            </button>
+                                            
+                                            <?php if ($retur['retur_type'] === 'delivery' && $retur['status'] === 'approved' && user_permission('retur.process')): ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="window.open('<?= route_to('dashboard.transactions.retur-po-gr', $retur['id']) ?>')" 
+                                                        data-toggle="tooltip" title="PO GR Retur">
+                                                    <i class="fas fa-file-download"></i>
+                                                </button>
+                                            <?php endif; ?>
 
                                             <?php if ($retur['status'] === 'pending' && user_permission('retur.edit')): ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-sm" 
@@ -650,8 +663,8 @@ function renderInvoice(data) {
                 <p class="text-muted">${data.code}</p>
             </div>
             
-            <div class="row mb-4">
-                <div class="col-md-6">
+            <div class="row">
+                <div class="col-md-12">
                     <h6>Retur Information</h6>
                     <table class="table table-sm table-borderless">
                         <tr>
@@ -670,11 +683,6 @@ function renderInvoice(data) {
                             <td>Status</td>
                             <td>: <span class="badge badge-${data.status === 'approved' ? 'success' : data.status === 'rejected' ? 'danger' : 'warning'}">${data.status.toUpperCase()}</span></td>
                         </tr>
-                    </table>
-                </div>
-                <div class="col-md-6">
-                    <h6>Additional Information</h6>
-                    <table class="table table-sm table-borderless">
                         <tr>
                             <td width="120">Subcon</td>
                             <td>: ${data.subcon_name || '-'}</td>

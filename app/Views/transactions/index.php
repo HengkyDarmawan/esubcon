@@ -142,6 +142,13 @@
                 <div class="card-header">
                     <div class="d-flex align-items-center">
                         <h4 class="card-title">Transactions List</h4>
+                        <?php if (user_permission('transactions.view')) { ?>
+                            <div class="ml-auto">
+                                <a href="<?= route_to('transactions.reports') ?>" class="btn btn-success btn-round">
+                                    <i class="fa fa-file-alt mr-2"></i>View Reports
+                                </a>
+                            </div>
+                        <?php } ?>
                     </div>
                 </div>
                 <div class="card-body">
