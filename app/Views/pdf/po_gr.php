@@ -75,7 +75,7 @@
 <body>
   <!-- HEADER -->
   <div class="header">
-    <h2><?= $irc['name'] ?></h2>
+    <h2><?= $transaction['subcons_name'] ?></h2>
   </div>
 
 <!-- TITLE -->
@@ -130,7 +130,7 @@
 <!-- FOOTER INFO -->
 <table class="footer-table">
   <tr>
-    <td><strong>Pemasok</strong> : <?= $transaction['subcons_name'] ?></td>
+    <td><strong>Pemasok</strong> : <?= $irc['name'] ?></td>
   </tr>
   <tr>
     <td><strong>SJ/LC No.</strong> : <?= $transaction_no['sjlc'] ?></td>
