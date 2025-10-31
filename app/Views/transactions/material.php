@@ -73,6 +73,28 @@
         </div>
     </div>
 
+<?php
+$globalStock = [];
+foreach ($transaction['details'] as $detail) {
+    foreach ($detail['boms'] as $idx => $mat) {
+        if (!isset($globalStock[$idx])) {
+            $globalStock[$idx] = $mat['material_quantity_real'];
+        } else {
+            $globalStock[$idx] += $mat['material_quantity_real'];
+        }
+    }
+}
+?>
+
+<?php $shortage_total = 99 ?>
+<?php foreach ($transaction['details'] as $index => $detail): ?>
+<?php  
+    if (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty'] > 0) {
+        $shortage_total = 0;
+    }
+?>
+<?php endforeach ?>
+
     <div class="row">
         <div class="col-md-12">
             <div class="card">
@@ -81,7 +103,7 @@
                         <h4 class="card-title">Material Orders</h4>
                         <div>
 
-                            <?php if ($materialOrders == null && user_permission('transactions.approve')): ?>
+                            <?php if ($shortage_total == 99 && $materialOrders == null && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-sm btn-info" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Generate PO Material
@@ -89,7 +111,7 @@
                                 </form>
                             <?php endif ?>
 
-                            <?php if ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')): ?>
+                            <?php if ($shortage_total == 99 && $materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('transactions.material_save', $transaction['id']) ?>" method="post" class="d-inline">
                                     <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Save PO Material
@@ -97,7 +119,7 @@
                                 </form>
                             <?php endif ?>
                             
-                            <?php if (($transaction['status_sj'] == 1)): ?>
+                            <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 1)): ?>
                                 <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
                                 <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
 
@@ -110,7 +132,7 @@
                                 <?php endif ?>
                             <?php endif ?>
                             
-                            <?php if (($transaction['status_sj'] == 2)): ?>
+                            <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 2)): ?>
                                 <button type="button" class="btn btn-sm btn-success">Material delivery in process</button>
                                 <a href="<?= route("dashboard.transactions.download_sj_mo", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
                                 <?php if(user_permission('transactions.approve')): ?>
@@ -121,9 +143,24 @@
                                     </form>
                                 <?php endif ?>
                             <?php endif ?>
+
+                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] != 3)): ?>
+                                <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <input type="hidden" value="1" name="nullable">
+                                    <button type="submit" class="btn btn-sm btn-primary" id="btn-confirm-receive" onclick="return confirm('End transaction?')">
+                                        <i class="fa fa-plus"></i> End Transaction
+                                    </button>
+                                </form>
+                                
+                            <?php endif ?>
                             
                             
-                            <?php if (($transaction['status_sj'] == 3)): ?>
+                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] == 3)): ?>
+                                <button type="button" class="btn btn-sm btn-warning">Finished</button>
+                            <?php endif ?>
+                            
+                            
+                            <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 3)): ?>
                                 <a href="<?= route("dashboard.transactions.download_po_gr", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO GR</a>
                                 <button type="button" class="btn btn-sm btn-warning">Finished</button>
                             <?php endif ?>

@@ -133,7 +133,7 @@
     <td><strong>Pemasok</strong> : <?= $transaction['subcons_name'] ?></td>
   </tr>
   <tr>
-    <td><strong>SJ/LC No.</strong> : <?= $transaction_no['sj'] ?></td>
+    <td><strong>SJ/LC No.</strong> : <?= $transaction_no['sjlc'] ?></td>
   </tr>
 </table>
 
@@ -147,10 +147,7 @@
           </td>
         </tr>
         <tr>
-          <td><strong>Purchaser</strong> : AGUS SOBIRIN</td>
-        </tr>
-        <tr>
-          <td><strong>Distributor</strong> : TRD MFG LOC</td>
+          <td><strong>Purchaser</strong> : <?= $items[0]['username'] ?></td>
         </tr>
       </table>
     </td>

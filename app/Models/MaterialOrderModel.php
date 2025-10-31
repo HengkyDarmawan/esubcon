@@ -106,9 +106,12 @@ class MaterialOrderModel extends Model
             products.name as product_name,
             products.code as product_code,
             units.name as unit_name,
-            COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs
+            COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
+            material_transactions.price2,
+            users.username
         ")
         ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
+        ->join('users', 'users.id = material_orders.created_by')
         ->join('products', 'products.id = mod.product_id')
         ->join('pricelists', 'pricelists.material_id = mod.material_id','left')
         ->join('units', 'units.id = products.unit_id')

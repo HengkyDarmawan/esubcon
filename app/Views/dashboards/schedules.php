@@ -40,7 +40,15 @@
                     </div>
                         <form action="" class="row mt-2 ml-0">
                             <input class="form-control col-sm-2" name="month_year" type="month" value="<?= service('request')->getGet('month_year') ? service('request')->getGet('month_year') : date("Y-m") ?>">
-                            <button type="submit" class="btn btn-dark ml-3 col-sm-2">Filter</button>
+                            <?php if (session()->get('main') == 1): ?>
+                            <select class="form-control col-sm-3 mx-3" name="subcon_id">
+                                <option value="">Pilih Subcon</option>
+                                <?php foreach ($subcons as $subcon): ?>
+                                    <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?php endif ?>
+                            <button type="submit" class="btn btn-dark col-sm-2">Filter</button>
                         </form>
                 </div>
                 <div class="card-body">

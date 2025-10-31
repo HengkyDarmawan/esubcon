@@ -267,9 +267,11 @@ class DeliveryProductModel extends Model
         $productModel = new ProductModel();
         
         $details = $detailModel
-            ->select('delivery_product_details.*, second_products.code as product_code, second_products.name as product_name, second_products.unit_id, units.name as unit_name')
+            ->select('delivery_product_details.*, second_products.code as product_code, second_products.name as product_name, second_products.unit_id, units.name as unit_name, transactions.code as transaction_code')
             ->join('second_products', 'second_products.id = delivery_product_details.product_id')
             ->join('units', 'units.id = second_products.unit_id', 'left')
+            ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
+            ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
             ->where('delivery_product_id', $id)
             ->findAll();
         

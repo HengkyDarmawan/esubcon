@@ -157,15 +157,17 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label for="subcon_id">Subcon</label>
-                            <select class="form-control" id="subcon_id" name="subcon_id" required>
-                                <option value="">Select Subcon</option>
-                                <?php foreach ($subcons as $subcon): ?>
-                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                        <?php if (session()->get('main') == 1): ?>
+                            <div class="form-group">
+                                <label for="subcon_id">Subcon</label>
+                                <select class="form-control" id="subcon_id" name="subcon_id" required>
+                                    <option value="">Select Subcon</option>
+                                    <?php foreach ($subcons as $subcon): ?>
+                                        <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif ?>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
@@ -206,6 +208,7 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php if (session()->get('main') == 1): ?>
                         <div class="form-group">
                             <label for="edit_subcon_id">Subcon</label>
                             <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
@@ -215,6 +218,7 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php endif ?>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>

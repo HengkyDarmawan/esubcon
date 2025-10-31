@@ -35,7 +35,6 @@ class Product extends BaseController
             'unit_id'       => 'required|numeric',
             'parent_id'     => 'permit_empty|numeric',
             'is_active'     => 'required|in_list[0,1]',
-            'subcon_id'   => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -51,13 +50,19 @@ class Product extends BaseController
         if ($get_check) {
             return redirect()->back()->withInput()->with('errors', ['Nama Produk tidak boleh sama per subcon']);
         }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }else{
+            $subconId = $this->request->getPost('subcon_id');
+        }
         
         $data = [
             'name'         => $this->request->getPost('name'),
             'unit_id'      => $this->request->getPost('unit_id'),
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
-            'subcon_id'    => $this->request->getPost('subcon_id'),
+            'subcon_id'    => $subconId,
             'code'    => $this->request->getPost('code'),
             'qty_temporary'    => 0,
         ];
@@ -83,11 +88,16 @@ class Product extends BaseController
             'unit_id'       => 'required|numeric',
             'parent_id'     => 'permit_empty|numeric',
             'is_active'     => 'required|in_list[0,1]',
-            'subcon_id'     => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }else{
+            $subconId = $this->request->getPost('subcon_id');
         }
         
         $data = [
@@ -96,7 +106,7 @@ class Product extends BaseController
             'unit_id'      => $this->request->getPost('unit_id'),
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
-            'subcon_id'    => $this->request->getPost('subcon_id'),
+            'subcon_id'    => $subconId,
         ];
         
         if ($this->productModel->update($id, $data)) {

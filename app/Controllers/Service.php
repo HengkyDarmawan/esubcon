@@ -26,17 +26,22 @@ class Service extends BaseController
         $validationRules = [
             'name' => 'required|min_length[3]|max_length[100]',
             'code' => 'required|max_length[50]|is_unique[services.code]',
-            'subcon_id'   => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }else{
+            $subconId = $this->request->getPost('subcon_id');
+        }
         
         $data = [
             'name' => $this->request->getPost('name'),
             'code' => $this->request->getPost('code'),
-            'subcon_id' => $this->request->getPost('subcon_id'),
+            'subcon_id' => $subconId,
         ];
         
         if ($this->serviceModel->insert($data)) {
@@ -63,11 +68,17 @@ class Service extends BaseController
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }else{
+            $subconId = $this->request->getPost('subcon_id');
+        }
         
         $data = [
             'name' => $this->request->getPost('name'),
             'code' => $this->request->getPost('code'),
-            'subcon_id' => $this->request->getPost('subcon_id'),
+            'subcon_id' => $subconId,
         ];
         
         if ($this->serviceModel->update($id, $data)) {

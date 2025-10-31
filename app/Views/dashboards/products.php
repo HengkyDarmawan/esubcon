@@ -149,7 +149,7 @@
 
                                             <?php if (user_permission('products.process')) { ?>
                                                 <button type="button" class="btn btn-link btn-success" 
-                                                        onclick="addBom('<?= route('dashboard.product.boms', $product['code']) ?>')" 
+                                                        onclick="addBom('<?= route('dashboard.product.boms', $product['id']) ?>')" 
                                                         data-original-title="BOM"
                                                         title="BOM">
                                                     <i class="fa fa-plus"></i> BOM
@@ -197,15 +197,17 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label for="subcon_id">Subcon</label>
-                            <select class="form-control" id="subcon_id" name="subcon_id" required>
-                                <option value="">Select Subcon</option>
-                                <?php foreach ($subcons as $subcon): ?>
-                                    <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                        <?php if (session()->get('main') == 1): ?>
+                            <div class="form-group">
+                                <label for="subcon_id">Subcon</label>
+                                <select class="form-control" id="subcon_id" name="subcon_id" required>
+                                    <option value="">Select Subcon</option>
+                                    <?php foreach ($subcons as $subcon): ?>
+                                        <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif ?>
                         <div class="form-group">
                             <label for="is_active">Status</label>
                             <select class="form-control" id="is_active" name="is_active" required>
@@ -253,6 +255,7 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php if (session()->get('main') == 1): ?>
                         <div class="form-group">
                             <label for="edit_subcon_id">Subcon</label>
                             <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
@@ -262,6 +265,7 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php endif ?>
                         <div class="form-group">
                             <label for="edit_is_active">Status</label>
                             <select class="form-control" id="edit_is_active" name="is_active" required>

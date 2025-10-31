@@ -98,7 +98,8 @@ class Transactions extends Model
             ->join('units', 'units.id = products.unit_id', 'left')
             ->join('pricelists', "pricelists.product_id = products.id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
             ->join('product_transactions', 'products.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
-            ->where('products.id', $value['product_id'])->get()->getFirstRow('array');
+            ->where('products.id', $value['product_id'])
+            ->get()->getFirstRow('array');
 
             $boms = [];
             if ($product) {
@@ -116,7 +117,7 @@ class Transactions extends Model
                         materials.qty_temporary,
                         material_transactions.price2
                     ")
-                    ->join('materials', 'materials.id = boms.material_id')
+                    ->join('materials', 'materials.id = boms.material_id ')
                     ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = materials.unit_id', 'left')
                     ->join('pricelists', "pricelists.material_id = boms.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')

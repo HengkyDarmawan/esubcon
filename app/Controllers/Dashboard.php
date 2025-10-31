@@ -481,6 +481,11 @@ class Dashboard extends BaseController
             ->join('transactions', 'transaction_details.transaction_id = transactions.id')
             ->join('subcons', 'subcons.id = transactions.subcon_id', 'left');
 
+        $subconId = $this->request->getGet('subcon_id') ?? null;
+        if ($subconId) {
+            $transaction_details = $transaction_details->where('subcons.id',$subconId);
+        }
+
         if (session()->get('role') == 'penjahit') {
             $subconUser = $this->subconUserModel->where('user_id', session()->get('user_id'))->findAll();
             $data_filter = [];
@@ -496,6 +501,7 @@ class Dashboard extends BaseController
         }
 
         $transaction_details = $transaction_details->orderBy('transaction_details.id', 'DESC')->findAll();
+        $subcons = $this->subconModel->findAll();
 
         // ----
         $products = $this->productModel
@@ -507,7 +513,7 @@ class Dashboard extends BaseController
         ->findAll();
 
 
-        return view('dashboards/schedules', compact('title', 'transaction_details','products'));
+        return view('dashboards/schedules', compact('title', 'transaction_details','products','subcons'));
     }
 
     public function subcons()
@@ -731,25 +737,29 @@ class Dashboard extends BaseController
         return view('dashboards/materials', compact('title', 'materials', 'units','subcons'));
     }
 
-    public function productBoms($productCode)
+    public function productBoms($productId)
     {
         $title = '- Product BOMs';
-        $product = $this->productModel->where('code', $productCode)->first();
+        $product = $this->productModel->select('products.*, subcons.name as subcon_name')
+        ->join('subcons', 'subcons.id = products.subcon_id', 'left')
+        ->where('products.id', $productId)->first();
         
         if (!$product) {
             session()->setFlashdata('error', 'Product not found!');
             return redirect()->to(route('dashboard.products'));
         }
         
-        $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name')
+        $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, subcons.name as subcon_name')
                         ->join('materials', 'materials.id = boms.material_id')
                         ->join('units', 'units.id = materials.unit_id', 'left')
+                        ->join('subcons', 'subcons.id = materials.subcon_id', 'left')
                         ->where('boms.product_id', $product['id'])
                         ->orderBy('materials.name', 'ASC')
                         ->findAll();
         
-        $materials = $this->materialModel->select('materials.*, units.name as unit_name')
+        $materials = $this->materialModel->select('materials.*, units.name as unit_name, subcons.name as subcon_name')
                                 ->join('units', 'units.id = materials.unit_id', 'left')
+                                ->join('subcons', 'subcons.id = materials.subcon_id', 'left')
                                 ->orderBy('materials.name', 'ASC')
                                 ->findAll();
 

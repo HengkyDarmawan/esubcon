@@ -12,7 +12,7 @@ class MaterialTransactionModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['transaction_id', 'material_id', 'quantity', 'bom_quantity','price'];
+    protected $allowedFields    = ['transaction_id', 'material_id', 'quantity', 'bom_quantity','price','price2'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

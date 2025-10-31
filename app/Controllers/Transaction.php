@@ -166,7 +166,7 @@ class Transaction extends BaseController
                 ->join('units', 'units.id = products.unit_id', 'left')
                 ->join('subcons', 'subcons.id = products.subcon_id', 'left')
                 ->where('products.code', trim($row[1]))
-                ->where('subcons.main', 1)
+                ->where('subcons.main', 0)
                 ->first();
 
                 // return [
@@ -401,7 +401,15 @@ class Transaction extends BaseController
                     $globalStock[$index_bom] = $available_after;
 
                     $material2 = $this->materialModel->where('id',$material['material_id'])->get()->getFirstRow();
-                    $quantity = $material2->qty_temporary + $available_before;
+
+                    $qty_temporary = 0;
+                    if ($shortage > 0) {
+                        $qty_temporary = $available_before;
+                    }else{
+                        $qty_temporary = $needed;
+                    }
+
+                    $quantity = $material2->qty_temporary + $qty_temporary;
                     
                     $this->materialModel->update($material['material_id'],[
                         'qty_temporary' => $quantity
@@ -639,7 +647,7 @@ class Transaction extends BaseController
             return redirect()->route('dashboard.transactions')->with('error', 'Transaction not found');
         }
 
-        try {
+        if ($this->request->getPost('nullable')) {
             $data = [
                 'status_sj' => 3,
                 'finished_irc_by' => session()->get('user_id'),
@@ -647,8 +655,19 @@ class Transaction extends BaseController
             ];
 
             $this->transactionModel->update($id, $data);
+            return redirect()->back()->with('success', 'Transaction Finished');
+            
+        }
+
+        try {
+            $data = [
+                'status_sj' => 3,
+                'finished_irc_by' => session()->get('user_id'),
+                'finished_irc_at'=> date('Y-m-d H:i:s')
+            ];
+
             $materialOrders = $this->materialOrderModel
-            ->select("material_orders.*, material_orders.code as material_code")
+            ->select("material_orders.*, materials.code as material_code")
             ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
             ->join('materials', 'materials.id = mod.material_id')
             ->where('material_orders.purchase_order_id', $id)->get()->getResultArray();
@@ -678,22 +697,27 @@ class Transaction extends BaseController
                     }
                 }
 
-                $material_irc = $this->materialModel->where('id',$material_id)->get()->getRowArray();
-                $material_qty_temporary = $material_irc['qty_temporary'] - $quantity_received;
-                $material_quantity = $material_irc['quantity'] + (($materialOrderDetail['quantity_ordered2'] ? $materialOrderDetail['quantity_ordered2'] : $materialOrderDetail['quantity_ordered']) - $quantity_received);
+                // $material_irc = $this->materialModel->where('id',$material_id)->get()->getRowArray();
+                // $material_qty_temporary = $material_irc['qty_temporary'] - $quantity_received;
+                // $material_quantity = $material_irc['quantity'] + (($materialOrderDetail['quantity_ordered2'] ? $materialOrderDetail['quantity_ordered2'] : $materialOrderDetail['quantity_ordered']) - $quantity_received);
 
-                $this->materialModel->update($material_id, [
-                    'qty_temporary' => $material_qty_temporary,
-                    'quantity' => $material_quantity,
-                ]);
+                // $this->materialModel->update($material_id, [
+                //     'qty_temporary' => $material_qty_temporary,
+                //     'quantity' => $material_quantity,
+                // ]);
 
-                $material_subcon = $this->materialModel->where('code',$value['material_code'])->where('subcon_id',$transaction->subcon_id)->get()->getRowArray();
+                $material_subcon = $this->materialModel->where('id',$material_id)->get()->getRowArray();
+                
                 $material_quantity = $material_subcon['quantity'] + $quantity_received;
+                $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_received;
                 $this->materialModel->update($material_id, [
-                    'quantity' => $material_quantity
+                    'quantity' => $material_quantity,
+                    'qty_temporary' => $material_quantity_temp
                 ]);
+                // echo json_encode($materialOrders);die;
             }
 
+            $this->transactionModel->update($id, $data);
             return redirect()->back()->with('success', 'GR Generated!');
 
         } catch (\Exception $e) {

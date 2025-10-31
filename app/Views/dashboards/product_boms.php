@@ -56,24 +56,45 @@
     <div class="row mt--2">
         <div class="col-md-12">
             <div class="card card-dark bg-info-gradient">
-                <div class="card-header">
-                    <div class="card-title">Product Information</div>
-                </div>
                 <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-3">
-                            <strong>Product Code:</strong> 
-                            <code><?= esc($product['code']) ?></code>
-                        </div>
-                        <div class="col-md-6">
-                            <strong>Product Name:</strong> 
-                            <?= esc($product['name']) ?>
-                        </div>
-                        <div class="col-md-3">
-                            <strong>Total BOMs:</strong> 
-                            <span class="badge badge-primary"><?= count($boms) ?></span>
-                        </div>
-                    </div>
+                    <table>
+                        <tr>
+                            <td>
+                                <div class="card-title">Product Information</div>
+                            </td>
+                        <tr>
+                            <td>
+                                <strong>Product Code</strong> 
+                            </td>
+                            <td>
+                                : <?= esc($product['code']) ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong>Company</strong> 
+                            </td>
+                            <td>
+                                : <?= esc($product['subcon_name']) ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong>Product Name</strong> 
+                            </td>
+                            <td>
+                                : <?= esc($product['name']) ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong>Total BOMs</strong> 
+                            </td>
+                            <td>
+                                : <span class="badge badge-primary"><?= count($boms) ?></span>
+                            </td>
+                        </tr>
+                    </table>
                 </div>
             </div>
         </div>
@@ -104,7 +125,11 @@
                                 <tr>
                                     <td></td>
                                     <td><?= esc($bom['material_code']) ?></td>
-                                    <td><?= esc($bom['material_name']) ?></td>
+                                    <td>
+                                        <?= esc($bom['material_name']) ?>
+                                        <br>
+                                        (<small class="text-small"><?= esc($bom['subcon_name']) ?></small>)
+                                    </td>
                                     <td>
                                         <span class="badge badge-primary rounded-pill"><?= $bom['material_quantity'] ?> <?= esc($bom['unit_name']) ?></span>
                                     </td>
@@ -150,7 +175,7 @@
                             <option value="">Select Material</option>
                             <?php foreach ($materials as $material): ?>
                                 <option value="<?= $material['id'] ?>" data-unit="<?= $material['unit_name'] ?>">
-                                    <?= esc($material['code']) ?> - <?= esc($material['name']) ?> (<?= esc($material['unit_name']) ?>)
+                                    <?= esc($material['code']) ?> - <?= esc($material['name']) ?> (<?= esc($material['unit_name']) ?>) (<?= esc($material['subcon_name']) ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -193,7 +218,7 @@
                             <option value="">Select Material</option>
                             <?php foreach ($materials as $material): ?>
                                 <option value="<?= $material['id'] ?>" data-unit="<?= $material['unit_name'] ?>">
-                                    <?= esc($material['code']) ?> - <?= esc($material['name']) ?> (<?= esc($material['unit_name']) ?>)
+                                    <?= esc($material['code']) ?> - <?= esc($material['name']) ?> (<?= esc($material['unit_name']) ?>) (<?= esc($material['subcon_name']) ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>

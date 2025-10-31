@@ -162,6 +162,19 @@ class PdfController extends BaseController
             }
         }
 
+        $sjlc = "-";
+        $data_sjlc = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sjlc as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sjlc = "SJLC".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
         return [
             'no' => $no,
             'po' => $po,
@@ -169,6 +182,7 @@ class PdfController extends BaseController
             'pr' => $pr,
             'bob' => $bob,
             'sj' => $sj,
+            'sjlc' => $sjlc,
         ];
     }
 

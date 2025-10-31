@@ -354,7 +354,7 @@
 <?php } ?>
 
 <div class="modal fade" id="viewDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="viewDeliveryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="viewDeliveryModalLabel">Delivery Product Details</h5>
@@ -364,9 +364,9 @@
             </div>
             <div class="modal-body">
                 <div class="row">
-                    <div class="col-md-4">
+                    <div class="col-md-5">
                         <div class="form-group">
-                            <label>Code</label>
+                            <label>Transaction Code</label>
                             <input type="text" class="form-control" id="view_code" readonly>
                         </div>
                     </div>
@@ -376,7 +376,7 @@
                             <input type="text" class="form-control" id="view_date" readonly>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Status</label>
                             <input type="text" class="form-control" id="view_status" readonly>
@@ -1092,7 +1092,7 @@ function viewDelivery(id) {
             if (response.success) {
                 let delivery = response.data;
                 
-                $('#view_code').val(delivery.code);
+                $('#view_code').val(delivery['details'][0].transaction_code);
                 $('#view_date').val(formatDate(delivery.date));
                 $('#view_status').val(delivery.status === 'pending' ? 'Pending' : 'Confirmed');
                 

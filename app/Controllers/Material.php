@@ -27,18 +27,23 @@ class Material extends BaseController
             'code' => 'required|max_length[50]|is_unique[materials.code]',
             'name' => 'required|max_length[50]',
             'unit_id' => 'required|integer|is_not_unique[units.id]',
-            'subcon_id'   => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }else{
+            $subconId = $this->request->getPost('subcon_id');
         }
         
         $data = [
             'code' => $this->request->getPost('code'),
             'name' => $this->request->getPost('name'),
             'unit_id' => $this->request->getPost('unit_id'),
-            'subcon_id' => $this->request->getPost('subcon_id'),
+            'subcon_id' => $subconId,
             'qty_temporary' => 0,
         ];
         
@@ -61,17 +66,23 @@ class Material extends BaseController
             'name' => "required|max_length[50]",
             'code' => "required|max_length[50]|is_unique[materials.code,id,$id]",
             'unit_id' => 'required|integer|is_not_unique[units.id]',
-            'subcon_id'     => 'required|numeric',
         ];
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+        }else{
+            $subconId = $this->request->getPost('subcon_id');
+        }
+
         $data = [
             'code' => $this->request->getPost('code'),
             'name' => $this->request->getPost('name'),
             'unit_id' => $this->request->getPost('unit_id'),
-            'subcon_id' => $this->request->getPost('subcon_id'),
+            'subcon_id' => $subconId,
         ];
         
         if ($this->materialModel->update($id, $data)) {
