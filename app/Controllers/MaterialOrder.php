@@ -139,7 +139,7 @@ class MaterialOrder extends BaseController
                     }else{
                         $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio2'] * $unit_conversions['ratio'];
                         $updated_data['unit2'] = $unit2['name'];
-                        $price2 = $materialTransactionPrice / $unit_conversions['ratio2'] * $unit_conversions['ratio'];
+                        $price2 = $materialTransactionPrice * $unit_conversions['ratio2'] / $unit_conversions['ratio'];
                         $this->materialTransactionModel
                         ->where('transaction_id',$materialOrder['purchase_order_id'])
                         ->where('material_id',$materialOrderDetail['material_id'])
@@ -152,7 +152,7 @@ class MaterialOrder extends BaseController
                 }else{
                     $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio'] * $unit_conversions['ratio2'];
                     $updated_data['unit2'] = $unit2['name'];
-                    $price2 = $materialTransactionPrice / $unit_conversions['ratio'] * $unit_conversions['ratio2'];
+                    $price2 = $materialTransactionPrice * $unit_conversions['ratio'] / $unit_conversions['ratio2'];
                     $this->materialTransactionModel
                     ->where('transaction_id',$materialOrder['purchase_order_id'])
                     ->where('material_id',$materialOrderDetail['material_id'])

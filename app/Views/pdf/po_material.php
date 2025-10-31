@@ -159,7 +159,7 @@
             <tr>
               <td class="col-no">No</td>
               <td class="col-label">Company Name</td>
-              <td class="col-value">: <?= $transaction['vendor'] ?></td>
+              <td class="col-value">: <?= $transaction['subcons_name'] ?></td>
               <td class="col-supp-label">Supplier Name</td>
               <td class="col-supp-value">: <?= $irc['name'] ?></td>
             </tr>
@@ -223,7 +223,7 @@
             <tr>
               <td style="border:none"></td>
               <td style="border:none" class="">Delivery Date</td>
-              <td style="border:none" class="">: 29-09-25 ~ 04-10-25</td>
+              <td style="border:none" class="">: <?= date("t-m-y",strtotime($items[0]['created_at'])) ?></td>
               <td style="border:none" class=""></td>
               <td style="border:none" class=""></td>
             </tr>
@@ -254,7 +254,7 @@
                 foreach ($items as $i => $row): 
                 $quantity_ordered = ($row['quantity_ordered2'] == 0) ? $row['quantity_ordered'] : $row['quantity_ordered2'];
                 $grand_total_price_per_pcs = $row['price2'] != 0 ? $row['price2'] : $row['grand_total_price_per_pcs'];
-                $total_qty = $quantity_ordered*$row['grand_total_price_per_pcs'];
+                $total_qty = $quantity_ordered*$grand_total_price_per_pcs;
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
@@ -282,10 +282,10 @@
   <div class="bottom">
 
     <!-- NOTE -->
-    <div class="left-side" style="float: left;width:100%"><br>
+    <div class="left-side" style="float: left;width:60%"><br>
       <strong>NOTE :</strong><br><br>
         - Semua material yang di kirimkan harus sesuai dengan standar RoHS <br><br>
-        - Untuk setiap delivery agar di lampirkan Check Sheet atau COA untuk Yongan
+        - Untuk setiap delivery agar di lampirkan Check Sheet atau COA untuk <?= $transaction['subcons_name'] ?>
     </div>
 
     <!-- TOTAL + SIGN -->
