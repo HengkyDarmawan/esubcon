@@ -111,7 +111,7 @@
                                         <?php elseif ($retur['status'] === 'approved'): ?>
                                             <span class="badge badge-success">Approved</span>
                                         <?php else: ?>
-                                            <span class="badge badge-danger">Rejected</span>
+                                            <span class="badge badge-danger">Confirmed</span>
                                         <?php endif; ?>
                                     </td>
                                     <td><?= esc($retur['created_by_name'] ?? '-') ?></td>

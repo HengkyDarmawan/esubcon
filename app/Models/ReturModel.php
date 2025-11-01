@@ -41,7 +41,7 @@ class ReturModel extends Model
     protected $validationRules = [
         'date' => 'required|valid_date',
         'retur_type' => 'required|in_list[transaction,delivery]',
-        'status' => 'permit_empty|in_list[pending,approved,rejected]'
+        'status' => 'permit_empty|in_list[pending,approved,confirmed]',
     ];
     protected $validationMessages   = [];
     protected $skipValidation       = false;
