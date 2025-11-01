@@ -2,10 +2,12 @@
 
 namespace App\Controllers;
 use Dompdf\Dompdf;
+use App\Models\ReturModel;
+use App\Models\SubconModel;
 use App\Models\Transactions;
 use App\Models\MaterialOrderModel;
+use App\Models\DeliveryProductModel;
 use App\Models\MaterialOrderDetailModel;
-use App\Models\SubconModel;
 
 class PdfController extends BaseController
 {
@@ -13,12 +15,16 @@ class PdfController extends BaseController
     protected $materialOrderModel;
     protected $materialOrderDetailModel;
     protected $subconModel;
+    protected $deliveryProductModel;
+    protected $returModel;
 
     public function __construct(){
         $this->transactionModel = new Transactions();
         $this->materialOrderModel = new MaterialOrderModel();
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
         $this->subconModel = new SubconModel();
+        $this->deliveryProductModel = new DeliveryProductModel();
+        $this->returModel = new ReturModel();
     }
 
     public function download_sj_mo($id)
@@ -52,13 +58,12 @@ class PdfController extends BaseController
         $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
     }
 
-    public function download_sj_delivery($id)
+    public function deliverySj($id)
     {
-        $transaction = $this->transactionModel->getWithDetails($id);
-        $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
+        $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
         $transaction_no = $this->getNumber($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
-        // echo json_encode($materialOrders);die;
 
         $data = [
             'company_name' => 'PT Subcon',
@@ -67,11 +72,11 @@ class PdfController extends BaseController
             'tanggal' => $transaction['date'],
             'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
-            'items' => $materialOrders,
             'total_qty' => 15,
             'transaction_no' => $transaction_no,
             'irc' => $irc,
             'transaction' => $transaction,
+            'deliveryProduct' => $deliveryProduct
         ];
 
         $html = view('pdf/sj_delivery', $data);
@@ -81,6 +86,102 @@ class PdfController extends BaseController
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
         $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+    }
+    
+    public function returSj($type, $id)
+    {
+        switch ($type) {
+            case 'transaction':
+                $retur = $this->returModel->getWithDetails($id);
+                
+                if (!$retur) {
+                    return redirect()->back()->with('error', 'Retur tidak ditemukan');
+                }
+                
+                $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
+                $transaction_no = $this->getNumber($id, 'created_at');
+                $irc = $this->subconModel->where('main', 1)->first();
+                
+                $returDetails = [];
+                foreach ($retur['details'] as $detail) {
+                    $returDetails[] = [
+                        'product_name' => $detail['material_name'] ?? '-',
+                        'product_code' => $detail['material_code'] ?? '-',
+                        'qty' => $detail['qty'] ?? 0,
+                        'unit_name' => $detail['unit_name'] ?? '-'
+                    ];
+                }
+                
+                $data = [
+                    'transaction_no' => $transaction_no,
+                    'irc' => $irc,
+                    'transaction' => $transaction,
+                    'deliveryProduct' => [
+                        'code' => $retur['code'],
+                        'details' => $returDetails
+                    ],
+                    'tanggal' => $retur['date'] ?? date('Y-m-d'),
+                    'ref' => $retur['code'] ?? '-',
+                    'catatan' => $retur['notes'] ?? 'Barang retur dari transaksi ' . $transaction['code'],
+                    'type' => $type
+                ];
+                
+                $html = view('pdf/sj_retur', $data);
+                $dompdf = new Dompdf();
+                $dompdf->loadHtml($html);
+                $dompdf->setPaper('A4', 'portrait');
+                $dompdf->render();
+                $dompdf->stream('surat_jalan_retur_'.$retur['code'].'.pdf', ['Attachment' => false]);
+                break;
+                
+            case 'delivery':
+                $retur = $this->returModel->getWithDetails($id);
+                
+                if (!$retur) {
+                    return redirect()->back()->with('error', 'Retur tidak ditemukan');
+                }
+                
+                $deliveryProduct = $this->deliveryProductModel->getWithDetails($retur['delivery_product_id']);
+                $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
+                $transaction_no = $this->getNumber($id, 'created_at');
+                $irc = $this->subconModel->where('main', 1)->first();
+                
+                $returDetails = [];
+                foreach ($retur['details'] as $detail) {
+                    $returDetails[] = [
+                        'product_name' => $detail['product_name'] ?? '-',
+                        'product_code' => $detail['product_code'] ?? '-',
+                        'qty' => $detail['qty'] ?? 0,
+                        'unit_name' => $detail['unit_name'] ?? '-'
+                    ];
+                }
+                
+                $data = [
+                    'transaction_no' => $transaction_no,
+                    'irc' => $irc,
+                    'transaction' => $transaction,
+                    'deliveryProduct' => [
+                        'code' => $retur['code'],
+                        'details' => $returDetails
+                    ],
+                    'tanggal' => $retur['date'] ?? date('Y-m-d'),
+                    'ref' => $deliveryProduct['code'] ?? '-',
+                    'catatan' => $retur['notes'] ?? 'Barang retur dari delivery ' . $deliveryProduct['code'],
+                    'type' => $type
+                ];
+                
+                $html = view('pdf/sj_retur', $data);
+                $dompdf = new Dompdf();
+                $dompdf->loadHtml($html);
+                $dompdf->setPaper('A4', 'portrait');
+                $dompdf->render();
+                $dompdf->stream('surat_jalan_retur_'.$retur['code'].'.pdf', ['Attachment' => false]);
+                break;
+                
+            default:
+                return redirect()->back()->with('error', 'Tipe retur tidak valid');
+                break;
+        }
     }
 
     public function getNumber($id, $column){
@@ -331,5 +432,68 @@ class PdfController extends BaseController
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
         $dompdf->stream('po_material_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+    }
+
+    public function deliveryPoGr($id)
+    {
+        $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
+        $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
+        $transaction_no = $this->getNumber($id,'finished_irc_at');
+        $irc = $this->subconModel->where('main',1)->first();
+
+        $data = [
+            'company_name' => 'PT Subcon',
+            'company_address' => 'Jl. Contoh No.1, Jakarta',
+            'no_surat' => $transaction['code'],
+            'tanggal' => $transaction['date'],
+            'pengirim_name' => 'Subcon',
+            'penerima_name' => $transaction['vendor'],
+            'total_qty' => 15,
+            'transaction' => $transaction,
+            'transaction_no' => $transaction_no,
+            'irc' => $irc,
+            'deliveryProduct' => $deliveryProduct
+        ];
+
+        $html = view('pdf/po_gr_delivery', $data);
+
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream('po_material_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+    }
+
+    public function returPoGr($id)
+    {
+        $retur = $this->returModel->getWithDetails($id);
+        
+        if (!$retur) {
+            return redirect()->back()->with('error', 'Retur tidak ditemukan');
+        }
+        
+        if ($retur['retur_type'] === 'delivery') {
+            $deliveryProduct = $this->deliveryProductModel->getWithDetails($retur['delivery_product_id']);
+            $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
+        } else {
+            $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
+        }
+        
+        $transaction_no = $this->getNumber($id, 'created_at');
+        $irc = $this->subconModel->where('main', 1)->first();
+        
+        $data = [
+            'transaction' => $transaction,
+            'transaction_no' => $transaction_no,
+            'irc' => $irc,
+            'retur' => $retur
+        ];
+        
+        $html = view('pdf/po_gr_retur', $data);
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream('po_gr_retur_'.$retur['code'].'.pdf', ['Attachment' => false]);
     }
 }

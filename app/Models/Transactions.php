@@ -115,6 +115,7 @@ class Transactions extends Model
                         COALESCE(material_transactions.bom_quantity, boms.material_quantity, 0) AS material_quantity,
                         pricelists.code as pricelists_code,
                         materials.qty_temporary,
+                        materials.quantity as materials_quantity,
                         material_transactions.price2
                     ")
                     ->join('materials', 'materials.id = boms.material_id ')

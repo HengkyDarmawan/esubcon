@@ -237,12 +237,22 @@ class ReturModel extends Model
                                 $mainProduct = $productModel
                                     ->where('code', $product['code'])
                                     ->where('subcon_id', $mainSubcon['id'])
+                                    ->where('unit_id', $detail['unit_id'])
                                     ->first();
                                 
                                 if ($mainProduct) {
                                     $newMainQty = $mainProduct['quantity'] - $detail['qty'];
                                     $productModel->update($mainProduct['id'], [
                                         'quantity' => $newMainQty
+                                    ]);
+                                } else {
+                                    $productModel->insert([
+                                        'subcon_id' => $mainSubcon['id'],
+                                        'code' => $product['code'],
+                                        'name' => $product['name'],
+                                        'unit_id' => $detail['unit_id'],
+                                        'is_active' => true,
+                                        'quantity' => -$detail['qty'],
                                     ]);
                                 }
                             }

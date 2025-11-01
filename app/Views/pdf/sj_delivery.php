@@ -26,7 +26,7 @@
   <table width="100%" style="margin-bottom:10px;">
     <tr>
       <td width="60%">
-        <h2><?= esc($transaction['subcons_name']) ?></h2>
+        <h2><?= esc($irc['name']) ?></h2>
         <p style="margin:2px 0; font-size:11px;">
           <?= esc($transaction['subcons_address']) ?>
         </p>
@@ -48,15 +48,15 @@
     <tr>
       <td width="50%" valign="top">
         <b>Pengirim</b><br>
-        <?= esc($irc['name'] ?? '-') ?><br>
-        Alamat: <?= esc($irc['address'] ?? '-') ?><br>
-        Telp: <?= esc($irc['phone'] ?? '-') ?>
-      </td>
-      <td width="50%" valign="top">
-        <b>Penerima</b><br>
         <?= esc($transaction['subcons_name'] ?? '-') ?><br>
         Alamat: <?= esc($transaction['subcons_address'] ?? '-') ?><br>
         Telp: <?= esc($transaction['subcons_phone'] ?? '-') ?>
+      </td>
+      <td width="50%" valign="top">
+        <b>Penerima</b><br>
+        <?= esc($irc['name'] ?? '-') ?><br>
+        Alamat: <?= esc($irc['address'] ?? '-') ?><br>
+        Telp: <?= esc($irc['phone'] ?? '-') ?>
       </td>
     </tr>
   </table>
@@ -75,16 +75,16 @@
       </tr>
     </thead>
     <tbody>
-      <?php if (!empty($items) && is_array($items)): ?>
-        <?php foreach ($items as $i => $row): ?>
+      <?php if (!empty($deliveryProduct['details']) && is_array($deliveryProduct['details'])): ?>
+        <?php foreach ($deliveryProduct['details'] as $i => $row): ?>
           <tr>
             <td class="center"><?= $i+1 ?></td>
-            <td><?= esc($row['order_number'] ?? '-') ?></td>
-            <td><?= esc($row['material_name'] ?? '-') ?></td>
-            <td><?= esc($row['material_code'] ?? '-') ?></td>
-            <td><?= esc($row['quantity_ordered'] ?? '-') ?></td>
+            <td><?= esc($deliveryProduct['code'] ?? '-') ?></td>
+            <td><?= esc($row['product_name'] ?? '-') ?></td>
+            <td><?= esc($row['product_code'] ?? '-') ?></td>
+            <td><?= esc($row['qty'] ?? '-') ?></td>
             <td><?= esc($row['unit_name'] ?? '-') ?></td>
-            <td><?= esc($row['notes'] ?? '-') ?></td>
+            <td><?= esc('-') ?></td>
           </tr>
         <?php endforeach; ?>
       <?php else: ?>

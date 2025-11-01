@@ -90,6 +90,134 @@ class Transaction extends BaseController
         ]);
     }
 
+    public function reports()
+    {
+        $perPage = $this->request->getGet('per_page') ?? 20;
+        $search = $this->request->getGet('search');
+        
+        $builder = $this->transactionModel->where('status_sj', 3);
+        
+        if ($search) {
+            $builder = $builder->groupStart()
+                    ->like('code', $search)
+                    ->orLike('date', $search)
+                    ->orLike('vendor', $search)
+                    ->groupEnd();
+        }
+        
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $builder = $builder->where('subcon_id', $subconId);
+        }
+        
+        $transactions = $builder->orderBy('created_at', 'DESC')->paginate($perPage);
+        $pager = $this->transactionModel->pager;
+        
+        return view('transactions/reports', [
+            'transactions' => $transactions,
+            'pager' => $pager,
+            'search' => $search
+        ]);
+    }
+
+    public function getDeliveries($transactionId)
+    {
+        try {
+            $deliveryModel = new \App\Models\DeliveryProductModel();
+            $deliveryDetailModel = new \App\Models\DeliveryProductDetailModel();
+            
+            $deliveries = $deliveryModel
+                ->where('transaction_id', $transactionId)
+                ->where('status', 'confirm')
+                ->orderBy('date', 'DESC')
+                ->findAll();
+            
+            foreach ($deliveries as &$delivery) {
+                $details = $deliveryDetailModel
+                    ->where('delivery_product_id', $delivery['id'])
+                    ->findAll();
+                
+                $delivery['total_items'] = count($details);
+            }
+            
+            return $this->response->setJSON([
+                'success' => true,
+                'data' => $deliveries
+            ]);
+            
+        } catch (\Exception $e) {
+            log_message('error', 'Error getting deliveries: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to load deliveries: ' . $e->getMessage()
+            ]);
+        }
+    }
+
+    public function getDeliveryInvoice($deliveryId)
+    {
+        try {
+            $deliveryModel = new \App\Models\DeliveryProductModel();
+            $deliveryDetailModel = new \App\Models\DeliveryProductDetailModel();
+            $secondProductModel = new \App\Models\SecondProductModel();
+            $unitModel = new \App\Models\UnitModel();
+            
+            $delivery = $deliveryModel->find($deliveryId);
+            
+            if (!$delivery) {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Delivery not found'
+                ]);
+            }
+            
+            if ($delivery['status'] !== 'confirm') {
+                return $this->response->setJSON([
+                    'success' => false,
+                    'message' => 'Delivery is not confirmed yet'
+                ]);
+            }
+            
+            $details = $deliveryDetailModel
+                ->where('delivery_product_id', $deliveryId)
+                ->findAll();
+            
+            foreach ($details as &$detail) {
+                $product = $secondProductModel->find($detail['product_id']);
+                
+                if ($product) {
+                    $detail['product_code'] = $product['code'];
+                    $detail['product_name'] = $product['name'];
+                    
+                    $unit = $unitModel->find($product['unit_id']);
+                    $detail['unit_name'] = $unit ? $unit['name'] : '-';
+                } else {
+                    $detail['product_code'] = '-';
+                    $detail['product_name'] = '-';
+                    $detail['unit_name'] = '-';
+                }
+                
+                if (!isset($detail['qty_received'])) {
+                    $detail['qty_received'] = 0;
+                }
+            }
+            
+            $delivery['details'] = $details;
+            
+            return $this->response->setJSON([
+                'success' => true,
+                'data' => $delivery
+            ]);
+            
+        } catch (\Exception $e) {
+            log_message('error', 'Error getting delivery invoice: ' . $e->getMessage());
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Failed to load invoice: ' . $e->getMessage()
+            ]);
+        }
+    }
+
     public function import()
     {
         if ($this->request->getMethod() != 'POST') {
