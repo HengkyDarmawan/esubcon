@@ -616,6 +616,7 @@ class Transaction extends BaseController
                         'created_by' => session()->get('user_id') ?? 1,
                         'notes' => '',
                     ];
+
                     $materialOrderId = $this->materialOrderModel->insert($materialOrderData);
 
                     $detailData = [
@@ -651,7 +652,7 @@ class Transaction extends BaseController
             endforeach;
         endforeach;
 
-        return $materialOrderId;
+        return 0;
     }
 
     protected function findOrCreateProduct($detail)
@@ -779,7 +780,7 @@ class Transaction extends BaseController
             $data = [
                 'status_sj' => 3,
                 'finished_irc_by' => session()->get('user_id'),
-                'finished_irc_at'=> date('Y-m-d H:i:s')
+                'finished_irc_at'=> $this->request->getPost('finished_irc_at')
             ];
 
             $this->transactionModel->update($id, $data);
@@ -791,7 +792,7 @@ class Transaction extends BaseController
             $data = [
                 'status_sj' => 3,
                 'finished_irc_by' => session()->get('user_id'),
-                'finished_irc_at'=> date('Y-m-d H:i:s')
+                'finished_irc_at'=> $this->request->getPost('finished_irc_at')
             ];
 
             $materialOrders = $this->materialOrderModel
@@ -837,7 +838,8 @@ class Transaction extends BaseController
                 $material_subcon = $this->materialModel->where('id',$material_id)->get()->getRowArray();
                 
                 $material_quantity = $material_subcon['quantity'] + $quantity_received;
-                $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_received;
+                // $material_quantity_temp = $material_subcon['qty_temporary'] - $material_subcon['qty_temporary'];
+                $material_quantity_temp = 0;
                 $this->materialModel->update($material_id, [
                     'quantity' => $material_quantity,
                     'qty_temporary' => $material_quantity_temp

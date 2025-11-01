@@ -53,12 +53,6 @@
                                 <p><?= esc($report['transaction_code'] ?? '-') ?></p>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label class="font-weight-bold">Nama Transaksi:</label>
-                                <p><?= esc($report['transaction_name'] ?? '-') ?></p>
-                            </div>
-                        </div>
                     </div>
 
                     <div class="row">

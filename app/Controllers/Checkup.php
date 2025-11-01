@@ -69,8 +69,9 @@ class Checkup extends BaseController
             'total_production' => $this->request->getPost('total_production'),
             'total_ok1' => $this->request->getPost('total_ok1'),
             'total_ng1' => $this->request->getPost('total_ng1'),
+            'note1' => $this->request->getPost('note1'),
             'confirm1_by' => $this->request->getPost('confirm1_by'),
-            'confirm1_at' => $this->request->getPost('confirm1_at'),
+            'confirm1_at' => $this->request->getPost('confirm1_at').date(" H:i:s"),
             'status' => 1,
         ];
         
@@ -102,38 +103,23 @@ class Checkup extends BaseController
             'total_production' => $this->request->getPost('total_production'),
         ];
         $data_get = $this->checkupModel->where('id', $id)->get()->getFirstRow();
-        
-        if($data_get->total_ok1 != 0 || $data_get->total_ng1 != 0){
-            $data = array_merge($data, [
-                'total_ng1' => $this->request->getPost('total_production') - $data_get->total_ok1
-            ]);
-        }
-        if($data_get->total_ok2 != 0 || $data_get->total_ng2 != 0){
-            $data = array_merge($data, [
-                'total_ng2' => $this->request->getPost('total_production') - $data_get->total_ok2
-            ]);
-        }
-        if($data_get->total_ok3 != 0 || $data_get->total_ng3 != 0){
-            $data = array_merge($data, [
-                'total_ng3' => $this->request->getPost('total_production') - $data_get->total_ok3
-            ]);
-        }
-
 
         if ($this->request->getPost('status') == 1) {
             $data = array_merge($data, [
                 'total_ok2' => $this->request->getPost('total_ok2'),
                 'total_ng2' => $this->request->getPost('total_ng2'),
+                'note2' => $this->request->getPost('note2'),
                 'confirm2_by' => $this->request->getPost('confirm2_by'),
-                'confirm2_at' => $this->request->getPost('confirm2_at'),
+                'confirm2_at' => $this->request->getPost('confirm2_at').date(" H:i:s"),
                 'status' => 2,
             ]);
         }elseif ($this->request->getPost('status') == 2) {
             $data = array_merge($data, [
                 'total_ok3' => $this->request->getPost('total_ok3'),
                 'total_ng3' => $this->request->getPost('total_ng3'),
+                'note3' => $this->request->getPost('note3'),
                 'confirm3_by' => $this->request->getPost('confirm3_by'),
-                'confirm3_at' => $this->request->getPost('confirm3_at'),
+                'confirm3_at' => $this->request->getPost('confirm3_at').date(" H:i:s"),
                 'status' => 3,
             ]);
 

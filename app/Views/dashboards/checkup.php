@@ -114,6 +114,9 @@
                                                     '<?= $value['total_ng1'] ?>',
                                                     '<?= $value['total_ng2'] ?>',
                                                     '<?= $value['total_ng3'] ?>',
+                                                    '<?= $value['note1'] ?>',
+                                                    '<?= $value['note2'] ?>',
+                                                    '<?= $value['note3'] ?>',
                                                     '<?= $value['username1'] ?>',
                                                     '<?= $value['username2'] ?>',
                                                     '<?= $value['username3'] ?>',
@@ -144,6 +147,9 @@
                                                         '<?= $value['total_ng1'] ?>',
                                                         '<?= $value['total_ng2'] ?>',
                                                         '<?= $value['total_ng3'] ?>',
+                                                        '<?= $value['note1'] ?>',
+                                                        '<?= $value['note2'] ?>',
+                                                        '<?= $value['note3'] ?>',
                                                         '<?= $value['confirm1_by'] ?>',
                                                         '<?= $value['confirm2_by'] ?>',
                                                         '<?= $value['confirm3_by'] ?>',
@@ -157,35 +163,74 @@
                                                         data-original-title="Edit Data">
                                                     Edit
                                                 </button>
-                                                <button type="button" class="btn m-1 btn-primary btn-sm" 
-                                                        onclick="processCheckup(
-                                                        '<?= $value['id'] ?>',
-                                                        '<?= $value['date_fix'] ?>',
-                                                        '<?= $value['date_use'] ?>',
-                                                        '<?= $value['employee_id'] ?>',
-                                                        '<?= $value['machine_id'] ?>',
-                                                        '<?= $value['transaction_id'] ?>',
-                                                        '<?= $value['product_id'] ?>',
-                                                        '<?= $value['total_production'] ?>',
-                                                        '<?= $value['total_ok1'] ?>',
-                                                        '<?= $value['total_ok2'] ?>',
-                                                        '<?= $value['total_ok3'] ?>',
-                                                        '<?= $value['total_ng1'] ?>',
-                                                        '<?= $value['total_ng2'] ?>',
-                                                        '<?= $value['total_ng3'] ?>',
-                                                        '<?= $value['confirm1_by'] ?>',
-                                                        '<?= $value['confirm2_by'] ?>',
-                                                        '<?= $value['confirm3_by'] ?>',
-                                                        '<?= $value['confirm1_at'] ?>',
-                                                        '<?= $value['confirm2_at'] ?>',
-                                                        '<?= $value['confirm3_at'] ?>',
-                                                        '<?= $value['created_at'] ?>',
-                                                        '<?= $value['updated_at'] ?>',
-                                                        '<?= $value['status'] ?>'
-                                                        )" 
-                                                        data-original-title="Process Data">
-                                                    Process
-                                                </button>
+                                                <?php if ($value['status'] == 1 && session()->get('role') == "admin_checkup2"): ?>
+                                                    <button type="button" class="btn m-1 btn-primary btn-sm" 
+                                                            onclick="processCheckup(
+                                                            '<?= $value['id'] ?>',
+                                                            '<?= $value['date_fix'] ?>',
+                                                            '<?= $value['date_use'] ?>',
+                                                            '<?= $value['employee_id'] ?>',
+                                                            '<?= $value['machine_id'] ?>',
+                                                            '<?= $value['transaction_id'] ?>',
+                                                            '<?= $value['product_id'] ?>',
+                                                            '<?= $value['total_production'] ?>',
+                                                            '<?= $value['total_ok1'] ?>',
+                                                            '<?= $value['total_ok2'] ?>',
+                                                            '<?= $value['total_ok3'] ?>',
+                                                            '<?= $value['total_ng1'] ?>',
+                                                            '<?= $value['total_ng2'] ?>',
+                                                            '<?= $value['total_ng3'] ?>',
+                                                            '<?= $value['note1'] ?>',
+                                                            '<?= $value['note2'] ?>',
+                                                            '<?= $value['note3'] ?>',
+                                                            '<?= $value['confirm1_by'] ?>',
+                                                            '<?= $value['confirm2_by'] ?>',
+                                                            '<?= $value['confirm3_by'] ?>',
+                                                            '<?= $value['confirm1_at'] ?>',
+                                                            '<?= $value['confirm2_at'] ?>',
+                                                            '<?= $value['confirm3_at'] ?>',
+                                                            '<?= $value['created_at'] ?>',
+                                                            '<?= $value['updated_at'] ?>',
+                                                            '<?= $value['status'] ?>'
+                                                            )" 
+                                                            data-original-title="Process Data">
+                                                        Process
+                                                    </button>
+                                                <?php endif ?>
+                                                <?php if ($value['status'] == 2 && session()->get('role') == "admin_checkup3"): ?>
+                                                    <button type="button" class="btn m-1 btn-primary btn-sm" 
+                                                            onclick="processCheckup(
+                                                            '<?= $value['id'] ?>',
+                                                            '<?= $value['date_fix'] ?>',
+                                                            '<?= $value['date_use'] ?>',
+                                                            '<?= $value['employee_id'] ?>',
+                                                            '<?= $value['machine_id'] ?>',
+                                                            '<?= $value['transaction_id'] ?>',
+                                                            '<?= $value['product_id'] ?>',
+                                                            '<?= $value['total_production'] ?>',
+                                                            '<?= $value['total_ok1'] ?>',
+                                                            '<?= $value['total_ok2'] ?>',
+                                                            '<?= $value['total_ok3'] ?>',
+                                                            '<?= $value['total_ng1'] ?>',
+                                                            '<?= $value['total_ng2'] ?>',
+                                                            '<?= $value['total_ng3'] ?>',
+                                                            '<?= $value['note1'] ?>',
+                                                            '<?= $value['note2'] ?>',
+                                                            '<?= $value['note3'] ?>',
+                                                            '<?= $value['confirm1_by'] ?>',
+                                                            '<?= $value['confirm2_by'] ?>',
+                                                            '<?= $value['confirm3_by'] ?>',
+                                                            '<?= $value['confirm1_at'] ?>',
+                                                            '<?= $value['confirm2_at'] ?>',
+                                                            '<?= $value['confirm3_at'] ?>',
+                                                            '<?= $value['created_at'] ?>',
+                                                            '<?= $value['updated_at'] ?>',
+                                                            '<?= $value['status'] ?>'
+                                                            )" 
+                                                            data-original-title="Process Data">
+                                                        Process
+                                                    </button>
+                                                <?php endif ?>
                                                 <button type="button" class="btn m-1 btn-danger" 
                                                         onclick="deleteCheckup(<?= $value['id'] ?>)" 
                                                         data-original-title="Remove">
@@ -273,6 +318,10 @@
                         <div class="form-group">
                             <label for="total_ng1">Total NG</label>
                             <input type="number" class="form-control" id="total_ng1" name="total_ng1" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="note1">Catatan 1</label>
+                            <textarea class="form-control" id="note1" name="note1"></textarea>
                         </div>
                         <div class="form-group d-none">
                             <input type="text" class="form-control" id="confirm1_by" name="confirm1_by" value="<?= session()->get('user_id') ?>">
@@ -428,12 +477,16 @@
                         <input type="number" class="form-control" id="total_ng1" name="total_ng1"readonly>
                     </div>
                     <div class="form-group">
+                        <label for="note1">Catatan 1</label>
+                        <textarea class="form-control" id="note1" name="note1"readonly></textarea>
+                    </div>
+                    <div class="form-group">
                         <label for="total_ok1">Confirm 1 By</label>
                         <input type="text" class="form-control" id="confirm1_by" name="confirm1_by" readonly>
                     </div>
                     <div class="form-group">
                         <label for="confirm1_at">Confirm 1 At</label>
-                        <input type="date" class="form-control" id="confirm1_at" name="confirm1_at"readonly>
+                        <input type="text" class="form-control" id="confirm1_at" name="confirm1_at"readonly>
                     </div>
                 </div>
                 <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
@@ -446,12 +499,16 @@
                         <input type="number" class="form-control" id="total_ng2" name="total_ng2"readonly>
                     </div>
                     <div class="form-group">
+                        <label for="note2">Catatan 2</label>
+                        <textarea class="form-control" id="note2" name="note2"readonly></textarea>
+                    </div>
+                    <div class="form-group">
                         <label for="total_ok2">Confirm 2 By</label>
                         <input type="text" class="form-control" id="confirm2_by" name="confirm2_by" readonly>
                     </div>
                     <div class="form-group">
                         <label for="confirm2_at">Confirm 2 At</label>
-                        <input type="date" class="form-control" id="confirm2_at" name="confirm2_at"readonly>
+                        <input type="text" class="form-control" id="confirm2_at" name="confirm2_at"readonly>
                     </div>
                 </div>
                 <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
@@ -464,12 +521,16 @@
                         <input type="number" class="form-control" id="total_ng3" name="total_ng3"readonly>
                     </div>
                     <div class="form-group">
+                        <label for="note3">Catatan 3</label>
+                        <textarea class="form-control" id="note3" name="note3"readonly></textarea>
+                    </div>
+                    <div class="form-group">
                         <label for="total_ok3">Confirm 3 By</label>
                         <input type="text" class="form-control" id="confirm3_by" name="confirm3_by" readonly>
                     </div>
                     <div class="form-group">
                         <label for="confirm3_at">Confirm 3 At</label>
-                        <input type="date" class="form-control" id="confirm3_at" name="confirm3_at"readonly>
+                        <input type="text" class="form-control" id="confirm3_at" name="confirm3_at"readonly>
                     </div>
                 </div>
             </div>
@@ -549,6 +610,10 @@
                             <label for="total_ng1">Total NG 1</label>
                             <input type="number" class="form-control" id="total_ng1" name="total_ng1">
                         </div>
+                        <div class="form-group">
+                            <label for="note1">Catatan 1</label>
+                            <textarea class="form-control" id="note1" name="note1"></textarea>
+                        </div>
                         <div class="form-group d-none">
                             <label for="total_ok1">Confirm 1 By</label>
                             <input type="text" class="form-control" id="confirm1_by" name="confirm1_by" value="<?= session()->get('user_id') ?>">
@@ -567,6 +632,10 @@
                             <label for="total_ng2">Total NG 2</label>
                             <input type="number" class="form-control" id="total_ng2" name="total_ng2" readonly>
                         </div>
+                        <div class="form-group">
+                            <label for="note2">Catatan 2</label>
+                            <textarea class="form-control" id="note2" name="note2"></textarea>
+                        </div>
                         <div class="form-group d-none">
                             <label for="confirm2_by">Confirm 2 By</label>
                             <input type="number" class="form-control" id="confirm2_by" name="confirm2_by"value="<?= session()->get('user_id') ?>">
@@ -584,6 +653,10 @@
                         <div class="form-group">
                             <label for="total_ng3">Total NG 3</label>
                             <input type="number" class="form-control" id="total_ng3" name="total_ng3" readonly>
+                        </div>
+                        <div class="form-group">
+                            <label for="note3">Catatan 3</label>
+                            <textarea class="form-control" id="note3" name="note3"></textarea>
                         </div>
                         <div class="form-group d-none">
                             <label for="confirm3_by">Confirm 3 By</label>
@@ -756,7 +829,7 @@ $('#processCheckupModal #total_ok3').keyup(function(){
     $('#processCheckupModal #total_ng3').val(val_ng)
 });
 
-function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
+function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
 
     $('#detailCheckupModal #date_use').val(date_use);
     $('#detailCheckupModal #employee_id').val(employee_id);
@@ -770,6 +843,9 @@ function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_
     $('#detailCheckupModal #total_ng1').val(total_ng1);
     $('#detailCheckupModal #total_ng2').val(total_ng2);
     $('#detailCheckupModal #total_ng3').val(total_ng3);
+    $('#detailCheckupModal #note1').val(note1);
+    $('#detailCheckupModal #note2').val(note2);
+    $('#detailCheckupModal #note3').val(note3);
     $('#detailCheckupModal #confirm1_by').val(confirm1_by);
     $('#detailCheckupModal #confirm2_by').val(confirm2_by);
     $('#detailCheckupModal #confirm3_by').val(confirm3_by);
@@ -790,7 +866,7 @@ function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_
     $('#detailCheckupModal').modal('show');
 }
 
-function editCheckup(id, date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
+function editCheckup(id, date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
 
     $('#editCheckupModal #date_fix').val(date_fix);
     $('#editCheckupModal #date_use').val(date_use);
@@ -819,6 +895,9 @@ function editCheckup(id, date_fix, date_use, employee_id, machine_id, transactio
     $('#editCheckupModal #total_ng1').val(total_ng1);
     $('#editCheckupModal #total_ng2').val(total_ng2);
     $('#editCheckupModal #total_ng3').val(total_ng3);
+    $('#editCheckupModal #note1').val(note1);
+    $('#editCheckupModal #note2').val(note2);
+    $('#editCheckupModal #note3').val(note3);
     $('#editCheckupModal #confirm1_by').val(confirm1_by);
     $('#editCheckupModal #confirm2_by').val(confirm2_by);
     $('#editCheckupModal #confirm3_by').val(confirm3_by);
@@ -842,7 +921,7 @@ function editCheckup(id, date_fix, date_use, employee_id, machine_id, transactio
     $('#editCheckupModal').modal('show');
 }
 
-function processCheckup(id, date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
+function processCheckup(id, date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
 
     $('#processCheckupModal #date_fix').val(date_fix);
     $('#processCheckupModal #date_use').val(date_use);

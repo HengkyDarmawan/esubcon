@@ -111,8 +111,6 @@ class ReportModel extends Model
                 e.notes as employee_notes,
                 m.code as machine_code,
                 m.name as machine_name,
-                m.type as machine_type,
-                m.brand as machine_brand,
                 p.code as product_code,
                 p.name as product_name,
                 p.quantity as product_quantity,
