@@ -878,8 +878,14 @@ class Dashboard extends BaseController
         ->join('products', 'products.id = checkups.product_id', 'left')
         ->join('users as users1', 'users1.id = checkups.confirm1_by', 'left')
         ->join('users as users2', 'users2.id = checkups.confirm2_by', 'left')
-        ->join('users as users3', 'users3.id = checkups.confirm3_by', 'left')
-        ->orderBy('checkups.id', 'DESC')
+        ->join('users as users3', 'users3.id = checkups.confirm3_by', 'left');
+
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $checkup = $checkup->where('transactions.subcon_id', $subconId);
+        }
+
+        $checkup = $checkup->orderBy('checkups.id', 'DESC')
         ->get()
         ->getResultArray();
 

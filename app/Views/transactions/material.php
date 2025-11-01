@@ -136,26 +136,20 @@ foreach ($transaction['details'] as $detail) {
                                 <button type="button" class="btn btn-sm btn-success">Material delivery in process</button>
                                 <a href="<?= route("dashboard.transactions.download_sj_mo", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
                                 <?php if(user_permission('transactions.approve')): ?>
-                                    <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
-                                        <button type="submit" class="btn btn-sm btn-primary" id="btn-confirm-receive" onclick="return confirm('Confirm material order received?')">
-                                            <i class="fa fa-plus"></i> Confirm Material Received
-                                        </button>
-                                    </form>
+                                    <button type="button" class="btn btn-sm btn-primary" id="btn-confirm-receive" data-toggle="modal" data-target="#finishTransactionModal">
+                                        <i class="fa fa-plus"></i> Confirm Material Received
+                                    </button>
                                 <?php endif ?>
                             <?php endif ?>
 
-                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] != 3)): ?>
-                                <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <input type="hidden" value="1" name="nullable">
-                                    <button type="submit" class="btn btn-sm btn-primary" id="btn-confirm-receive" onclick="return confirm('End transaction?')">
-                                        <i class="fa fa-plus"></i> End Transaction
-                                    </button>
-                                </form>
-                                
+                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] != 3) && user_permission('transactions.create')): ?>
+                                <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#endTransactionModal">
+                                    <i class="fa fa-plus"></i> End Transaction
+                                </button>
                             <?php endif ?>
                             
                             
-                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] == 3)): ?>
+                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] == 3) && user_permission('transactions.create')): ?>
                                 <button type="button" class="btn btn-sm btn-warning">Finished</button>
                             <?php endif ?>
                             
@@ -278,6 +272,49 @@ foreach ($transaction['details'] as $detail) {
                         </table>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="finishTransactionModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addMaterialModalLabel">Add New Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body text-right">
+                <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
+                    <input type="datetime-local" name="finished_irc_at" class="form-control" value="<?= date("Y-m-d H:i:s") ?>">
+                    <button type="submit" class="btn btn-sm btn-primary mt-2" id="btn-confirm-receive" onclick="return confirm('Confirm material order received?')">
+                        <i class="fa fa-plus"></i> Confirm Material Received
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="endTransactionModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addMaterialModalLabel">Add New Material</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body text-right">
+                <form action="<?= route('transactions.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
+                    <input type="hidden" value="1" name="nullable">
+                    <input type="datetime-local" name="finished_irc_at" class="form-control" value="<?= date("Y-m-d H:i:s") ?>">
+                    <button type="submit" class="btn btn-sm btn-primary mt-2" id="btn-confirm-receive" onclick="return confirm('End transaction?')">
+                        <i class="fa fa-plus"></i> End Transaction
+                    </button>
+                </form>
             </div>
         </div>
     </div>
