@@ -131,7 +131,7 @@
                                                 </button>
                                             <?php endif; ?>
                                             
-                                            <?php if ($retur['status'] === 'approved' && user_permission('retur.process')): ?>
+                                            <?php if ($retur['status'] === 'approved'): ?>
                                                 <!-- $retur['retur_type'] === 'delivery' &&  -->
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="window.open('<?= route_to('dashboard.transactions.retur-po-gr', $retur['id']) ?>')" 
