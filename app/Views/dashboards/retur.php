@@ -150,6 +150,14 @@
 
                                             <?php if ($retur['status'] === 'pending' && user_permission('retur.process')): ?>
                                                 <button type="button" class="btn btn-link btn-success btn-sm" 
+                                                        onclick="confirmRetur(<?= $retur['id'] ?>, '<?= esc($retur['code']) ?>')" 
+                                                        title="Confirm Retur">
+                                                    <i class="fa fa-check"></i>
+                                                </button>
+                                            <?php endif; ?>
+
+                                            <?php if ($retur['status'] === 'confirmed' && user_permission('retur.approve')): ?>
+                                                <button type="button" class="btn btn-link btn-success btn-sm" 
                                                         onclick="approveRetur(<?= $retur['id'] ?>, '<?= esc($retur['code']) ?>')" 
                                                         title="Approve Retur">
                                                     <i class="fa fa-check"></i>
@@ -301,6 +309,27 @@
     </div>
 </div>
 
+<div class="modal fade" id="approve" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Retur</h5>
+                <button type="button" class="close" data-dismiss="modal">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to confirm retur <strong id="confirmReturCode"></strong>?</p>
+                <p class="text-info">This will update the stock accordingly.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <a href="#" id="completeConfirmBtn" class="btn btn-success">Confirm</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="approveReturModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
@@ -312,11 +341,10 @@
             </div>
             <div class="modal-body">
                 <p>Are you sure you want to approve retur <strong id="approveReturCode"></strong>?</p>
-                <p class="text-info">This will update the stock accordingly.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmApproveBtn" class="btn btn-success">Approve</a>
+                <a href="#" id="completeApproveBtn" class="btn btn-success">Approve</a>
             </div>
         </div>
     </div>
@@ -757,9 +785,15 @@ function printInvoice() {
     }, 250);
 }
 
+function confirmRetur(id, code) {
+    $('#confirmReturCode').text(code);
+    $('#completeConfirmBtn').attr('href', '<?= base_url('retur/confirm') ?>/' + id);
+    $('#approve').modal('show');
+}
+
 function approveRetur(id, code) {
     $('#approveReturCode').text(code);
-    $('#confirmApproveBtn').attr('href', '<?= base_url('retur/approve') ?>/' + id);
+    $('#completeApproveBtn').attr('href', '<?= base_url('retur/approve') ?>/' + id);
     $('#approveReturModal').modal('show');
 }
 
