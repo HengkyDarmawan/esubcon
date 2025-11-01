@@ -297,6 +297,19 @@ class Retur extends BaseController
         }
     }
 
+    public function confirm($id)
+    {
+        $result = $this->returModel->confirmRetur($id);
+
+        if ($result['success']) {
+            return redirect()->to(route_to('dashboard.retur'))
+                ->with('success', $result['message']);
+        } else {
+            return redirect()->back()
+                ->with('error', $result['message']);
+        }
+    }
+    
     public function approve($id)
     {
         $result = $this->returModel->approveRetur($id);

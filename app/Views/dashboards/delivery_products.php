@@ -133,11 +133,13 @@
                                                     data-toggle="tooltip" title="View Details">
                                                 <i class="fa fa-eye"></i>
                                             </button>
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="window.open('<?= route_to('dashboard.transactions.delivery-sj', $delivery['id']) ?>')" 
-                                                    data-toggle="tooltip" title="SJ Delivery">
-                                                <i class="fa fa-file-invoice"></i>
-                                            </button>
+                                            <?php if ($delivery['status'] != 'confirm'): ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="window.open('<?= route_to('dashboard.transactions.delivery-sj', $delivery['id']) ?>')" 
+                                                        data-toggle="tooltip" title="SJ Delivery">
+                                                    <i class="fa fa-file-invoice"></i>
+                                                </button>
+                                            <?php endif; ?>
                                             
                                             <?php if ($delivery['status'] === 'confirm' && user_permission('deliveryproducts.process')): ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 

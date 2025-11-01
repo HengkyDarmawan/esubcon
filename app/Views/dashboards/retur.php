@@ -122,13 +122,17 @@
                                                     title="View Invoice">
                                                 <i class="fa fa-file-invoice"></i>
                                             </button>
-                                            <button type="button" class="btn btn-link btn-primary btn-lg" 
+
+                                            <?php if ($retur['status'] === 'confirmed'): ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                     onclick="window.open('<?= route_to('dashboard.transactions.retur-sj', $retur['retur_type'], $retur['id']) ?>')" 
                                                     data-toggle="tooltip" title="SJ Retur">
-                                                <i class="fa fa-file-invoice"></i>
-                                            </button>
+                                                    <i class="fa fa-file-invoice"></i>
+                                                </button>
+                                            <?php endif; ?>
                                             
-                                            <?php if ($retur['retur_type'] === 'delivery' && $retur['status'] === 'approved' && user_permission('retur.process')): ?>
+                                            <?php if ($retur['status'] === 'approved' && user_permission('retur.process')): ?>
+                                                <!-- $retur['retur_type'] === 'delivery' &&  -->
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="window.open('<?= route_to('dashboard.transactions.retur-po-gr', $retur['id']) ?>')" 
                                                         data-toggle="tooltip" title="PO GR Retur">

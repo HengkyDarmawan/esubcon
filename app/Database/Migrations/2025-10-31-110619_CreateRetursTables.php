@@ -43,7 +43,7 @@ class CreateRetursTables extends Migration
                 'type'       => 'VARCHAR',
                 'constraint' => 50,
                 'default'    => 'pending',
-                'comment'    => "Enum: pending, approved, rejected",
+                'comment'    => "Enum: pending, approved, confirmed",
             ],
             'notes' => [
                 'type' => 'TEXT',

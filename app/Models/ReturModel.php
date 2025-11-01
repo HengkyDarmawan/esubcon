@@ -178,7 +178,7 @@ class ReturModel extends Model
         return $builder->orderBy('returs.id', 'DESC');
     }
 
-    public function approveRetur($id)
+    public function confirmRetur($id)
     {
         $retur = $this->getWithDetails($id);
 
@@ -189,10 +189,10 @@ class ReturModel extends Model
             ];
         }
 
-        if ($retur['status'] === 'approved') {
+        if ($retur['status'] === 'confirmed' || $retur['status'] === 'approved') {
             return [
                 'success' => false,
-                'message' => 'Retur sudah di-approve sebelumnya'
+                'message' => 'Retur sudah di-confirm sebelumnya'
             ];
         }
 
@@ -201,7 +201,7 @@ class ReturModel extends Model
 
         try {
             $this->update($id, [
-                'status' => 'approved',
+                'status' => 'confirmed',
                 'approved_by' => session()->get('user_id')
             ]);
 
@@ -260,6 +260,58 @@ class ReturModel extends Model
                     }
                 }
             }
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return [
+                    'success' => false,
+                    'message' => 'Gagal confirm retur'
+                ];
+            }
+
+            return [
+                'success' => true,
+                'message' => 'Retur berhasil di-confirm'
+            ];
+
+        } catch (\Exception $e) {
+            $db->transRollback();
+            log_message('error', 'Error confirm retur (id: ' . $id . '): ' . $e->getMessage());
+            
+            return [
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage()
+            ];
+        }
+    }
+
+    public function approveRetur($id)
+    {
+        $retur = $this->getWithDetails($id);
+
+        if (!$retur) {
+            return [
+                'success' => false,
+                'message' => 'Retur tidak ditemukan'
+            ];
+        }
+
+        if ($retur['status'] === 'approved') {
+            return [
+                'success' => false,
+                'message' => 'Retur sudah di-approve sebelumnya'
+            ];
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+
+        try {
+            $this->update($id, [
+                'status' => 'approved',
+                'approved_by' => session()->get('user_id')
+            ]);
 
             $db->transComplete();
 
