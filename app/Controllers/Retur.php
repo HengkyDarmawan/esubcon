@@ -143,6 +143,7 @@ class Retur extends BaseController
                     $originalProduct = $this->productModel->where('code', $secondProduct['code'])->where('subcon_id', $subconId)->where('is_active', true)->first();
                     $detailData['product_id'] = $originalProduct['id'];
                     $detailData['qty'] = $this->convertToBaseUnit($secondProduct['unit_id'], $originalProduct['unit_id'], $detail['qty']);
+                    $detailData['unit_id'] = $secondProduct['unit_id'];
                 }
 
                 $this->returDetailModel->insert($detailData);
