@@ -477,7 +477,7 @@ class Dashboard extends BaseController
     {
         $title = '- Schedule';
         $list_month = ["JANUARI",'FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMMBER'];
-        $month_year = $this->request->getGet('month_year') ?? null;
+        $month_year = $this->request->getGet('month_year') ?? date("Y-m");
 
         // ----
         $transaction_details = $this->transactionDetailModel->select('transaction_details.*, transaction_details.product_id as transaction_details_product_id, transactions.*, subcons.*')
