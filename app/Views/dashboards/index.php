@@ -3,7 +3,7 @@
 <?= $this->section('content') ?>
 <!-- Dashboard Admin  -->
 <?php if (session()->get('role') == 'admin'): ?>
-<div class="panel-header bg-primary-gradient">
+<!-- <div class="panel-header bg-primary-gradient">
     <div class="page-inner py-5">
         <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
             <div>
@@ -21,254 +21,45 @@
             </div>
         </div>
     </div>
-</div>
+</div> -->
 
-<div class="page-inner mt--5">
-    <div class="row mt--2">
-        <div class="col-md-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <div class="h1 fw-bold float-right" id="poChange">
-                        <?php echo $totalPO > $totalDelivery ? '+' . number_format((($totalPO - $totalDelivery) / max($totalDelivery, 1)) * 100, 1) . '%' : '0%'; ?>
-                    </div>
-                    <h2 class="mb-2" id="totalPO"><?= number_format($totalPO) ?></h2>
-                    <p>Total PO</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-dark bg-secondary-gradient">
-                <div class="card-body pb-0">
-                    <div class="h1 fw-bold float-right" id="deliveryChange">
-                        <?php echo $totalDelivery > 0 ? number_format((($totalDelivery / max($totalPO, 1)) * 100), 1) . '%' : '0%'; ?>
-                    </div>
-                    <h2 class="mb-2" id="totalDelivery"><?= number_format($totalDelivery) ?></h2>
-                    <p>Total Delivery</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="deliverySparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-dark bg-<?= $totalDifference >= 0 ? 'success' : 'danger' ?>">
-                <div class="card-body pb-0">
-                    <div class="h1 fw-bold float-right">
-                        <?= $totalDifference >= 0 ? '+' : '' ?><?= number_format($totalDifference) ?>
-                    </div>
-                    <h2 class="mb-2" id="totalDifference"><?= number_format(abs($totalDifference)) ?></h2>
-                    <p>Selisih (PO - Delivery)</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="differenceSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-dark bg-warning">
-                <div class="card-body pb-0">
-                    <div class="h1 fw-bold float-right"><?= count($lowStockMaterials) ?></div>
-                    <h2 class="mb-2"><?= number_format($totalMaterials) ?></h2>
-                    <p>Total Materials</p>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-primary bubble-shadow-small">
-                                <i class="fas fa-boxes"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Products</p>
-                                <h4 class="card-title"><?= number_format($totalProducts) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-info bubble-shadow-small">
-                                <i class="fas fa-industry"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Subcons</p>
-                                <h4 class="card-title"><?= number_format($totalSubcons) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-success bubble-shadow-small">
-                                <i class="fas fa-users"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Users</p>
-                                <h4 class="card-title"><?= number_format($totalUsers) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-secondary bubble-shadow-small">
-                                <i class="fas fa-cogs"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Services</p>
-                                <h4 class="card-title"><?= number_format($totalServices) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-head-row">
-                        <div class="card-title">Production Trend (PO vs Delivery)</div>
-                        <div class="card-tools">
-                            <a href="#" class="btn btn-info btn-border btn-round btn-sm mr-2">
-                                <span class="btn-label"><i class="fa fa-pencil"></i></span>
-                                Export
-                            </a>
-                            <a href="#" class="btn btn-info btn-border btn-round btn-sm">
-                                <span class="btn-label"><i class="fa fa-print"></i></span>
-                                Print
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="chart-container" style="min-height: 375px">
-                        <canvas id="productionTrendChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Low Stock Materials</div>
-                    <div class="card-category">Critical Inventory Levels</div>
-                </div>
-                <div class="card-body pb-0">
-                    <?php if (!empty($lowStockMaterials)): ?>
-                        <?php foreach ($lowStockMaterials as $material): ?>
-                        <div class="d-flex mb-3">
-                            <div class="avatar">
-                                <span class="avatar-title rounded-circle border border-white bg-danger">!</span>
-                            </div>
-                            <div class="flex-1 ml-3 pt-1">
-                                <h6 class="text-uppercase fw-bold mb-1">
-                                    <?= esc($material['name']) ?>
-                                    <span class="text-danger pl-3"><?= $material['quantity'] ?> <?= esc($material['unit_name']) ?></span>
-                                </h6>
-                                <span class="text-muted">Stock Level: Critical</span>
-                            </div>
-                        </div>
-                        <div class="separator-dashed"></div>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <div class="text-center py-4">
-                            <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
-                            <p class="text-muted">All materials have sufficient stock</p>
-                        </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Material Stock Levels</div>
-                    <div class="card-category">Inventory by Material Type</div>
-                </div>
-                <div class="card-body">
-                    <div class="chart-container" style="min-height: 400px">
-                        <canvas id="materialStockChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Top Products</div>
-                    <div class="card-category">By BOM Complexity</div>
-                </div>
-                <div class="card-body pb-0">
-                    <?php foreach ($topProducts as $index => $product): ?>
-                    <div class="d-flex mb-3">
-                        <div class="avatar avatar-online">
-                            <span class="avatar-title rounded-circle border border-white bg-primary"><?= $index + 1 ?></span>
-                        </div>
-                        <div class="flex-1 ml-3 pt-1">
-                            <h6 class="text-uppercase fw-bold mb-1">
-                                <?= esc($product['name']) ?>
-                                <span class="text-info pl-3"><?= esc($product['code']) ?></span>
-                            </h6>
-                            <span class="text-muted"><?= $product['complexity_score'] ?> materials in BOM</span>
-                        </div>
-                    </div>
-                    <?php if ($index < count($topProducts) - 1): ?>
-                    <div class="separator-dashed"></div>
-                    <?php endif; ?>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-
+<div class="page-inner mt-4">
     <div class="row">
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="card-title">Stock Distribution</div>
+                    <div class="card-title">Graphic Delivery vs OTS</div>
                 </div>
                 <div class="card-body">
-                    <div class="chart-container" style="min-height: 300px">
-                        <canvas id="stockDistributionChart"></canvas>
-                    </div>
+                    <canvas id="adminChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard Admin Checkup  -->
+<?php elseif (session()->get('role') == 'admin_checkup2' || session()->get('role') == 'admin_checkup3'): ?>
+
+<div class="page-inner mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Graphic Production per Day</div>
+                </div>
+                <div class="card-body">
+                    <canvas id="checkupChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Graphic Production vs Delivery vs OTS</div>
+                </div>
+                <div class="card-body">
+                    <canvas id="checkup2Chart"></canvas>
                 </div>
             </div>
         </div>
@@ -277,153 +68,24 @@
 
 <!-- Dashboard Penjahit  -->
 <?php elseif (session()->get('role') == 'penjahit'): ?>
-<div class="panel-header bg-primary-gradient">
-    <div class="page-inner py-5">
-        <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
-            <div>
-                <h2 class="text-white pb-2 fw-bold">Dashboard</h2>
-                <h5 class="text-white op-7 mb-2">Welcome to your dashboard, <b><?php echo session()->get('username'); ?>!</b></h5>
-            </div>
-            <div class="ml-md-auto py-2 py-md-0">
-                <div class="btn-group" role="group">
-                    <input type="date" id="dateFrom" class="form-control form-control-sm" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
-                    <input type="date" id="dateTo" class="form-control form-control-sm" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
-                    <button class="btn btn-secondary btn-sm" onclick="updateDashboard()">
-                        <i class="fa fa-refresh"></i> Update
-                    </button>
+
+<div class="page-inner mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Graphic Production vs Delivery vs OTS</div>
+                </div>
+                <div class="card-body">
+                    <canvas id="penjahitChart"></canvas>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<div class="page-inner mt--5">
-
-    <div class="row">
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-primary bubble-shadow-small">
-                                <i class="fas fa-boxes"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Products</p>
-                                <h4 class="card-title"><?= number_format($totalProducts) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-secondary bubble-shadow-small">
-                                <i class="fas fa-cogs"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Services</p>
-                                <h4 class="card-title"><?= number_format($totalServices) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card card-stats card-dark bg-secondary-gradient card-round">
-                <div class="card-body">
-                    <div class="row align-items-center">
-                        <div class="col-icon">
-                            <div class="icon-big text-center icon-secondary bubble-shadow-small">
-                                <i class="fas fa-cogs"></i>
-                            </div>
-                        </div>
-                        <div class="col col-stats ml-3 ml-sm-0">
-                            <div class="numbers">
-                                <p class="card-category">Material</p>
-                                <h4 class="card-title"><?= number_format($totalServices) ?></h4>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="row">
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-head-row">
-                        <div class="card-title">Product</div>
-                        <div class="card-tools">
-                            <a href="#" class="btn btn-info btn-border btn-round btn-sm mr-2">
-                                <span class="btn-label"><i class="fa fa-pencil"></i></span>
-                                Export
-                            </a>
-                            <a href="#" class="btn btn-info btn-border btn-round btn-sm">
-                                <span class="btn-label"><i class="fa fa-print"></i></span>
-                                Print
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="chart-container" style="min-height: 375px">
-                        <canvas id="productionTrendChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-head-row">
-                        <div class="card-title">Service</div>
-                        <div class="card-tools">
-                            <a href="#" class="btn btn-info btn-border btn-round btn-sm mr-2">
-                                <span class="btn-label"><i class="fa fa-pencil"></i></span>
-                                Export
-                            </a>
-                            <a href="#" class="btn btn-info btn-border btn-round btn-sm">
-                                <span class="btn-label"><i class="fa fa-print"></i></span>
-                                Print
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <div class="chart-container" style="min-height: 375px">
-                        <canvas id="serviceTrendChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Material</div>
-                    <div class="card-category">Inventory by Material Type</div>
-                </div>
-                <div class="card-body">
-                    <div class="chart-container" style="min-height: 400px">
-                        <canvas id="materialStockChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 <?php endif ?>
+
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
@@ -582,319 +244,219 @@
 
 <?= $this->section('scripts') ?>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<?php if (session()->get('role') == 'admin'): ?>
 <script>
-    const dashboardData = {
-        productionTrend: <?= json_encode($productionTrend) ?>,
-        materialStock: <?= json_encode($materialStockChart) ?>,
-        stockByProduct: <?= json_encode($stockByProduct) ?>
-    };
+    const ctx = document.getElementById('adminChart').getContext('2d');
 
-    const productionCtx = document.getElementById('productionTrendChart').getContext('2d');
-    new Chart(productionCtx, {
-        type: 'line',
-        data: {
-            labels: dashboardData.productionTrend.labels,
-            datasets: [{
-                label: 'Purchase Orders',
-                data: dashboardData.productionTrend.po,
-                borderColor: '#1f77b4',
-                backgroundColor: 'rgba(31, 119, 180, 0.1)',
-                tension: 0.4,
-                fill: true
-            }, {
-                label: 'Deliveries',
-                data: dashboardData.productionTrend.delivery,
-                borderColor: '#ff7f0e',
-                backgroundColor: 'rgba(255, 127, 14, 0.1)',
-                tension: 0.4,
-                fill: true
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        display: false
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    position: 'top',
-                },
-                tooltip: {
-                    mode: 'index',
-                    intersect: false,
-                }
-            }
-        }
-    });
-
-    const serviceCtx = document.getElementById('serviceTrendChart').getContext('2d');
-    new Chart(serviceCtx, {
-        type: 'line',
-        data: {
-            labels: dashboardData.productionTrend.labels,
-            datasets: [{
-                label: 'Purchase Orders',
-                data: dashboardData.productionTrend.po,
-                borderColor: '#1f77b4',
-                backgroundColor: 'rgba(31, 119, 180, 0.1)',
-                tension: 0.4,
-                fill: true
-            }, {
-                label: 'Deliveries',
-                data: dashboardData.productionTrend.delivery,
-                borderColor: '#ff7f0e',
-                backgroundColor: 'rgba(255, 127, 14, 0.1)',
-                tension: 0.4,
-                fill: true
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
-                    }
-                },
-                x: {
-                    grid: {
-                        display: false
-                    }
-                }
-            },
-            plugins: {
-                legend: {
-                    position: 'top',
-                },
-                tooltip: {
-                    mode: 'index',
-                    intersect: false,
-                }
-            }
-        }
-    });
-
-    const materialCtx = document.getElementById('materialStockChart').getContext('2d');
-    new Chart(materialCtx, {
+    const qtyChart = new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: dashboardData.materialStock.labels,
-            datasets: [{
-                label: 'Stock Quantity',
-                data: dashboardData.materialStock.quantities,
-                backgroundColor: dashboardData.materialStock.colors,
-                borderWidth: 1,
-                borderRadius: 5
-            }]
+            labels: ['Company A', 'Company B', 'Company C'], // nama perusahaan
+            datasets: [
+                {
+                    label: 'Qty Delivery',
+                    data: [120, 90, 150],
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Qty OTS',
+                    data: [80, 60, 110],
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }
+            ]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false,
             scales: {
                 y: {
                     beginAtZero: true,
-                    grid: {
-                        color: 'rgba(0,0,0,0.1)'
+                    title: {
+                        display: true,
+                        text: 'Quantity'
                     }
                 },
                 x: {
-                    grid: {
-                        display: false
-                    },
-                    ticks: {
-                        maxRotation: 45
+                    title: {
+                        display: true,
+                        text: 'Company'
                     }
                 }
             },
             plugins: {
-                legend: {
-                    display: false
+                title: {
+                    display: true,
+                    text: 'Qty per Company'
                 },
-                tooltip: {
-                    callbacks: {
-                        afterLabel: function(context) {
-                            let value = context.parsed.y;
-                            if (value < 20) return 'Status: Critical Stock';
-                            if (value < 50) return 'Status: Low Stock';
-                            if (value < 100) return 'Status: Medium Stock';
-                            return 'Status: Good Stock';
-                        }
-                    }
+                legend: {
+                    position: 'top'
                 }
             }
         }
     });
+</script>
+<?php elseif (session()->get('role') == 'admin_checkup2' || session()->get('role') == 'admin_checkup3'): ?>
+<script>
+    const ctx3 = document.getElementById('checkupChart').getContext('2d');
 
-    const stockDistCtx = document.getElementById('stockDistributionChart').getContext('2d');
-    const stockCategories = {
-        'Critical (< 20)': dashboardData.materialStock.quantities.filter(q => q < 20).length,
-        'Low (20-49)': dashboardData.materialStock.quantities.filter(q => q >= 20 && q < 50).length,
-        'Medium (50-99)': dashboardData.materialStock.quantities.filter(q => q >= 50 && q < 100).length,
-        'Good (100+)': dashboardData.materialStock.quantities.filter(q => q >= 100).length
-    };
-
-    new Chart(stockDistCtx, {
-        type: 'doughnut',
+    new Chart(ctx3, {
+        type: 'bar',
         data: {
-            labels: Object.keys(stockCategories),
+            labels: Array.from({length: 30}, (_, i) => i + 1), // 1-30
             datasets: [{
-                data: Object.values(stockCategories),
-                backgroundColor: ['#e74c3c', '#f39c12', '#f1c40f', '#2ecc71'],
-                borderWidth: 2,
-                borderColor: '#fff'
+                label: 'Total Production',
+                data: [
+                    120, 130, 110, 150, 170, 160, 180, 190, 175, 165,
+                    200, 210, 195, 220, 230, 240, 250, 235, 225, 215,
+                    210, 220, 230, 240, 250, 260, 270, 265, 255, 250
+                ],
+                borderColor: 'rgba(75, 192, 192, 1)',
+                backgroundColor: 'rgba(75, 192, 192, 0.3)',
+                tension: 0.3,
+                fill: true,
+                pointRadius: 4,
+                pointBackgroundColor: 'rgba(75, 192, 192, 1)'
             }]
         },
         options: {
             responsive: true,
-            maintainAspectRatio: false,
             plugins: {
-                legend: {
-                    position: 'bottom'
-                }
-            }
-        }
-    });
-
-    function createSparkline(canvasId, data, color) {
-        const ctx = document.getElementById(canvasId);
-        if (ctx) {
-            new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: Array.from({length: data.length}, (_, i) => i),
-                    datasets: [{
-                        data: data,
-                        borderColor: color,
-                        borderWidth: 2,
-                        fill: false,
-                        pointRadius: 0
-                    }]
+                title: {
+                    display: true,
+                    text: 'Total '
                 },
-                options: {
-                    responsive: false,
-                    scales: {
-                        x: { display: false },
-                        y: { display: false }
-                    },
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    elements: {
-                        line: {
-                            tension: 0.4
-                        }
+                legend: {
+                    display: true,
+                    position: 'top'
+                }
+            },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Day'
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Qty Produced'
                     }
                 }
-            });
-        }
-    }
-
-    createSparkline('poSparkline', [20, 25, 30, 28, 35, 32, <?= $totalPO ?>], 'rgba(255,255,255,0.8)');
-    createSparkline('deliverySparkline', [18, 22, 27, 25, 30, 29, <?= $totalDelivery ?>], 'rgba(255,255,255,0.8)');
-    createSparkline('differenceSparkline', [2, 3, 3, 3, 5, 3, <?= abs($totalDifference) ?>], 'rgba(255,255,255,0.8)');
-
-    function updateDashboard() {
-        const dateFrom = document.getElementById('dateFrom').value;
-        const dateTo = document.getElementById('dateTo').value;
-        
-        if (!dateFrom || !dateTo) {
-            alert('Please select both dates');
-            return;
-        }
-        
-        if (new Date(dateFrom) > new Date(dateTo)) {
-            alert('From date must be earlier than To date');
-            return;
-        }
-        
-        const updateBtn = event.target;
-        const originalText = updateBtn.innerHTML;
-        updateBtn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Loading...';
-        updateBtn.disabled = true;
-        
-        fetch(`/dashboard/data?date_from=${dateFrom}&date_to=${dateTo}`)
-            .then(response => response.json())
-            .then(data => {
-                document.getElementById('totalPO').textContent = new Intl.NumberFormat().format(data.totalPO);
-                document.getElementById('totalDelivery').textContent = new Intl.NumberFormat().format(data.totalDelivery);
-                document.getElementById('totalDifference').textContent = new Intl.NumberFormat().format(Math.abs(data.totalDifference));
-                
-                const poChange = data.totalPO > data.totalDelivery ? 
-                    '+' + (((data.totalPO - data.totalDelivery) / Math.max(data.totalDelivery, 1)) * 100).toFixed(1) + '%' : 
-                    '0%';
-                document.getElementById('poChange').textContent = poChange;
-                
-                const deliveryChange = data.totalDelivery > 0 ? 
-                    ((data.totalDelivery / Math.max(data.totalPO, 1)) * 100).toFixed(1) + '%' : 
-                    '0%';
-                document.getElementById('deliveryChange').textContent = deliveryChange;
-                
-                updateBtn.innerHTML = originalText;
-                updateBtn.disabled = false;
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Failed to update dashboard data');
-                updateBtn.innerHTML = originalText;
-                updateBtn.disabled = false;
-            });
-    }
-
-    setInterval(function() {
-        updateDashboard();
-    }, 300000);
-
-    document.addEventListener('DOMContentLoaded', function() {
-        const cards = document.querySelectorAll('.card');
-        cards.forEach(card => {
-            card.addEventListener('mouseenter', function() {
-                this.style.transform = 'translateY(-2px)';
-                this.style.transition = 'transform 0.2s ease';
-            });
-            
-            card.addEventListener('mouseleave', function() {
-                this.style.transform = 'translateY(0)';
-            });
-        });
-        
-        document.querySelectorAll('[href="#"]').forEach(btn => {
-            if (btn.textContent.includes('Export')) {
-                btn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    alert('Export functionality can be implemented here');
-                });
             }
-            
-            if (btn.textContent.includes('Print')) {
-                btn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    window.print();
-                });
-            }
-        });
+        }
     });
 
-    function formatNumber(num) {
-        return new Intl.NumberFormat().format(num);
-    }
+    const ctx4 = document.getElementById('checkup2Chart').getContext('2d');
 
-    window.addEventListener('resize', function() {
-        Chart.helpers.each(Chart.instances, function(instance) {
-            instance.resize();
-        });
+    new Chart(ctx4, {
+        type: 'bar',
+        data: {
+            labels: ['Yongan', 'Kwangjin', 'Donghwa', 'Hana', 'Samhwa'], // daftar vendor
+            datasets: [
+                {
+                    label: 'Production',
+                    data: [320, 280, 300, 270, 260],
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
+                },
+                {
+                    label: 'Delivery',
+                    data: [290, 250, 280, 240, 230],
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                },
+                {
+                    label: 'OTS',
+                    data: [30, 20, 25, 15, 10],
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Qty per Vendor '
+                },
+                legend: {
+                    position: 'top'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Quantity'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Vendor'
+                    }
+                }
+            }
+        }
     });
 </script>
+<?php elseif (session()->get('role') == 'penjahit'): ?>
+<script>
+    const ctx2 = document.getElementById('penjahitChart').getContext('2d');
+
+    new Chart(ctx2, {
+        type: 'bar',
+        data: {
+            labels: [
+                'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+            ],
+            datasets: [
+                {
+                    label: 'Production',
+                    data: [200, 180, 210, 250, 300, 280, 270, 260, 310, 320, 290, 300],
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
+                },
+                {
+                    label: 'Delivery',
+                    data: [150, 130, 160, 200, 240, 230, 220, 210, 250, 260, 240, 250],
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                },
+                {
+                    label: 'OTS',
+                    data: [50, 40, 60, 70, 90, 85, 80, 75, 100, 110, 95, 100],
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Qty per Month (2025)'
+                },
+                legend: {
+                    position: 'top'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: { display: true, text: 'Quantity' }
+                },
+                x: {
+                    title: { display: true, text: 'Month' }
+                }
+            }
+        }
+    });
+
+</script>
+<?php endif ?>
+    
 <?= $this->endSection() ?>

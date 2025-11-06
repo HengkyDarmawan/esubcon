@@ -207,7 +207,6 @@
                             <th>Total Produksi</th>
                             <th>Total NG3</th>
                             <th>% NG3</th>
-                            <th>Status</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -247,7 +246,7 @@
                                     <td class="text-right">
                                         <span class="badge badge-warning"><?= number_format($ng3_percentage, 2) ?>%</span>
                                     </td>
-                                    <td>
+                                    <!-- <td>
                                         <?php if ($report['status'] == 'approved'): ?>
                                             <span class="badge badge-success">Approved</span>
                                         <?php elseif ($report['status'] == 'pending'): ?>
@@ -255,7 +254,7 @@
                                         <?php else: ?>
                                             <span class="badge badge-secondary"><?= esc($report['status'] ?? 'Draft') ?></span>
                                         <?php endif; ?>
-                                    </td>
+                                    </td> -->
                                     <td>
                                         <a href="<?= route_to('reports.detail', $report['id']) ?>" 
                                            class="btn btn-sm btn-info" title="Detail">
