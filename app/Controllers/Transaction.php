@@ -181,13 +181,29 @@ class Transaction extends BaseController
             $details = $deliveryDetailModel
                 ->where('delivery_product_id', $deliveryId)
                 ->findAll();
+            $transaction = $this->transactionModel->where('id',$delivery['transaction_id'])->get()->getRowArray();
+            $subcon = $this->subconModel->where('id',$transaction['subcon_id'])->get()->getRowArray();
+
+            $delivery['subcon_name'] = $subcon['name'];
+            $delivery['subcon_address'] = $subcon['address'];
+            $delivery['subcon_phone'] = $subcon['phone'];
             
             foreach ($details as &$detail) {
                 $product = $secondProductModel->find($detail['product_id']);
+                $product_ori = $this->productModel->where('code', $product['code'])->where('subcon_id',$transaction['subcon_id'])->get()->getRowArray();
+
                 $data_pricelist = $this->pricelistModel
-                ->where('product_id',$detail['product_id'])
+                ->where('product_id',$product_ori['id'])
+                ->where('subcon_id',$transaction['subcon_id'])
+                ->where('start_date <=',$delivery['created_at'])
+                ->where('end_date >=',$delivery['created_at'])
                 ->get()->getRowArray();
-                $detail['pricelist'] = $data_pricelist;
+                // echo json_encode($product_ori);die;
+
+                $detail['price'] = 0;
+                if ($product_ori['unit_id'] == $product['unit_id']) {
+                    $detail['price'] = $data_pricelist['grand_total_price_per_pcs'];
+                }
                 
                 if ($product) {
                     $detail['product_code'] = $product['code'];

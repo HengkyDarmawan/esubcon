@@ -260,10 +260,10 @@
                                            class="btn btn-sm btn-info" title="Detail">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        <a href="<?= route_to('reports.print.detail', $report['id']) ?>" 
+                                        <!-- <a href="<?= route_to('reports.print.detail', $report['id']) ?>" 
                                            class="btn btn-sm btn-primary" title="Print" target="_blank">
                                             <i class="fas fa-print"></i>
-                                        </a>
+                                        </a> -->
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

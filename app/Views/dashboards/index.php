@@ -246,26 +246,39 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
 <?php if (session()->get('role') == 'admin'): ?>
 <script>
-    const ctx = document.getElementById('adminChart').getContext('2d');
 
+    data_production = []
+    data_delivery = []
+    data_ots = []
+    labels = []
+
+    <?php foreach ($adminChart as $key => $value): ?>
+        data_production.push("<?= $value['production'] ?>")
+        data_delivery.push("<?= $value['delivery'] ?>")
+        data_ots.push("<?= $value['ots'] ?>")
+        labels.push("<?= $value['month'] ?>")
+    <?php endforeach ?>
+
+    const ctx = document.getElementById('adminChart').getContext('2d');
     const qtyChart = new Chart(ctx, {
         type: 'bar',
         data: {
-            labels: ['Company A', 'Company B', 'Company C'], // nama perusahaan
+            labels: labels,
             datasets: [
                 {
-                    label: 'Qty Delivery',
-                    data: [120, 90, 150],
-                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
-                    borderColor: 'rgba(54, 162, 235, 1)',
-                    borderWidth: 1
+                    label: 'Production',
+                    data: data_production,
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
                 },
                 {
-                    label: 'Qty OTS',
-                    data: [80, 60, 110],
-                    backgroundColor: 'rgba(255, 99, 132, 0.7)',
-                    borderColor: 'rgba(255, 99, 132, 1)',
-                    borderWidth: 1
+                    label: 'Delivery',
+                    data: data_delivery,
+                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
+                },
+                {
+                    label: 'OTS',
+                    data: data_ots,
+                    backgroundColor: 'rgba(255, 99, 132, 0.7)'
                 }
             ]
         },
@@ -300,19 +313,22 @@
 </script>
 <?php elseif (session()->get('role') == 'admin_checkup2' || session()->get('role') == 'admin_checkup3'): ?>
 <script>
-    const ctx3 = document.getElementById('checkupChart').getContext('2d');
+    data_production = []
+    labels = []
 
+    <?php foreach ($checkupChart as $key => $value): ?>
+        data_production.push("<?= $value['production'] ?>")
+        labels.push("<?= $value['month'] ?>")
+    <?php endforeach ?>
+
+    const ctx3 = document.getElementById('checkupChart').getContext('2d');
     new Chart(ctx3, {
         type: 'bar',
         data: {
-            labels: Array.from({length: 30}, (_, i) => i + 1), // 1-30
+            labels: labels,
             datasets: [{
                 label: 'Total Production',
-                data: [
-                    120, 130, 110, 150, 170, 160, 180, 190, 175, 165,
-                    200, 210, 195, 220, 230, 240, 250, 235, 225, 215,
-                    210, 220, 230, 240, 250, 260, 270, 265, 255, 250
-                ],
+                data: data_production,
                 borderColor: 'rgba(75, 192, 192, 1)',
                 backgroundColor: 'rgba(75, 192, 192, 0.3)',
                 tension: 0.3,
@@ -351,26 +367,38 @@
         }
     });
 
-    const ctx4 = document.getElementById('checkup2Chart').getContext('2d');
 
+    data_production = []
+    data_delivery = []
+    data_ots = []
+    labels = []
+
+    <?php foreach ($checkup2Chart as $key => $value): ?>
+        data_production.push("<?= $value['production'] ?>")
+        data_delivery.push("<?= $value['delivery'] ?>")
+        data_ots.push("<?= $value['ots'] ?>")
+        labels.push("<?= $value['month'] ?>")
+    <?php endforeach ?>
+
+    const ctx4 = document.getElementById('checkup2Chart').getContext('2d');
     new Chart(ctx4, {
         type: 'bar',
         data: {
-            labels: ['Yongan', 'Kwangjin', 'Donghwa', 'Hana', 'Samhwa'], // daftar vendor
+            labels: labels,
             datasets: [
                 {
                     label: 'Production',
-                    data: [320, 280, 300, 270, 260],
+                    data: data_production,
                     backgroundColor: 'rgba(75, 192, 192, 0.7)'
                 },
                 {
                     label: 'Delivery',
-                    data: [290, 250, 280, 240, 230],
+                    data: data_delivery,
                     backgroundColor: 'rgba(54, 162, 235, 0.7)'
                 },
                 {
                     label: 'OTS',
-                    data: [30, 20, 25, 15, 10],
+                    data: data_ots,
                     backgroundColor: 'rgba(255, 99, 132, 0.7)'
                 }
             ]
@@ -406,29 +434,37 @@
 </script>
 <?php elseif (session()->get('role') == 'penjahit'): ?>
 <script>
-    const ctx2 = document.getElementById('penjahitChart').getContext('2d');
+    let data_production = []
+    let data_delivery = []
+    let data_ots = []
+    let labels = []
 
+    <?php foreach ($penjahitChart as $key => $value): ?>
+        data_production.push("<?= $value['production'] ?>")
+        data_delivery.push("<?= $value['delivery'] ?>")
+        data_ots.push("<?= $value['ots'] ?>")
+        labels.push("<?= $value['month'] ?>")
+    <?php endforeach ?>
+
+    const ctx2 = document.getElementById('penjahitChart').getContext('2d');
     new Chart(ctx2, {
         type: 'bar',
         data: {
-            labels: [
-                'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-            ],
+            labels: labels,
             datasets: [
                 {
                     label: 'Production',
-                    data: [200, 180, 210, 250, 300, 280, 270, 260, 310, 320, 290, 300],
+                    data: data_production,
                     backgroundColor: 'rgba(75, 192, 192, 0.7)'
                 },
                 {
                     label: 'Delivery',
-                    data: [150, 130, 160, 200, 240, 230, 220, 210, 250, 260, 240, 250],
+                    data: data_delivery,
                     backgroundColor: 'rgba(54, 162, 235, 0.7)'
                 },
                 {
                     label: 'OTS',
-                    data: [50, 40, 60, 70, 90, 85, 80, 75, 100, 110, 95, 100],
+                    data: data_ots,
                     backgroundColor: 'rgba(255, 99, 132, 0.7)'
                 }
             ]
@@ -438,7 +474,7 @@
             plugins: {
                 title: {
                     display: true,
-                    text: 'Qty per Month (2025)'
+                    text: 'Qty per Month (<?= date("Y") ?>)'
                 },
                 legend: {
                     position: 'top'
@@ -455,7 +491,6 @@
             }
         }
     });
-
 </script>
 <?php endif ?>
     
