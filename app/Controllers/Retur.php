@@ -123,6 +123,8 @@ class Retur extends BaseController
                 throw new \Exception('Details cannot be empty');
             }
 
+            // dd($details);
+
             foreach ($details as $detail) {
                 if ($detail['qty'] <= 0) {
                     continue;
@@ -350,7 +352,7 @@ class Retur extends BaseController
                     foreach ($detail['boms'] as $bom) {
                         $materials[] = [
                             'material_id' => $bom['material_id'],
-                            'material_code' => $bom['material_code'],
+                            'material_code' => $bom['product_code'] . ' - ' . $bom['material_code'],
                             'material_name' => $bom['material_name'],
                             'unit_name' => $bom['unit_name'],
                             'quantity' => $bom['materials_quantity']
