@@ -59,13 +59,13 @@
                     <h4 class="card-title">Products List</h4>
                     <?php if (session()->get('role') == 'admin'): ?>
                         <form action="" class="row mt-2 ml-0">
-                            <select class="form-control col-sm-3" name="subcon_id">
+                            <select class="form-control col-sm-3 selectpicker" name="subcon_id" data-live-search="true" >
                                 <option value="">Pilih Subcon</option>
                                 <?php foreach ($subcons as $subcon): ?>
                                     <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
-                            <select class="form-control col-sm-3 ml-3" name="product_id">
+                            <select class="form-control col-sm-3 ml-3 selectpicker" name="product_id" data-live-search="true" >
                                 <option value="">Pilih Product</option>
                                 <?php foreach ($products as $product): ?>
                                     <option <?= $product['id'] == service('request')->getGet('product_id') ? 'selected' : '' ?> value="<?= $product['id'] ?>"><?= esc($product['name']) ?></option>
@@ -190,7 +190,7 @@
                         </div>
                         <div class="form-group">
                             <label for="unit_id">Unit</label>
-                            <select class="form-control" id="unit_id" name="unit_id" required>
+                            <select class="form-control selectpicker" data-live-search="true" id="unit_id" name="unit_id" required>
                                 <option value="">Select Unit</option>
                                 <?php foreach ($units as $unit): ?>
                                     <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
@@ -200,7 +200,7 @@
                         <?php if (session()->get('main') == 1): ?>
                             <div class="form-group">
                                 <label for="subcon_id">Subcon</label>
-                                <select class="form-control" id="subcon_id" name="subcon_id" required>
+                                <select class="form-control selectpicker" id="subcon_id" name="subcon_id" required data-live-search="true" >
                                     <option value="">Select Subcon</option>
                                     <?php foreach ($subcons as $subcon): ?>
                                         <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -210,7 +210,7 @@
                         <?php endif ?>
                         <div class="form-group">
                             <label for="is_active">Status</label>
-                            <select class="form-control" id="is_active" name="is_active" required>
+                            <select class="form-control selectpicker" id="is_active" name="is_active" required data-live-search="true" >
                                 <option value="1" selected>Active</option>
                                 <option value="0">Inactive</option>
                             </select>
@@ -248,7 +248,7 @@
                         </div>
                         <div class="form-group">
                             <label for="edit_unit_id">Unit</label>
-                            <select class="form-control" id="edit_unit_id" name="unit_id" required>
+                            <select class="form-control selectpicker" id="edit_unit_id" name="unit_id" required data-live-search="true" >
                                 <option value="">Select Unit</option>
                                 <?php foreach ($units as $unit): ?>
                                     <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
@@ -258,7 +258,7 @@
                         <?php if (session()->get('main') == 1): ?>
                         <div class="form-group">
                             <label for="edit_subcon_id">Subcon</label>
-                            <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
+                            <select class="form-control selectpicker" id="edit_subcon_id" name="subcon_id" required data-live-search="true" >
                                 <option value="">Select Subcon</option>
                                 <?php foreach ($subcons as $subcon): ?>
                                     <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -310,7 +310,13 @@
 
 <?= $this->endSection() ?>
 
+<?= $this->section('styles') ?>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+<?= $this->endSection() ?>
+
 <?= $this->section('scripts') ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <style>
 .tree-prefix {
     font-family: monospace;
@@ -362,8 +368,10 @@ function editProduct(id, code, name, unitId, isActive, subconId) {
     $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_unit_id').val(unitId);
+    $('#edit_unit_id').selectpicker('refresh');
     $('#edit_is_active').val(isActive ? '1' : '0');
     $('#edit_subcon_id').val(subconId);
+    $('#edit_subcon_id').selectpicker('refresh');
     $('#editProductForm').attr('action', '<?= route('products.update', 0) ?>/' + id);
     $('#editProductModal').modal('show');
 }

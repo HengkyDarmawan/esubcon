@@ -186,6 +186,7 @@ class Dashboard extends BaseController
     public function index()
     {
         $title = '- Dashboard';
+        $year = date("Y");
         
         $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
         $dateTo = $this->request->getGet('date_to') ?: date('Y-m-d');
@@ -197,19 +198,19 @@ class Dashboard extends BaseController
             $production = $this->checkupModel
                 ->select("SUM(total_production) as total_sum")
                 ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $delivery = $this->deliveryProductDetailModel
                 ->select("SUM(qty_received) as total_sum")
                 ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $ots = $this->checkupModel
                 ->select("SUM(total_production - total_ok3) as total_sum")
                 ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $penjahitChart[$value] = [
@@ -227,7 +228,7 @@ class Dashboard extends BaseController
             $production = $this->checkupModel
                 ->select("SUM(total_production) as total_sum")
                 ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $checkupChart[$value] = [
@@ -244,7 +245,7 @@ class Dashboard extends BaseController
                 ->select("SUM(checkups.total_production) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $delivery = $this->deliveryProductDetailModel
@@ -252,14 +253,14 @@ class Dashboard extends BaseController
                 ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
                 ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $ots = $this->checkupModel
                 ->select("SUM(checkups.total_production - checkups.total_ok3) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $checkup2Chart[$key] = [
@@ -278,7 +279,7 @@ class Dashboard extends BaseController
                 ->select("SUM(checkups.total_production) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $delivery = $this->deliveryProductDetailModel
@@ -286,14 +287,14 @@ class Dashboard extends BaseController
                 ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
                 ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $ots = $this->checkupModel
                 ->select("SUM(checkups.total_production - checkups.total_ok3) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = 2025", null, false)
+                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $adminChart[$key] = [
@@ -459,7 +460,7 @@ class Dashboard extends BaseController
     public function roles()
     {
         $title = '- Roles';
-        $roles = $this->roleModel->findAll();
+        $roles = $this->roleModel->orderBy('id', 'DESC')->findAll();
         
         return view('dashboards/roles', compact('title', 'roles'));
     }
@@ -479,7 +480,7 @@ class Dashboard extends BaseController
     public function menu()
     {
         $title = '- Menu Management';
-        $menus = $this->menuModel->findAll();
+        $menus = $this->menuModel->orderBy('id', 'DESC')->findAll();
         
         return view('dashboards/menus', compact('title', 'menus'));
     }
@@ -494,7 +495,7 @@ class Dashboard extends BaseController
             return redirect()->to(route('dashboard.menu'));
         }
 
-        $permissions = $this->permissionModel->where('menu_id', $menuId)->findAll();
+        $permissions = $this->permissionModel->where('menu_id', $menuId)->orderBy('id', 'DESC')->findAll();
         
         return view('dashboards/menu_permissions', compact('title', 'menu', 'permissions'));
     }
@@ -506,6 +507,7 @@ class Dashboard extends BaseController
         $roles = $this->roleModel->select('roles.*, COUNT(role_permissions.permission_id) as permissions_count')
                                 ->join('role_permissions', 'role_permissions.role_id = roles.id', 'left')
                                 ->groupBy('roles.id')
+                                ->orderBy('id', 'DESC')
                                 ->findAll();
         
         return view('dashboards/permissions', compact('title', 'roles'));
@@ -878,13 +880,13 @@ class Dashboard extends BaseController
                         ->join('units', 'units.id = materials.unit_id', 'left')
                         ->join('subcons', 'subcons.id = materials.subcon_id', 'left')
                         ->where('boms.product_id', $product['id'])
-                        ->orderBy('materials.name', 'ASC')
+                        ->orderBy('materials.id', 'DESC')
                         ->findAll();
         
         $materials = $this->materialModel->select('materials.*, units.name as unit_name, subcons.name as subcon_name')
                                 ->join('units', 'units.id = materials.unit_id', 'left')
                                 ->join('subcons', 'subcons.id = materials.subcon_id', 'left')
-                                ->orderBy('materials.name', 'ASC')
+                                ->orderBy('materials.id', 'DESC')
                                 ->findAll();
 
         return view('dashboards/product_boms', compact('title', 'product', 'boms', 'materials'));
@@ -1051,7 +1053,7 @@ class Dashboard extends BaseController
             $filters['date_from'] = $this->request->getGet('date_from');
         }
         
-        $builder = $deliveryProductModel->getList($filters);
+        $builder = $deliveryProductModel->orderBy('id', 'DESC')->getList($filters);
         $deliveryProducts = $builder->findAll();
         
         $transactions = $transactionModel
@@ -1061,7 +1063,7 @@ class Dashboard extends BaseController
             $subconId = session()->get('subcon_id');
             $transactions = $transactions->where('subcon_id', $subconId);
         }
-        $transactions = $transactions->orderBy('date', 'DESC')
+        $transactions = $transactions->orderBy('id', 'DESC')
             ->findAll();
         
         $data = [
@@ -1087,7 +1089,7 @@ class Dashboard extends BaseController
 
         $returQuery = $this->returModel->getList($filters);
         
-        $data['returs'] = $returQuery->findAll();
+        $data['returs'] = $returQuery->orderBy('id', 'DESC')->findAll();
 
         $data['transactions'] = $this->transactionModel
             ->select('transactions.id, transactions.code, transactions.name_sj, subcons.name as subcon_name')

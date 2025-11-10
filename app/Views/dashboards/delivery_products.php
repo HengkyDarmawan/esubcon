@@ -600,7 +600,6 @@ let originalRemainingQty = {};
 
 $(document).ready(function() {
     var table = $('#deliveryTable').DataTable({
-        order: [[0, 'desc']],
         columnDefs: [
             {
                 targets: 0,

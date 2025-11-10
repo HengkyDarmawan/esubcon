@@ -36,7 +36,7 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Completed Transactions</h4>
+                        <h4 class="card-title">Laporan</h4>
                     </div>
                 </div>
                 <div class="card-body">
@@ -520,7 +520,7 @@ function renderInvoiceService(data, transactionCode) {
         totalPrice += price_total;
     });
 
-    let ppn = 12*(11/12)*totalPrice;
+    let ppn = (12/100)*(11/12)*totalPrice;
         
     html += `
         <tr>

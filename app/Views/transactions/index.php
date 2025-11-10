@@ -8,16 +8,23 @@
                 <h2 class="text-white pb-2 fw-bold">Transactions Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage purchase order transactions</h5>
             </div>
-            <?php if (user_permission('transactions.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+            <div class="ml-md-auto py-2 py-md-0">
+                <?php if (user_permission('transactions.create')) { ?>
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#importModal">
                         <i class="fa fa-upload"></i> Import Excel
                     </button>
                     <a href="<?= base_url('files/Template-import.xlsx') ?>" class="btn btn-white btn-border btn-round">
                         <i class="fa fa-download"></i> Download Template
                     </a>
+                <?php } ?>
+                <div class="btn-group ml-2" role="group">
+                    <input type="date" id="dateFrom" class="form-control" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
+                    <input type="date" id="dateTo" class="form-control" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
+                    <button class="btn btn-secondary btn-sm" onclick="updateDashboard()">
+                        <i class="fa fa-refresh"></i> Update
+                    </button>
                 </div>
-            <?php } ?>
+            </div>
         </div>
     </div>
 </div>
@@ -356,19 +363,13 @@
 <script>
 $(document).ready(function() {
     var table = $('#transactionsTable').DataTable({
-        order: [[4, 'desc']],
+        order: [],
         columnDefs: [
             {
                 targets: 0,
                 orderable: false
-            },
-            {
-                targets: 6, 
-                type: 'num-fmt'
             }
-        ],
-        pageLength: 25,
-        lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]]
+        ]
     });
 
     table.on('order.dt search.dt draw.dt', function() {

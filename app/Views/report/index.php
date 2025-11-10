@@ -12,14 +12,14 @@
                 </ol>
             </nav>
         </div>
-        <div>
+        <!-- <div>
             <button type="button" class="btn btn-primary" onclick="printReport()">
                 <i class="fas fa-print"></i> Print
             </button>
             <button type="button" class="btn btn-success" onclick="exportReport()">
                 <i class="fas fa-file-excel"></i> Export
             </button>
-        </div>
+        </div> -->
     </div>
 
     <?php if (session()->getFlashdata('success')): ?>
@@ -275,6 +275,9 @@
     </div>
 </div>
 
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
 <script>
 function printReport() {
     const params = new URLSearchParams(window.location.search);
@@ -287,12 +290,14 @@ function exportReport() {
 }
 
 $(document).ready(function() {
-    $('#dataTable').DataTable({
-        "pageLength": 25,
-        "order": [[1, "desc"]],
-        "language": {
-            "url": "//cdn.datatables.net/plug-ins/1.10.24/i18n/Indonesian.json"
-        }
+    var table = $('#dataTable').DataTable({
+        order: [],
+        columnDefs: [
+            {
+                targets: 0,
+                orderable: false
+            }
+        ]
     });
 });
 </script>

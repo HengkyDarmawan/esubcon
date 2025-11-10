@@ -171,7 +171,7 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="material_id">Material</label>
-                        <select class="form-control" id="material_id" name="material_id" required>
+                        <select class="form-control selectpicker" data-live-search="true"  id="material_id" name="material_id" required>
                             <option value="">Select Material</option>
                             <?php foreach ($materials as $material): ?>
                                 <option value="<?= $material['id'] ?>" data-unit="<?= $material['unit_name'] ?>">
@@ -214,7 +214,7 @@
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="edit_material_id">Material</label>
-                        <select class="form-control" id="edit_material_id" name="material_id" required>
+                        <select class="form-control selectpicker" data-live-search="true"  id="edit_material_id" name="material_id" required>
                             <option value="">Select Material</option>
                             <?php foreach ($materials as $material): ?>
                                 <option value="<?= $material['id'] ?>" data-unit="<?= $material['unit_name'] ?>">
@@ -266,7 +266,13 @@
 </div>
 <?= $this->endSection() ?>
 
+<?= $this->section('styles') ?>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+<?= $this->endSection() ?>
+
 <?= $this->section('scripts') ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 $(document).ready(function() {
     var table = $('#bomsTable').DataTable({
@@ -303,6 +309,7 @@ $(document).ready(function() {
 
 function editBom(id, materialId, quantity) {
     $('#edit_material_id').val(materialId);
+    $('#edit_material_id').selectpicker('refresh');
     $('#edit_material_quantity').val(quantity);
     
     var selectedOption = $('#edit_material_id').find('option:selected');

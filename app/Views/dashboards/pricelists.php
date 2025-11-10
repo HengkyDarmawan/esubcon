@@ -156,7 +156,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="subcon_id">Subcon</label>
-                                <select class="form-control" id="subcon_id" name="subcon_id" required>
+                                <select class="form-control selectpicker" data-live-search="true"  id="subcon_id" name="subcon_id" required>
                                     <option value="">Select Subcon</option>
                                     <?php foreach ($subcons as $subcon): ?>
                                         <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -165,7 +165,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="product_id">Product/Service/Material</label>
-                                <select class="form-control" id="product_id" name="product_id">
+                                <select class="form-control selectpicker" data-live-search="true"  id="product_id" name="product_id">
                                     <option value="">Select Data</option>
 
                                     <?php foreach ($products as $product): ?>
@@ -262,7 +262,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="edit_subcon_id">Subcon</label>
-                                <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
+                                <select class="form-control selectpicker" data-live-search="true"  id="edit_subcon_id" name="subcon_id" required>
                                     <option value="">Select Subcon</option>
                                     <?php foreach ($subcons as $subcon): ?>
                                         <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -271,7 +271,7 @@
                             </div>
                             <div class="form-group">
                                 <label for="product_id">Product/Service/Material</label>
-                                <select class="form-control" id="edit_product_id" name="product_id">
+                                <select class="form-control selectpicker" data-live-search="true"  id="edit_product_id" name="product_id">
                                     <option value="">Select Data</option>
 
                                     <?php foreach ($products as $product): ?>
@@ -370,7 +370,7 @@
                     </div>
                     <div class="form-group">
                         <label for="detail_subcon_id">Subcon</label>
-                        <select class="form-control" id="detail_subcon_id" name="subcon_id" readonly>
+                        <select class="form-control selectpicker" data-live-search="true"  id="detail_subcon_id" name="subcon_id" readonly>
                             <?php foreach ($subcons as $subcon): ?>
                                 <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                             <?php endforeach; ?>
@@ -378,7 +378,7 @@
                     </div>
                     <div class="form-group">
                         <label for="product_id">Product/Service/Material</label>
-                        <select class="form-control" id="detail_product_id" name="product_id" readonly>
+                        <select class="form-control selectpicker" data-live-search="true"  id="detail_product_id" name="product_id" readonly>
                             <option value="">Select Data</option>
 
                             <?php foreach ($products as $product): ?>
@@ -482,44 +482,14 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/css/selectize.default.min.css"
-        integrity="sha512-pTaEn+6gF1IeWv3W1+7X7eM60TFu/agjgoHmYhAfLEU8Phuf6JKiiE8YmsNC0aCgQv4192s4Vai8YZ6VNM6vyQ=="
-        crossorigin="anonymous" referrerpolicy="no-referrer" />
-<style>
-    .selectize-control.single .selectize-input,
-    .selectize-dropdown.single {
-        border: none;
-    }
-
-    .selectize-control.single .selectize-input {
-        box-shadow: none;
-        background-color: white;
-        background-image: none;
-        background-repeat: repeat-x;
-        font-family: "ubuntu-regular", sans-serif;
-        font-size: 14px;
-    }
-
-    .selectize-dropdown .selectize-dropdown-content .option {
-        font-size: 14px;   /* samain dengan input */
-        padding: 8px 12px;   /* biar nyaman */
-    }
-    .selectize-control {
-        position: relative;
-        padding: 9px;
-    }
-</style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/js/selectize.min.js"
-        integrity="sha512-IOebNkvA/HZjMM7MxL0NYeLYEalloZ8ckak+NDtOViP7oiYzG5vn6WVXyrJDiJPhl4yRdmNAG49iuLmhkUdVsQ=="
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 $(document).ready(function() {
-    $('#product_id').selectize()
-    $('#detail_product_id').selectize()
-    $('#edit_product_id').selectize()
 
     var table = $('#pricelistsTable').DataTable({
         order: [],
@@ -559,13 +529,13 @@ $(document).ready(function() {
 });
 
 function detailPricelist(price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id, service_id) {
-    $('#detail_product_id').selectize()[0].selectize.clear()
 
     $('#detail_price').val(price);
     $('#detail_start_date').val(start_date);
     $('#detail_end_date').val(end_date);
     $('#detail_code').val(code);
     $('#detail_subcon_id').val(subcon_id);
+    $('#detail_subcon_id').selectpicker('refresh');
     $('#detail_code_compd').val(code_compd);
     $('#detail_berat_bahan_pcs').val(berat_bahan_pcs);
     $('#detail_harga_material_pcs_incld_waste_5').val(harga_material_pcs_incld_waste_5);
@@ -586,22 +556,21 @@ function detailPricelist(price, start_date, end_date, code, subcon_id, code_comp
         detail_product_id = "service-"+service_id
     }
     
-    $('#detail_product_id').selectize()[0].selectize.destroy();
     $('#detail_product_id').val(detail_product_id);
-    $('#detail_product_id').selectize();
+    $('#detail_product_id').selectpicker('refresh');
     
     $('#detailPricelistModal').modal('show');
 }
 
 function editPricelist(id, price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id, service_id) {
 
-    $('#edit_product_id').selectize()[0].selectize.clear()
 
     $('#edit_price').val(price);
     $('#edit_start_date').val(start_date);
     $('#edit_end_date').val(end_date);
     $('#edit_code').val(code);
     $('#edit_subcon_id').val(subcon_id);
+    $('#edit_subcon_id').selectpicker('refresh');
     $('#edit_berat_bahan_pcs').val(berat_bahan_pcs);
     $('#edit_harga_material_pcs_incld_waste_5').val(harga_material_pcs_incld_waste_5);
     $('#edit_harga_proses_pcs').val(harga_proses_pcs);
@@ -621,9 +590,8 @@ function editPricelist(id, price, start_date, end_date, code, subcon_id, code_co
         edit_product_id = "service-"+service_id
     }
     
-    $('#edit_product_id').selectize()[0].selectize.destroy();
     $('#edit_product_id').val(edit_product_id);
-    $('#edit_product_id').selectize();
+    $('#edit_product_id').selectpicker('refresh');
 
     $('#editPricelistForm').attr('action', '<?= route('pricelists.update', 0) ?>/' + id);
     

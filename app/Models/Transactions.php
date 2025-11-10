@@ -134,14 +134,12 @@ class Transactions extends Model
         return $data;
     }
 
-    public function getPOStats()
+    public function getPOStats($dateFrom, $dateTo)
     {
         $builder = $this->builder();
         
-        // if ($startDate && $endDate) {
-        //     $builder->where('po_date >=', $startDate)
-        //            ->where('po_date <=', $endDate);
-        // }
+        $builder = $builder->where('created_at >=', $dateFrom)
+         ->where('created_at <=', $dateTo);
         
         return [
             'total_pos' => $builder->countAllResults(false),

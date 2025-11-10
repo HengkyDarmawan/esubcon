@@ -25,10 +25,32 @@
 
 <div class="page-inner mt-4">
     <div class="row">
-        <div class="col-md-12">
+        <div class="col-sm-3">
+            <div class="card card-dark bg-info-gradient">
+                <div class="card-body pb-0">
+                    <h2 class="mb-2" id=""><?= number_format($totalPO) ?></h2>
+                    <p>Isi outstanding po delivery</p>
+                    <div class="pull-in sparkline-fix chart-as-background">
+                        <canvas id="poSparkline" width="250" height="50"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card card-dark bg-info-gradient">
+                <div class="card-body pb-0">
+                    <h2 class="mb-2" id=""><?= number_format($totalPO) ?></h2>
+                    <p>Isi utstanding po delivery</p>
+                    <div class="pull-in sparkline-fix chart-as-background">
+                        <canvas id="poSparkline" width="250" height="50"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="card-title">Graphic Delivery vs OTS</div>
+                    <div class="card-title">Graphic Delivery vs Outstanding</div>
                 </div>
                 <div class="card-body">
                     <canvas id="adminChart"></canvas>
@@ -56,7 +78,7 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="card-title">Graphic Production vs Delivery vs OTS</div>
+                    <div class="card-title">Graphic Production vs Delivery vs Outstanding</div>
                 </div>
                 <div class="card-body">
                     <canvas id="checkup2Chart"></canvas>
@@ -276,7 +298,7 @@
                     backgroundColor: 'rgba(54, 162, 235, 0.7)'
                 },
                 {
-                    label: 'OTS',
+                    label: 'Outstanding',
                     data: data_ots,
                     backgroundColor: 'rgba(255, 99, 132, 0.7)'
                 }
@@ -284,19 +306,24 @@
         },
         options: {
             responsive: true,
+            interaction: {
+              intersect: false,
+            },
             scales: {
                 y: {
                     beginAtZero: true,
                     title: {
                         display: true,
                         text: 'Quantity'
-                    }
+                    },
+                    stacked: true
                 },
                 x: {
                     title: {
                         display: true,
                         text: 'Company'
-                    }
+                    },
+                    stacked: true
                 }
             },
             plugins: {

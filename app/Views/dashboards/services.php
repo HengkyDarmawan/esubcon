@@ -61,7 +61,7 @@
                     </div>
                     <?php if (session()->get('role') == 'admin'): ?>
                         <form action="" class="row mt-2 ml-0">
-                            <select class="form-control col-sm-3" name="subcon_id">
+                            <select class="form-control col-sm-3 selectpicker" name="subcon_id" data-live-search="true">
                                 <option value="">Pilih Subcon</option>
                                 <?php foreach ($subcons as $subcon): ?>
                                     <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -94,7 +94,7 @@
                                         <div class="form-button-action">
                                             <?php if (user_permission('services.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>', <?= $service['code'] ?>,<?= $service['subcon_id'] ?>)" 
+                                                        onclick="editService(<?= $service['id'] ?>, '<?= esc($service['name']) ?>', '<?= $service['code'] ?>',<?= $service['subcon_id'] ?>)" 
                                                         data-original-title="Edit Service">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -142,7 +142,7 @@
                     <?php if (session()->get('main') == 1): ?>
                         <div class="form-group">
                             <label for="subcon_id">Subcon</label>
-                            <select class="form-control" id="subcon_id" name="subcon_id" required>
+                            <select class="form-control selectpicker" id="subcon_id" name="subcon_id"  data-live-search="true" required>
                                 <option value="">Select Subcon</option>
                                 <?php foreach ($subcons as $subcon): ?>
                                     <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -184,7 +184,7 @@
                     <?php if (session()->get('main') == 1): ?>
                     <div class="form-group">
                         <label for="edit_subcon_id">Subcon</label>
-                        <select class="form-control" id="edit_subcon_id" name="subcon_id" required>
+                        <select class="form-control selectpicker" id="edit_subcon_id" name="subcon_id"  data-live-search="true" required>
                             <option value="">Select Subcon</option>
                             <?php foreach ($subcons as $subcon): ?>
                                 <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -228,7 +228,13 @@
 
 <?= $this->endSection() ?>
 
+<?= $this->section('styles') ?>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+<?= $this->endSection() ?>
+
 <?= $this->section('scripts') ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 $(document).ready(function() {
     var table = $('#servicesTable').DataTable({
@@ -255,6 +261,7 @@ function editService(id, name, code, subconId) {
     $('#edit_name').val(name);
     $('#edit_code').val(code);
     $('#edit_subcon_id').val(subconId);
+    $('#edit_subcon_id').selectpicker('refresh');
     $('#editServiceForm').attr('action', '<?= route('services.update', 0) ?>/' + id);
     $('#editServiceModal').modal('show');
 }

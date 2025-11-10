@@ -64,6 +64,9 @@ class Transaction extends BaseController
         $perPage = $this->request->getGet('per_page') ?? 20;
         $search = $this->request->getGet('search');
         
+        $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
+        $dateTo = $this->request->getGet('date_to') ?: date('Y-m-d');
+        
         $builder = $this->transactionModel;
         
         if ($search) {
@@ -71,6 +74,8 @@ class Transaction extends BaseController
                    ->orLike('date', $search)
                    ->orLike('name_sj', $search);
         }
+        $builder = $builder->where('created_at >=', $dateFrom)
+         ->where('created_at <=', $dateTo);
 
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');
@@ -80,13 +85,15 @@ class Transaction extends BaseController
         $transactions = $builder->orderBy('created_at', 'DESC')->paginate($perPage);
         $pager = $this->transactionModel->pager;
         
-        $stats = $this->transactionModel->getPOStats();
+        $stats = $this->transactionModel->getPOStats($dateFrom, $dateTo);
         
         return view('transactions/index', [
             'transactions' => $transactions,
             'pager' => $pager,
             'stats' => $stats,
-            'search' => $search
+            'search' => $search,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
         ]);
     }
 
