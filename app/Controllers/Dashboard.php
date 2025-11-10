@@ -1150,14 +1150,23 @@ class Dashboard extends BaseController
             ->orderBy('table', 'ASC')
             ->get()
             ->getResultArray();
+
+        $actions = $db->table('log_histories')
+            ->select('action')
+            ->distinct()
+            ->orderBy('action', 'ASC')
+            ->get()
+            ->getResultArray();
         
         $tablesList = array_column($tables, 'table');
+        $actionsList = array_column($actions, 'action');
         
         $data = [
             'title' => 'Log History',
             'logs' => $logs,
             'filters' => $filters,
-            'tables' => $tablesList
+            'tables' => $tablesList,
+            'actions' => $actionsList
         ];
         
         return view('dashboards/log_histories', $data);

@@ -60,11 +60,12 @@
                             <label for="action">Action</label>
                             <select class="form-control" id="action" name="action">
                                 <option value="">-- Semua Action --</option>
-                                <option value="CREATE" <?= (isset($filters['action']) && $filters['action'] == 'CREATE') ? 'selected' : '' ?>>Create</option>
-                                <option value="UPDATE" <?= (isset($filters['action']) && $filters['action'] == 'UPDATE') ? 'selected' : '' ?>>Update</option>
-                                <option value="DELETE" <?= (isset($filters['action']) && $filters['action'] == 'DELETE') ? 'selected' : '' ?>>Delete</option>
-                                <option value="LOGIN" <?= (isset($filters['action']) && $filters['action'] == 'LOGIN') ? 'selected' : '' ?>>Login</option>
-                                <option value="LOGOUT" <?= (isset($filters['action']) && $filters['action'] == 'LOGOUT') ? 'selected' : '' ?>>Logout</option>
+                                <?php foreach ($actions as $action): ?>
+                                    <option value="<?= esc($action) ?>" 
+                                        <?= (isset($filters['action']) && $filters['action'] == $action) ? 'selected' : '' ?>>
+                                        <?= esc($action) ?>
+                                    </option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                     </div>
