@@ -12,14 +12,14 @@
                 </ol>
             </nav>
         </div>
-        <div>
+        <!-- <div>
             <button type="button" class="btn btn-primary" onclick="printReport()">
                 <i class="fas fa-print"></i> Print
             </button>
             <button type="button" class="btn btn-success" onclick="exportReport()">
                 <i class="fas fa-file-excel"></i> Export
             </button>
-        </div>
+        </div> -->
     </div>
 
     <?php if (session()->getFlashdata('success')): ?>
@@ -207,7 +207,6 @@
                             <th>Total Produksi</th>
                             <th>Total NG3</th>
                             <th>% NG3</th>
-                            <th>Status</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
@@ -247,7 +246,7 @@
                                     <td class="text-right">
                                         <span class="badge badge-warning"><?= number_format($ng3_percentage, 2) ?>%</span>
                                     </td>
-                                    <td>
+                                    <!-- <td>
                                         <?php if ($report['status'] == 'approved'): ?>
                                             <span class="badge badge-success">Approved</span>
                                         <?php elseif ($report['status'] == 'pending'): ?>
@@ -255,16 +254,16 @@
                                         <?php else: ?>
                                             <span class="badge badge-secondary"><?= esc($report['status'] ?? 'Draft') ?></span>
                                         <?php endif; ?>
-                                    </td>
+                                    </td> -->
                                     <td>
                                         <a href="<?= route_to('reports.detail', $report['id']) ?>" 
                                            class="btn btn-sm btn-info" title="Detail">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        <a href="<?= route_to('reports.print.detail', $report['id']) ?>" 
+                                        <!-- <a href="<?= route_to('reports.print.detail', $report['id']) ?>" 
                                            class="btn btn-sm btn-primary" title="Print" target="_blank">
                                             <i class="fas fa-print"></i>
-                                        </a>
+                                        </a> -->
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -276,6 +275,9 @@
     </div>
 </div>
 
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
 <script>
 function printReport() {
     const params = new URLSearchParams(window.location.search);
@@ -288,12 +290,14 @@ function exportReport() {
 }
 
 $(document).ready(function() {
-    $('#dataTable').DataTable({
-        "pageLength": 25,
-        "order": [[1, "desc"]],
-        "language": {
-            "url": "//cdn.datatables.net/plug-ins/1.10.24/i18n/Indonesian.json"
-        }
+    var table = $('#dataTable').DataTable({
+        order: [],
+        columnDefs: [
+            {
+                targets: 0,
+                orderable: false
+            }
+        ]
     });
 });
 </script>

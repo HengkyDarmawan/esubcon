@@ -8,7 +8,7 @@
                 <h2 class="text-white pb-2 fw-bold">Checkup Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage Checkup</h5>
             </div>
-            <?php if (user_permission('checkups.process')) { ?>
+            <?php if (user_permission('checkups.create')) { ?>
                 <div class="d-flex align-items-end">
                     <div class="ml-md-auto py-2 py-md-0">
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addCheckupModal">
@@ -131,6 +131,7 @@
                                                 Detail
                                             </button>
                                             <?php if ($value['status'] < 3): ?>
+                                                <?php if (user_permission('checkups.edit')) { ?>
                                                 <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                         onclick="editCheckup(
                                                         '<?= $value['id'] ?>',
@@ -163,7 +164,8 @@
                                                         data-original-title="Edit Data">
                                                     Edit
                                                 </button>
-                                                <?php if ($value['status'] == 1 && session()->get('role') == "admin_checkup2"): ?>
+                                                <?php } ?>
+                                                <?php if ($value['status'] == 1 && session()->get('role') == "admin_checkup2" && user_permission('checkups.process')): ?>
                                                     <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                             onclick="processCheckup(
                                                             '<?= $value['id'] ?>',
@@ -197,7 +199,7 @@
                                                         Process
                                                     </button>
                                                 <?php endif ?>
-                                                <?php if ($value['status'] == 2 && session()->get('role') == "admin_checkup3"): ?>
+                                                <?php if ($value['status'] == 2 && session()->get('role') == "admin_checkup3" && user_permission('checkups.process')): ?>
                                                     <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                             onclick="processCheckup(
                                                             '<?= $value['id'] ?>',
@@ -231,11 +233,13 @@
                                                         Process
                                                     </button>
                                                 <?php endif ?>
+                                                <?php if (user_permission('checkups.delete')) { ?>
                                                 <button type="button" class="btn m-1 btn-danger" 
                                                         onclick="deleteCheckup(<?= $value['id'] ?>)" 
                                                         data-original-title="Remove">
                                                     Delete
                                                 </button>
+                                                <?php } ?>
                                             <?php endif ?>
                                         </div>
                                     </td>
@@ -268,7 +272,7 @@
                         </div>
                         <div class="form-group">
                             <label for="employee_id">Employee</label>
-                            <select class="form-control" id="employee_id" name="employee_id">
+                            <select class="form-control selectpicker" id="employee_id" data-live-search="true"  name="employee_id">
                                 <option value="">Choose Employee</option>
                                 <?php foreach($employee as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -277,7 +281,7 @@
                         </div>
                         <div class="form-group">
                             <label for="machine_id">Machine</label>
-                            <select class="form-control" id="machine_id" name="machine_id">
+                            <select class="form-control selectpicker" id="machine_id" data-live-search="true"  name="machine_id">
                                 <option value="">Choose Machine</option>
                                 <?php foreach($machine as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -358,7 +362,7 @@
                         </div>
                         <div class="form-group">
                             <label for="employee_id">Employee</label>
-                            <select class="form-control" id="employee_id" name="employee_id">
+                            <select class="form-control selectpicker" id="employee_id" name="employee_id"data-live-search="true" >
                                 <option value="">Choose Employee</option>
                                 <?php foreach($employee as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -367,7 +371,7 @@
                         </div>
                         <div class="form-group">
                             <label for="machine_id">Machine</label>
-                            <select class="form-control" id="machine_id" name="machine_id">
+                            <select class="form-control selectpicker" id="machine_id" name="machine_id"data-live-search="true" >
                                 <option value="">Choose Machine</option>
                                 <?php foreach($machine as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -376,7 +380,7 @@
                         </div>
                         <div class="form-group">
                             <label for="transaction_id">Transaction</label>
-                            <select class="form-control" id="transaction_id" name="transaction_id">
+                            <select class="form-control" id="transaction_id" name="transaction_id"data-live-search="true" >
                                 <option value="">Choose Transaction</option>
                                 <?php foreach($transaction as $value): ?>
                                     <option 
@@ -388,7 +392,7 @@
                         </div>
                         <div class="form-group">
                             <label for="product_id">Product</label>
-                            <select class="form-control" id="product_id" name="product_id">
+                            <select class="form-control selectpicker" id="product_id" name="product_id"data-live-search="true" >
                                 <option value="">Choose Product</option>
                                 <?php foreach($product as $value): ?>
                                     <option class="d-none" value="<?= $value['id'] ?>"><?= $value['code'] ?> - <?= $value['name'] ?></option>
@@ -428,7 +432,7 @@
                     </div>
                     <div class="form-group">
                         <label for="employee_id">Employee</label>
-                        <select class="form-control" id="employee_id" name="employee_id" readonly>
+                        <select class="form-control selectpicker" id="employee_id" name="employee_id" readonly data-live-search="true" >
                             <option value="">Choose Employee</option>
                             <?php foreach($employee as $value): ?>
                                 <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -437,7 +441,7 @@
                     </div>
                     <div class="form-group">
                         <label for="machine_id">Machine</label>
-                        <select class="form-control" id="machine_id" name="machine_id" readonly>
+                        <select class="form-control selectpicker" id="machine_id" name="machine_id" readonly data-live-search="true" >
                             <option value="">Choose Machine</option>
                             <?php foreach($machine as $value): ?>
                                 <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -455,7 +459,7 @@
                     </div>
                     <div class="form-group">
                         <label for="product_id">Product</label>
-                        <select class="form-control" id="product_id" name="product_id" readonly>
+                        <select class="form-control selectpicker" id="product_id" name="product_id" readonly data-live-search="true" >
                             <option value="">Choose Product</option>
                             <?php foreach($product as $value): ?>
                                 <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -560,7 +564,7 @@
                         </div>
                         <div class="form-group">
                             <label for="employee_id">Employee</label>
-                            <select class="form-control" id="employee_id" name="employee_id" readonly>
+                            <select class="form-control selectpicker" id="employee_id" name="employee_id" data-live-search="true"  readonly>
                                 <option value="">Choose Employee</option>
                                 <?php foreach($employee as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -569,7 +573,7 @@
                         </div>
                         <div class="form-group">
                             <label for="machine_id">Machine</label>
-                            <select class="form-control" id="machine_id" name="machine_id" readonly>
+                            <select class="form-control selectpicker" id="machine_id" name="machine_id" data-live-search="true"  readonly>
                                 <option value="">Choose Machine</option>
                                 <?php foreach($machine as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -578,7 +582,7 @@
                         </div>
                         <div class="form-group">
                             <label for="transaction_id">Transaction</label>
-                            <select class="form-control" id="transaction_id" name="transaction_id" readonly>
+                            <select class="form-control selectpicker" id="transaction_id" data-live-search="true"  name="transaction_id" readonly>
                                 <option value="">Choose Transaction</option>
                                 <?php foreach($transaction as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['code'] ?></option>
@@ -587,7 +591,7 @@
                         </div>
                         <div class="form-group">
                             <label for="product_id">Product</label>
-                            <select class="form-control" id="product_id" name="product_id" readonly>
+                            <select class="form-control selectpicker" id="product_id" data-live-search="true"  name="product_id" readonly>
                                 <option value="">Choose Product</option>
                                 <?php foreach($product as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -701,48 +705,14 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/css/selectize.default.min.css"
-            integrity="sha512-pTaEn+6gF1IeWv3W1+7X7eM60TFu/agjgoHmYhAfLEU8Phuf6JKiiE8YmsNC0aCgQv4192s4Vai8YZ6VNM6vyQ=="
-            crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
-    <style>
-        .selectize-control.single .selectize-input,
-        .selectize-dropdown.single {
-            border: none;
-        }
-
-        .selectize-control.single .selectize-input {
-            box-shadow: none;
-            background-color: white;
-            background-image: none;
-            background-repeat: repeat-x;
-            font-family: "ubuntu-regular", sans-serif;
-            font-size: 14px;
-        }
-
-        .selectize-dropdown .selectize-dropdown-content .option {
-            font-size: 14px;   /* samain dengan input */
-            padding: 8px 12px;   /* biar nyaman */
-        }
-        .selectize-control {
-            position: relative;
-            padding: 9px;
-        }
-    </style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/selectize.js/0.15.2/js/selectize.min.js"
-        integrity="sha512-IOebNkvA/HZjMM7MxL0NYeLYEalloZ8ckak+NDtOViP7oiYzG5vn6WVXyrJDiJPhl4yRdmNAG49iuLmhkUdVsQ=="
-        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
-
-<!-- (Optional) Latest compiled and minified JavaScript translation files -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 $(document).ready(function() {
-    // $('#addCheckupModal #transaction_id').selectize();
-
     var table = $('#pricelistsTable').DataTable({
         order: [],
         columnDefs: [

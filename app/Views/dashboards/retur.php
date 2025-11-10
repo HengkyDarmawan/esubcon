@@ -44,7 +44,7 @@
                 <div class="card-header">
                     <h4 class="card-title">Retur List</h4>
                     <form action="<?= base_url('dashboard/retur') ?>" class="row mt-2 ml-0">
-                        <select class="form-control col-sm-2" name="retur_type" id="filterReturType">
+                        <select class="form-control col-sm-2 selectpicker" data-live-search="true"  name="retur_type" id="filterReturType">
                             <option value="">All Types</option>
                             <option value="transaction" <?= service('request')->getGet('retur_type') === 'transaction' ? 'selected' : '' ?>>Transaction</option>
                             <option value="delivery" <?= service('request')->getGet('retur_type') === 'delivery' ? 'selected' : '' ?>>Delivery</option>
@@ -55,7 +55,7 @@
                             <option value="approved" <?= service('request')->getGet('status') === 'approved' ? 'selected' : '' ?>>Approved</option>
                             <option value="rejected" <?= service('request')->getGet('status') === 'rejected' ? 'selected' : '' ?>>Rejected</option>
                         </select>
-                        <select class="form-control col-sm-3 ml-2" name="transaction_id" id="filterTransaction">
+                        <select class="form-control col-sm-3 ml-2 selectpicker" data-live-search="true"  name="transaction_id" id="filterTransaction">
                             <option value="">Select Transaction</option>
                             <?php foreach ($transactions as $transaction): ?>
                                 <option value="<?= $transaction['id'] ?>" <?= service('request')->getGet('transaction_id') == $transaction['id'] ? 'selected' : '' ?>>
@@ -217,7 +217,7 @@
 
                     <div class="form-group" id="transactionSelectGroup" style="display: none;">
                         <label for="transaction_id">Transaction <span class="text-danger">*</span></label>
-                        <select class="form-control" id="transaction_id" name="transaction_id">
+                        <select class="form-control" id="transaction_id selectpicker" data-live-search="true"  name="transaction_id">
                             <option value="">Select Transaction</option>
                             <?php foreach ($transactions as $transaction): ?>
                                 <option value="<?= $transaction['id'] ?>">
@@ -229,7 +229,7 @@
 
                     <div class="form-group" id="deliverySelectGroup" style="display: none;">
                         <label for="delivery_product_id">Delivery Product <span class="text-danger">*</span></label>
-                        <select class="form-control" id="delivery_product_id" name="delivery_product_id">
+                        <select class="form-control selectpicker" data-live-search="true"  id="delivery_product_id" name="delivery_product_id">
                             <option value="">Select Delivery</option>
                             <?php foreach ($deliveries as $delivery): ?>
                                 <option value="<?= $delivery['id'] ?>">
@@ -446,13 +446,18 @@
 
 <?= $this->endSection() ?>
 
+<?= $this->section('styles') ?>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+<?= $this->endSection() ?>
+
 <?= $this->section('scripts') ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 let availableItems = [];
 
 $(document).ready(function() {
     $('#returTable').DataTable({
-        order: [[0, 'desc']],
         columnDefs: [{
             targets: 0,
             orderable: false
@@ -844,8 +849,10 @@ function editRetur(id) {
                 
                 if (data.retur_type === 'transaction') {
                     $('#edit_transaction_id').val(data.transaction_id);
+                    $('#edit_transaction_id').selectpicker('refresh');
                 } else {
                     $('#edit_delivery_product_id').val(data.delivery_product_id);
+                    $('#edit_delivery_product_id').selectpicker('refresh');
                 }
                 
                 $('#editReturItemsBody').empty();

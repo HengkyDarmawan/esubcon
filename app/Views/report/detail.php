@@ -1,7 +1,7 @@
 <?= $this->extend('layouts/dashboard') ?>
 
 <?= $this->section('content') ?>
-<div class="container-fluid">
+<div class="container-fluid mt-3">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h1 class="h3 mb-2 text-gray-800"><?= esc($title) ?></h1>
@@ -17,10 +17,10 @@
             <a href="<?= route_to('reports.index') ?>" class="btn btn-secondary">
                 <i class="fas fa-arrow-left"></i> Kembali
             </a>
-            <a href="<?= route_to('reports.print.detail', $report['id']) ?>" 
+            <!-- <a href="<?= route_to('reports.print.detail', $report['id']) ?>" 
                class="btn btn-primary" target="_blank">
                 <i class="fas fa-print"></i> Print
-            </a>
+            </a> -->
         </div>
     </div>
 

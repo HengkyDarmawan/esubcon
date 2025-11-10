@@ -41,7 +41,7 @@
                         <form action="" class="row mt-2 ml-0">
                             <input class="form-control col-sm-2" name="month_year" type="month" value="<?= service('request')->getGet('month_year') ? service('request')->getGet('month_year') : date("Y-m") ?>">
                             <?php if (session()->get('main') == 1): ?>
-                            <select class="form-control col-sm-3 mx-3" name="subcon_id">
+                            <select class="form-control col-sm-3 mx-3 selectpicker" data-live-search="true"  name="subcon_id">
                                 <option value="">Pilih Subcon</option>
                                 <?php foreach ($subcons as $subcon): ?>
                                     <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
@@ -204,9 +204,12 @@
             max-width:1140px
         }
     </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
 <script>
 $(document).ready(function() {
     $('#detailsTable').DataTable({

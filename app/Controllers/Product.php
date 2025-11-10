@@ -165,8 +165,7 @@ class Product extends BaseController
 
         if ($this->bomModel->insert($data)) {
             addLogHistory(session()->get('user_id'), 'CREATE', 'boms');
-            return redirect()->to(route_to('dashboard.product.boms', $productCode))
-                            ->with('success', 'BOM created successfully!');
+            return redirect()->back()->with('success', 'BOM created successfully!');
         }
 
         return redirect()->back()->withInput()->with('error', 'Failed to create BOM!');
