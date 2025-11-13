@@ -93,6 +93,12 @@ class Service extends BaseController
     {
         $service = $this->serviceModel->find($id);
         if (!$service) {
+            $data_del1 = $this->productModel->where('service_id',$id)->get()->getRowArray();
+            $data_del2 = $this->PricelistModel->where('service_id',$id)->get()->getRowArray();
+
+            if ($data_del1 || $data_del2) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
             return redirect()->to('/dashboard/services')->with('error', 'Service not found!');
         }
         

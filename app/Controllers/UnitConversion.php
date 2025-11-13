@@ -101,6 +101,14 @@ class UnitConversion extends BaseController
     {
         $unitConversion = $this->unitConversionModel->find($id);
         if (!$unitConversion) {
+            $data_del1 = $this->productModel->where('unit_id',$unitConversion['unit_id'])->get()->getRowArray();
+            $data_del2 = $this->materialModel->where('unit_id',$unitConversion['unit_id'])->get()->getRowArray();
+            $data_del3 = $this->productModel->where('unit_id',$unitConversion['unit_id2'])->get()->getRowArray();
+            $data_del4 = $this->materialModel->where('unit_id',$unitConversion['unit_id2'])->get()->getRowArray();
+
+            if ($data_del1 || $data_del2 || $data_del3 || $data_del4) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
             return redirect()->back()->withInput()->with('error', 'Unit conversion not found!');
         }
         

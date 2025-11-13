@@ -80,6 +80,12 @@ class Employees extends BaseController
     {
         $subcon = $this->employeeModel->find($id);
         if (!$subcon) {
+            $data_del1 = $this->checkupModel->where('employee_id',$id)->get()->getRowArray();
+
+            if ($data_del1) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
+            
             return redirect()->to('/dashboard/employee')->with('error', 'Employee not found!');
         }
        

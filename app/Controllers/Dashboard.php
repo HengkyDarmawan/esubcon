@@ -305,6 +305,11 @@ class Dashboard extends BaseController
             ];
         }
 
+        $delivery_confirm = 0;
+        $delivery_approve = 0;
+        $retur_confirm = 0;
+        $retur_approve = 0;
+
         $data = [
             'title' => $title,
             'dateFrom' => $dateFrom,
@@ -326,6 +331,10 @@ class Dashboard extends BaseController
             'checkupChart' => $checkupChart,
             'checkup2Chart' => $checkup2Chart,
             'adminChart' => $adminChart,
+            'delivery_confirm' => $delivery_confirm,
+            'delivery_approve' => $delivery_approve,
+            'retur_confirm' => $retur_confirm,
+            'retur_approve' => $retur_approve,
         ];
         
         $data['totalDifference'] = $data['totalPO'] - $data['totalDelivery'];
@@ -749,9 +758,10 @@ class Dashboard extends BaseController
 
         $title = '- Products';
         $allProducts = $this->productModel
-            ->select('products.*, u.name as unit_name, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom')
+            ->select('products.*, u.name as unit_name, pp.name as parent_name, sc.name as subcon_name, (SELECT COUNT(id) FROM boms WHERE boms.product_id = products.id) as bom, s.name as service_name')
             ->join('units u', 'u.id = products.unit_id', 'left')
             ->join('products pp', 'pp.id = products.parent_id', 'left')
+            ->join('services s', 's.id = products.service_id', 'left')
             ->join('subcons sc', 'sc.id = products.subcon_id', 'left');
 
         if ($subconId) {
@@ -764,6 +774,7 @@ class Dashboard extends BaseController
     
         $products = $allProducts; // $this->buildProductTree($allProducts);
         $subcons = $this->subconModel->findAll();
+        $services = $this->serviceModel->orderBy('id', 'DESC')->findAll();
     
         $units = $this->unitModel
             ->orderBy('name', 'ASC')
@@ -782,7 +793,7 @@ class Dashboard extends BaseController
             ->orderBy('name', 'ASC')
             ->findAll();
     
-        return view('dashboards/products', compact('title', 'products', 'units', 'pricelists', 'parentProducts','subcons'));
+        return view('dashboards/products', compact('title', 'products', 'units', 'pricelists', 'parentProducts','subcons','services'));
     }
 
     private function buildProductTree($products)

@@ -96,6 +96,11 @@ class User extends BaseController
     {
         $user = $this->userModel->find($id);
         if (!$user) {
+            $data_del1 = $this->logHistoryModel->where('user_id',$id)->get()->getRowArray();getRowArray();
+
+            if ($data_del1) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
             return redirect()->to('/dashboard/users')->with('error', 'User not found!');
         }
         

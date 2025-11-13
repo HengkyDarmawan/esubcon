@@ -28,8 +28,8 @@
         <div class="col-sm-3">
             <div class="card card-dark bg-info-gradient">
                 <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($totalPO) ?></h2>
-                    <p>Isi outstanding po delivery</p>
+                    <h2 class="mb-2" id=""><?= number_format($delivery_confirm) ?></h2>
+                    <p>Total Delivery Dikirim</p>
                     <div class="pull-in sparkline-fix chart-as-background">
                         <canvas id="poSparkline" width="250" height="50"></canvas>
                     </div>
@@ -39,8 +39,30 @@
         <div class="col-sm-3">
             <div class="card card-dark bg-info-gradient">
                 <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($totalPO) ?></h2>
-                    <p>Isi utstanding po delivery</p>
+                    <h2 class="mb-2" id=""><?= number_format($delivery_approve) ?></h2>
+                    <p>Total Delivery Diterima</p>
+                    <div class="pull-in sparkline-fix chart-as-background">
+                        <canvas id="poSparkline" width="250" height="50"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card card-dark bg-info-gradient">
+                <div class="card-body pb-0">
+                    <h2 class="mb-2" id=""><?= number_format($retur_confirm) ?></h2>
+                    <p>Total Retur Dikirim</p>
+                    <div class="pull-in sparkline-fix chart-as-background">
+                        <canvas id="poSparkline" width="250" height="50"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-3">
+            <div class="card card-dark bg-info-gradient">
+                <div class="card-body pb-0">
+                    <h2 class="mb-2" id=""><?= number_format($retur_approve) ?></h2>
+                    <p>Total Retur Diterima</p>
                     <div class="pull-in sparkline-fix chart-as-background">
                         <canvas id="poSparkline" width="250" height="50"></canvas>
                     </div>
@@ -316,14 +338,14 @@
                         display: true,
                         text: 'Quantity'
                     },
-                    stacked: true
+                    // stacked: true
                 },
                 x: {
                     title: {
                         display: true,
                         text: 'Company'
                     },
-                    stacked: true
+                    // stacked: true
                 }
             },
             plugins: {

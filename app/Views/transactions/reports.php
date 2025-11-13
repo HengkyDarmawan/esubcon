@@ -370,6 +370,7 @@ function renderInvoice(data, transactionCode) {
                 <td class="text-right">${parseFloat(price_total).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
             </tr>`;
     });
+    let totalPricePpn = (12/100)*(11/12)*totalPrice;
     
     html += `
                         <tr class="bg-light font-weight-bold">
@@ -393,8 +394,12 @@ function renderInvoice(data, transactionCode) {
                         <h6 class="font-weight-bold mb-1" style="font-size: 0.9rem;">Summary</h6>
                         <table class="table table-sm table-borderless mb-0" style="font-size: 0.8rem;">
                             <tr>
+                                <td class="p-0">PPN (12%):</td>
+                                <td class="text-right p-0"><strong>${totalPricePpn.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
+                            </tr>
+                            <tr>
                                 <td class="p-0">Price Grand Total:</td>
-                                <td class="text-right p-0"><strong>${totalPrice.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
+                                <td class="text-right p-0"><strong>${(totalPrice+totalPricePpn).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
                             </tr>
                         </table>
                     </div>
@@ -503,8 +508,12 @@ function renderInvoiceService(data, transactionCode) {
                 <table class="table table-bordered table-sm mb-3" style="font-size: 0.85rem;">
                     <thead class="bg-light">
                         <tr>
-                            <th class="text-center">#</th>
-                            <th class="text-left">PPN</th>
+                            <th width="5%" class="text-center">#</th>
+                            <th width="15%">Code</th>
+                            <th width="28%">Product Name</th>
+                            <th width="12%" class="text-right">Quantity Received</th>
+                            <th width="10%" class="text-center">Price</th>
+                            <th width="10%" class="text-center">Price Total</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -514,24 +523,27 @@ function renderInvoiceService(data, transactionCode) {
     
     data.details.forEach((item, index) => {
         received = parseFloat(item.qty_received || 0);
-        price = parseFloat(item.price || 0);
+        price = parseFloat(item.price_service || 0);
         price_total = (received*price);
 
         totalPrice += price_total;
-    });
-
-    let ppn = (12/100)*(11/12)*totalPrice;
         
-    html += `
-        <tr>
-            <td class="text-center">1</td>
-            <td class="text-left">${parseFloat(ppn).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
-        </tr>`;
+        html += `
+            <tr>
+                <td class="text-center">${index + 1}</td>
+                <td><small>${item.product_code}</small></td>
+                <td><small>${item.product_name} (${item.unit_name})</small></td>
+                <td class="text-right">${parseFloat(received).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td class="text-right">${parseFloat(price).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                <td class="text-right">${parseFloat(price_total).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+            </tr>`;
+    });
+    let totalPricePpn = (4/100)*totalPrice;
     
     html += `
                         <tr class="bg-light font-weight-bold">
-                            <td class="text-center"><strong>TOTAL</strong></td>
-                            <td class="text-left"><strong>${ppn.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
+                            <td colspan="5" class="text-right"><strong>TOTAL</strong></td>
+                            <td class="text-right"><strong>${totalPrice.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
                         </tr>
                     </tbody>
                 </table>
@@ -550,8 +562,12 @@ function renderInvoiceService(data, transactionCode) {
                         <h6 class="font-weight-bold mb-1" style="font-size: 0.9rem;">Summary</h6>
                         <table class="table table-sm table-borderless mb-0" style="font-size: 0.8rem;">
                             <tr>
+                                <td class="p-0">PPN (4%):</td>
+                                <td class="text-right p-0"><strong>${totalPricePpn.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
+                            </tr>
+                            <tr>
                                 <td class="p-0">Price Grand Total:</td>
-                                <td class="text-right p-0"><strong>${ppn.toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
+                                <td class="text-right p-0"><strong>${(totalPrice+totalPricePpn).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong></td>
                             </tr>
                         </table>
                     </div>

@@ -128,9 +128,10 @@
                                                             <?= $product['id'] ?>, 
                                                             '<?= esc($product['code']) ?>', 
                                                             '<?= esc($product['name']) ?>', 
-                                                            <?= $product['unit_id'] ?>, 
+                                                            '<?= $product['unit_id'] ?>', 
+                                                            '<?= $product['service_id'] ?>', 
                                                             <?= $product['is_active'] ? 'true' : 'false' ?>,
-                                                            <?= $product['subcon_id'] ?>, 
+                                                            '<?= $product['subcon_id'] ?>', 
                                                         )" 
                                                         data-original-title="Edit Product"
                                                         title="Edit Product">
@@ -197,6 +198,15 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-group">
+                            <label for="service_id">Service</label>
+                            <select class="form-control selectpicker" data-live-search="true" id="service_id" name="service_id" required>
+                                <option value="">Select Service</option>
+                                <?php foreach ($services as $value): ?>
+                                    <option value="<?= $value['id'] ?>"><?= esc($value['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
                         <?php if (session()->get('main') == 1): ?>
                             <div class="form-group">
                                 <label for="subcon_id">Subcon</label>
@@ -252,6 +262,15 @@
                                 <option value="">Select Unit</option>
                                 <?php foreach ($units as $unit): ?>
                                     <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_service_id">Service</label>
+                            <select class="form-control selectpicker" id="edit_service_id" name="service_id" required data-live-search="true" >
+                                <option value="">Select Service</option>
+                                <?php foreach ($services as $value): ?>
+                                    <option value="<?= $value['id'] ?>"><?= esc($value['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -364,11 +383,13 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editProduct(id, code, name, unitId, isActive, subconId) {
+function editProduct(id, code, name, unitId, serviceId, isActive, subconId) {
     $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_unit_id').val(unitId);
     $('#edit_unit_id').selectpicker('refresh');
+    $('#edit_service_id').val(serviceId);
+    $('#edit_service_id').selectpicker('refresh');
     $('#edit_is_active').val(isActive ? '1' : '0');
     $('#edit_subcon_id').val(subconId);
     $('#edit_subcon_id').selectpicker('refresh');

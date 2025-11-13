@@ -32,8 +32,9 @@ class Product extends BaseController
         $validationRules = [
             'name'          => 'required|min_length[3]|max_length[100]',
             'code'          => 'required|max_length[50]|is_unique[products.code]',
-            'unit_id'       => 'required|numeric',
-            'parent_id'     => 'permit_empty|numeric',
+            'unit_id'       => 'required',
+            'service_id'       => 'required',
+            'parent_id'     => 'permit_empty',
             'is_active'     => 'required|in_list[0,1]',
         ];
         
@@ -60,6 +61,7 @@ class Product extends BaseController
         $data = [
             'name'         => $this->request->getPost('name'),
             'unit_id'      => $this->request->getPost('unit_id'),
+            'service_id'      => $this->request->getPost('service_id'),
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $subconId,
@@ -85,8 +87,9 @@ class Product extends BaseController
         $validationRules = [
             'name'          => 'required|min_length[3]|max_length[100]',
             'code'          => "required|max_length[50]|is_unique[products.code,id,$id]",
-            'unit_id'       => 'required|numeric',
-            'parent_id'     => 'permit_empty|numeric',
+            'unit_id'       => 'required',
+            'service_id'       => 'required',
+            'parent_id'     => 'permit_empty',
             'is_active'     => 'required|in_list[0,1]',
         ];
         
@@ -104,6 +107,7 @@ class Product extends BaseController
             'code'         => $this->request->getPost('code'),
             'name'         => $this->request->getPost('name'),
             'unit_id'      => $this->request->getPost('unit_id'),
+            'service_id'      => $this->request->getPost('service_id'),
             'parent_id'    => $this->request->getPost('parent_id') ?: null,
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $subconId,
@@ -121,6 +125,12 @@ class Product extends BaseController
     {
         $product = $this->productModel->find($id);
         if (!$product) {
+            $data_del1 = $this->pricelistModel->where('product_id',$id)->get()->getRowArray();
+            $data_del2 = $this->transactionDetailModel->where('product_id',$id)->get()->getRowArray();
+
+            if ($data_del1 || $data_del2) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
             return redirect()->to('/dashboard/products')->with('error', 'Product not found!');
         }
         

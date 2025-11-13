@@ -161,7 +161,18 @@ class DeliveryProduct extends BaseController
                     continue;
                 }
                 
-                $originalProduct = $this->productModel->find($detail['original_product_id']);
+                $originalProduct = $this->productModel
+                ->select("
+                    products.*,
+                    services.name as service_name,
+                    s.grand_total_price_per_pcs,
+                    s2.grand_total_price_per_pcs as grand_total_price_per_pcs2
+                ")
+                ->join('services', 'services.id = products.service_id', 'left')
+                ->join('pricelists s', 'products.product_id = s.id', 'left')
+                ->join('pricelists s2', 'services.service_id = s2.id', 'left')
+                ->where('products.id',$detail['original_product_id'])
+                ->get()->getRowArray();
                 
                 $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
                     ? $detail['target_unit_id'] 
@@ -181,7 +192,9 @@ class DeliveryProduct extends BaseController
                 $detailData = [
                     'delivery_product_id' => $deliveryId,
                     'product_id' => $secondProductId,
-                    'qty' => $detail['qty']
+                    'qty' => $detail['qty'],
+                    'price' => $originalProduct['grand_total_price_per_pcs'],
+                    'price_service' => $originalProduct['grand_total_price_per_pcs2']
                 ];
                 
                 $this->deliveryProductDetailModel->insert($detailData);
@@ -349,8 +362,19 @@ class DeliveryProduct extends BaseController
                 if ($detail['qty'] <= 0) {
                     continue;
                 }
-                
-                $originalProduct = $this->secondProductModel->find($detail['original_product_id']);
+
+                $originalProduct = $this->productModel
+                ->select("
+                    products.*,
+                    services.name as service_name,
+                    COALESCE(s.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
+                    COALESCE(s2.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs2
+                ")
+                ->join('services', 'services.id = products.service_id', 'left')
+                ->join('pricelists s', 'products.product_id = s.id', 'left')
+                ->join('pricelists s2', 'services.service_id = s2.id', 'left')
+                ->where('products.id',$detail['original_product_id'])
+                ->get()->getRowArray();
                 
                 $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
                     ? $detail['target_unit_id'] 
@@ -369,7 +393,9 @@ class DeliveryProduct extends BaseController
                 $detailData = [
                     'delivery_product_id' => $id,
                     'product_id' => $secondProductId,
-                    'qty' => $detail['qty']
+                    'qty' => $detail['qty'],
+                    'price' => $originalProduct['grand_total_price_per_pcs'],
+                    'price_service' => $originalProduct['grand_total_price_per_pcs2']
                 ];
                 
                 $this->deliveryProductDetailModel->insert($detailData);
@@ -401,8 +427,7 @@ class DeliveryProduct extends BaseController
         $delivery = $this->deliveryProductModel->find($id);
         
         if (!$delivery) {
-            return redirect()->back()
-                ->with('error', 'Delivery product not found');
+            return redirect()->back()->with('error', 'Delivery product not found');
         }
 
         if ($delivery['status'] === 'confirm') {

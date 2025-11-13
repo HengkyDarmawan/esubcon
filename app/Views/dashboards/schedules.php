@@ -148,6 +148,7 @@
                                             ?>
                                         <?php endif ?>
                                     <?php endforeach; ?>
+                                    <?php if ($qty == 0){ continue; } ?>
                                     <tr>
                                         <td><?= $index + 1 ?></td>
                                         <td><strong><?= esc($value['code']) ?></strong></td>

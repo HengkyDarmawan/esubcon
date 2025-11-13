@@ -98,6 +98,14 @@ class Material extends BaseController
     {
         $material = $this->materialModel->find($id);
         if (!$material) {
+            $data_del1 = $this->materialOrderDetailModel->where('material_id',$id)->get()->getRowArray();
+            $data_del2 = $this->pricelistModel->where('material_id',$id)->get()->getRowArray();
+            $data_del3 = $this->materialTransactionModel->where('material_id',$id)->get()->getRowArray();
+
+            if ($data_del1 || $data_del2 || $data_del3) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
+            
             return redirect()->to('/dashboard/materials')->with('error', 'Material not found!');
         }
         

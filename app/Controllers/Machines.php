@@ -80,6 +80,11 @@ class Machines extends BaseController
     {
         $subcon = $this->machineModel->find($id);
         if (!$subcon) {
+            $data_del1 = $this->checkupModel->where('machine_id',$id)->get()->getRowArray();
+
+            if ($data_del1) {
+                return redirect()->back()->with('error', 'Data in Use');
+            }
             return redirect()->to('/dashboard/machine')->with('error', 'Machine not found!');
         }
        
