@@ -95,7 +95,7 @@
 
                                             <?php if (user_permission('subcons.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>')" 
+                                                        onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['code']) ?>', '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>')" 
                                                         data-original-title="Edit Company">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -133,6 +133,14 @@
                 </div>
                 <form action="<?= route('subcons.create') ?>" method="post">
                     <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label for="code">Code</label>
+                                    <input type="text" class="form-control" id="code" name="code" placeholder="Code" required>
+                                </div>
+                            </div>
+                        </div>
                         <div class="row">
                             <div class="col-md-12">
                                 <div class="form-group">
@@ -182,6 +190,14 @@
                 </div>
                 <form id="editSubconForm" method="post">
                     <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label for="edit_code">Code</label>
+                                    <input type="text" class="form-control" id="edit_code" name="code" required>
+                                </div>
+                            </div>
+                        </div>
                         <div class="row">
                             <div class="col-md-12">
                                 <div class="form-group">
@@ -270,7 +286,8 @@ function addSubconUsers(code) {
     window.location.href = '<?= route('dashboard.subcon.users', ':code') ?>'.replace(':code', code);
 }
 
-function editSubcon(id, name, email, phone, address) {
+function editSubcon(id, code, name, email, phone, address) {
+    $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_email').val(email);
     $('#edit_phone').val(phone);

@@ -137,6 +137,7 @@ class Subcon extends BaseController
     public function create()
     {
         $validationRules = [
+            'code' => 'required',
             'name' => 'required|min_length[3]|max_length[100]',
             'email' => 'required|valid_email|is_unique[subcons.email]',
             'phone' => 'required',
@@ -148,6 +149,7 @@ class Subcon extends BaseController
         }
        
         $data = [
+            'code' => $this->request->getPost('code'),
             'name' => $this->request->getPost('name'),
             'email' => $this->request->getPost('email'),
             'phone' => $this->request->getPost('phone'),
@@ -170,6 +172,7 @@ class Subcon extends BaseController
         }
        
         $validationRules = [
+            'code' => 'required',
             'name' => 'required|min_length[3]|max_length[100]',
             'email' => "required|valid_email|is_unique[subcons.email,id,$id]",
             'phone' => 'required',
@@ -181,6 +184,7 @@ class Subcon extends BaseController
         }
        
         $data = [
+            'code' => $this->request->getPost('code'),
             'name' => $this->request->getPost('name'),
             'email' => $this->request->getPost('email'),
             'phone' => $this->request->getPost('phone'),
