@@ -174,9 +174,11 @@
                         <select class="form-control selectpicker" data-live-search="true"  id="material_id" name="material_id" required>
                             <option value="">Select Material</option>
                             <?php foreach ($materials as $material): ?>
+                                <?php if ($product['subcon_id'] == $material['subcon_id']): ?>
                                 <option value="<?= $material['id'] ?>" data-unit="<?= $material['unit_name'] ?>">
                                     <?= esc($material['code']) ?> - <?= esc($material['name']) ?> (<?= esc($material['unit_name']) ?>) (<?= esc($material['subcon_name']) ?>)
                                 </option>
+                                <?php endif ?>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -217,9 +219,11 @@
                         <select class="form-control selectpicker" data-live-search="true"  id="edit_material_id" name="material_id" required>
                             <option value="">Select Material</option>
                             <?php foreach ($materials as $material): ?>
+                                <?php if ($product['subcon_id'] == $material['subcon_id']): ?>
                                 <option value="<?= $material['id'] ?>" data-unit="<?= $material['unit_name'] ?>">
                                     <?= esc($material['code']) ?> - <?= esc($material['name']) ?> (<?= esc($material['unit_name']) ?>) (<?= esc($material['subcon_name']) ?>)
                                 </option>
+                                <?php endif ?>
                             <?php endforeach; ?>
                         </select>
                     </div>
