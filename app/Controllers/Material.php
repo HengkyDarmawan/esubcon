@@ -5,6 +5,9 @@ namespace App\Controllers;
 use App\Models\MaterialModel;
 use App\Models\UnitModel;
 use App\Models\SubconModel;
+use App\Models\MaterialOrderDetailModel;
+use App\Models\PricelistModel;
+use App\Models\MaterialTransactionModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -13,12 +16,18 @@ class Material extends BaseController
     protected $materialModel;
     protected $unitModel;
     protected $subconModel;
+    protected $materialOrderDetailModel;
+    protected $pricelistModel;
+    protected $materialTransactionModel;
     
     public function __construct()
     {
         $this->materialModel = new MaterialModel();
         $this->unitModel = new UnitModel();
         $this->subconModel = new SubconModel();
+        $this->materialOrderDetailModel = new MaterialOrderDetailModel();
+        $this->pricelistModel = new PricelistModel();
+        $this->materialTransactionModel = new MaterialTransactionModel();
     }
     
     public function create()

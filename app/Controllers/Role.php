@@ -3,16 +3,19 @@
 namespace App\Controllers;
 
 use App\Models\RoleModel;
+use App\Models\UserModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Role extends BaseController
 {
     protected $roleModel;
+    protected $userModel;
     
     public function __construct()
     {
         $this->roleModel = new RoleModel();
+        $this->userModel = new UserModel();
     }
     
     public function create()

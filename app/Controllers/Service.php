@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\ServiceModel;
 use App\Models\PricelistModel;
 use App\Models\SubconModel;
+use App\Models\ProductModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -13,12 +14,14 @@ class Service extends BaseController
     protected $serviceModel;
     protected $pricelistModel;
     protected $subconModel;
+    protected $productModel;
     
     public function __construct()
     {
         $this->serviceModel = new ServiceModel();
         $this->pricelistModel = new PricelistModel();
         $this->subconModel = new SubconModel();
+        $this->productModel = new ProductModel();
     }
     
     public function create()
@@ -94,7 +97,7 @@ class Service extends BaseController
         $service = $this->serviceModel->find($id);
         if (!$service) {
             $data_del1 = $this->productModel->where('service_id',$id)->get()->getRowArray();
-            $data_del2 = $this->PricelistModel->where('service_id',$id)->get()->getRowArray();
+            $data_del2 = $this->pricelistModel->where('service_id',$id)->get()->getRowArray();
 
             if ($data_del1 || $data_del2) {
                 return redirect()->back()->with('error', 'Data in Use');

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\RoleModel;
 use App\Models\UserModel;
+use App\Models\LogHistoryModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -11,11 +12,13 @@ class User extends BaseController
 {
     protected $userModel;
     protected $roleModel;
+    protected $logHistoryModel;
     
     public function __construct()
     {
         $this->userModel = new UserModel();
         $this->roleModel = new RoleModel();
+        $this->logHistoryModel = new LogHistoryModel();
     }
     
     public function create()

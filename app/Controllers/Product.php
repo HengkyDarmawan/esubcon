@@ -7,6 +7,8 @@ use App\Models\UnitModel;
 use App\Models\ProductModel;
 use App\Models\MaterialModel;
 use App\Models\SubconModel;
+use App\Models\PricelistModel;
+use App\Models\TransactionDetailModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -17,6 +19,8 @@ class Product extends BaseController
     protected $bomModel;
     protected $materialModel;
     protected $subconModel;
+    protected $pricelistModel;
+    protected $transactionDetailModel;
     
     public function __construct()
     {
@@ -25,6 +29,8 @@ class Product extends BaseController
         $this->bomModel = new BomModel();
         $this->materialModel = new MaterialModel();
         $this->subconModel = new SubconModel();
+        $this->pricelistModel = new PricelistModel();
+        $this->transactionDetailModel = new TransactionDetailModel();
     }
     
     public function create()

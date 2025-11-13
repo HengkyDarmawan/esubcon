@@ -1,16 +1,19 @@
 <?php
 namespace App\Controllers;
 use App\Models\MachineModel;
+use App\Models\CheckupModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Machines extends BaseController
 {
     protected $machineModel;
+    protected $checkupModel;
    
     public function __construct()
     {
         $this->machineModel = new MachineModel();
+        $this->checkupModel = new CheckupModel();
     }
 
     public function create()

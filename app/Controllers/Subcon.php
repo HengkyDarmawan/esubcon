@@ -4,6 +4,9 @@ use App\Models\SubconModel;
 use App\Models\UserModel;
 use App\Models\SubconUserModel;
 use App\Models\RoleModel;
+use App\Models\ProductModel;
+use App\Models\PricelistModel;
+use App\Models\ServiceModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -13,6 +16,9 @@ class Subcon extends BaseController
     protected $userModel;
     protected $subconUserModel;
     protected $roleModel;
+    protected $productModel;
+    protected $pricelistModel;
+    protected $serviceModel;
    
     public function __construct()
     {
@@ -20,6 +26,9 @@ class Subcon extends BaseController
         $this->userModel = new UserModel();
         $this->subconUserModel = new SubconUserModel();
         $this->roleModel = new RoleModel();
+        $this->productModel = new ProductModel();
+        $this->pricelistModel = new PricelistModel();
+        $this->serviceModel = new ServiceModel();
     }
 
     public function createUser($subconId)

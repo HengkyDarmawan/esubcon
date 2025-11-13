@@ -6,6 +6,7 @@ use App\Models\MenuModel;
 use App\Models\PermissionModel;
 use App\Controllers\BaseController;
 use App\Models\RolePermissionModel;
+use App\Models\MenuCategoryDetailModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Menu extends BaseController
@@ -13,12 +14,14 @@ class Menu extends BaseController
     protected $menuModel;
     protected $permissionModel;
     protected $rolePermissionModel;
+    protected $menuCategoryDetailModel;
     
     public function __construct()
     {
         $this->menuModel = new MenuModel();
         $this->permissionModel = new PermissionModel();
         $this->rolePermissionModel = new RolePermissionModel();
+        $this->menuCategoryDetailModel = new MenuCategoryDetailModel();
     }
 
     public function create()

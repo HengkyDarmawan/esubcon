@@ -1,16 +1,19 @@
 <?php
 namespace App\Controllers;
 use App\Models\EmployeeModel;
+use App\Models\CheckupModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Employees extends BaseController
 {
     protected $employeeModel;
+    protected $checkupModel;
    
     public function __construct()
     {
         $this->employeeModel = new EmployeeModel();
+        $this->checkupModel = new CheckupModel();
     }
 
     public function create()

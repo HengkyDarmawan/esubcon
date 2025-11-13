@@ -3,16 +3,22 @@
 namespace App\Controllers;
 
 use App\Models\UnitModel;
+use App\Models\ProductModel;
+use App\Models\MaterialModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Unit extends BaseController
 {
     protected $unitModel;
+    protected $productModel;
+    protected $materialModel;
     
     public function __construct()
     {
         $this->unitModel = new UnitModel();
+        $this->productModel = new ProductModel();
+        $this->materialModel = new MaterialModel();
     }
     
     public function create()
