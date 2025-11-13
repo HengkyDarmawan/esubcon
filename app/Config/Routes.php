@@ -84,6 +84,8 @@ $routes->group('dashboard', [
     $routes->post('profile', 'Dashboard::profileUpdate');
 
     $routes->get('retur', 'Dashboard::retur', ['as' => 'dashboard.retur', 'filter' => 'permission:retur.view']);
+
+    $routes->get('log-history', 'Dashboard::logHistory', ['as' => 'dashboard.loghistory', 'filter' => 'permission:loghistory.view']);
 });
 
 // Roles

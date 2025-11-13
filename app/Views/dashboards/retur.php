@@ -558,7 +558,8 @@ function loadDeliveryProducts() {
                     product_code: d.product_code,
                     product_name: d.product_name,
                     unit_name: d.unit_name,
-                    quantity: d.qty_received || d.qty
+                    quantity: d.qty,
+                    quantity_received: d.qty_received
                 }));
                 renderItemsTable();
                 $('#addItemBtn').prop('disabled', false);
@@ -593,12 +594,32 @@ function addItemRow() {
                 ${item.material_code} - ${item.material_name} (${item.unit_name})
             </option>`;
         } else {
-            options += `<option value="${item.product_id}" data-qty="${item.quantity}" data-unit="${item.unit_name}">
+            options += `<option value="${item.product_id}" data-qty="${item.quantity_received}" data-qty-delivery="${item.quantity}" data-unit="${item.unit_name}">
                 ${item.product_code} - ${item.product_name} (${item.unit_name})
             </option>`;
         }
     });
     
+    let qtyAvailable = '';
+    if (type === 'transaction') {
+        qtyAvailable = `
+            <div class="mb-2">
+                <input type="text" class="form-control available-qty" readonly>
+            </div>
+        `;
+    } else {
+        qtyAvailable = `
+            <div class="mb-2">
+                <label class="form-label">Delivered</label>
+                <input type="text" class="form-control available-qty-delivery" readonly>
+            </div>
+            <div class="mb-2">
+                <label class="form-label">Received</label>
+                <input type="text" class="form-control available-qty" readonly>
+            </div>
+        `;
+    }
+
     const row = `
         <tr data-row="${rowIndex}">
             <td>
@@ -607,7 +628,7 @@ function addItemRow() {
                 </select>
             </td>
             <td>
-                <input type="text" class="form-control available-qty" readonly>
+                ${qtyAvailable}
             </td>
             <td>
                 <input type="number" class="form-control retur-qty" step="0.01" min="0" required>
@@ -628,8 +649,13 @@ function addItemRow() {
     $(`[name="item_${rowIndex}"]`).on('change', function() {
         const selected = $(this).find(':selected');
         const qty = selected.data('qty');
+        const qtyDelivery = selected.data('qty-delivery');
         const unit = selected.data('unit');
         $(this).closest('tr').find('.available-qty').val(qty + ' ' + unit);
+
+        if (qtyDelivery !== undefined) {
+            $(this).closest('tr').find('.available-qty-delivery').val(qtyDelivery + ' ' + unit);
+        }
     });
     
     $('.remove-item-btn').off('click').on('click', function() {

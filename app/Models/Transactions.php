@@ -116,12 +116,14 @@ class Transactions extends Model
                         pricelists.code as pricelists_code,
                         materials.qty_temporary,
                         materials.quantity as materials_quantity,
-                        material_transactions.price2
+                        material_transactions.price2,
+                        products.code as product_code
                     ")
                     ->join('materials', 'materials.id = boms.material_id ')
                     ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = materials.unit_id', 'left')
                     ->join('pricelists', "pricelists.material_id = boms.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
+                    ->join('products', 'products.id = boms.product_id', 'left')
                     ->where('boms.product_id', $product['id'])
                     ->orderBy('boms.id', 'ASC')
                     ->get()

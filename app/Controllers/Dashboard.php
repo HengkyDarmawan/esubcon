@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Controllers;
+use Config\Database;
 use App\Models\BomModel;
 use App\Models\MenuModel;
 use App\Models\RoleModel;
@@ -16,6 +17,7 @@ use App\Models\Transactions;
 use App\Models\EmployeeModel;
 use App\Models\MaterialModel;
 use App\Models\PricelistModel;
+use App\Models\LogHistoryModel;
 use App\Models\PermissionModel;
 use App\Models\SubconUserModel;
 use App\Models\MenuCategoryModel;
@@ -25,8 +27,8 @@ use App\Models\RolePermissionModel;
 use App\Models\UnitConversionModel;
 use App\Models\DeliveryProductModel;
 use App\Models\MenuCategoryDetailModel;
-use App\Models\DeliveryProductDetailModel;
 use CodeIgniter\HTTP\ResponseInterface;
+use App\Models\DeliveryProductDetailModel;
 
 class Dashboard extends BaseController
 {
@@ -1116,6 +1118,69 @@ class Dashboard extends BaseController
             ->findAll();
 
         return view('dashboards/retur', $data);
+    }
+
+    public function logHistory()
+    {
+        $db = Database::connect();
+        
+        $filters = [
+            'date_from' => $this->request->getGet('date_from'),
+            'date_to' => $this->request->getGet('date_to'),
+            'action' => $this->request->getGet('action'),
+            'table' => $this->request->getGet('table')
+        ];
+        
+        $builder = $db->table('log_histories lh')
+            ->select('lh.*, u.username, u.email as full_name')
+            ->join('users u', 'u.id = lh.user_id', 'left');
+        
+        if (!empty($filters['date_from'])) {
+            $builder->where('DATE(lh.created_at) >=', $filters['date_from']);
+        }
+        
+        if (!empty($filters['date_to'])) {
+            $builder->where('DATE(lh.created_at) <=', $filters['date_to']);
+        }
+        
+        if (!empty($filters['action'])) {
+            $builder->where('lh.action', $filters['action']);
+        }
+        
+        if (!empty($filters['table'])) {
+            $builder->where('lh.table', $filters['table']);
+        }
+        
+        $builder->orderBy('lh.created_at', 'DESC');
+        
+        $logs = $builder->get()->getResultArray();
+        
+        $tables = $db->table('log_histories')
+            ->select('table')
+            ->distinct()
+            ->orderBy('table', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $actions = $db->table('log_histories')
+            ->select('action')
+            ->distinct()
+            ->orderBy('action', 'ASC')
+            ->get()
+            ->getResultArray();
+        
+        $tablesList = array_column($tables, 'table');
+        $actionsList = array_column($actions, 'action');
+        
+        $data = [
+            'title' => 'Log History',
+            'logs' => $logs,
+            'filters' => $filters,
+            'tables' => $tablesList,
+            'actions' => $actionsList
+        ];
+        
+        return view('dashboards/log_histories', $data);
     }
 
 }
