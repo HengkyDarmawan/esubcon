@@ -125,4 +125,220 @@ class Material extends BaseController
             return redirect()->to('/dashboard/materials')->with('error', 'Failed to delete material!');
         }
     }
+
+    public function import()
+    {
+        if (!$this->request->getFile('import_file')) {
+            return redirect()->back()->with('error', 'No file uploaded!');
+        }
+
+        $file = $this->request->getFile('import_file');
+
+        if (!$file->isValid()) {
+            return redirect()->back()->with('error', 'Invalid file!');
+        }
+
+        $extension = $file->getClientExtension();
+        if (!in_array($extension, ['xlsx', 'xls'])) {
+            return redirect()->back()->with('error', 'File must be Excel format (.xlsx or .xls)!');
+        }
+
+        try {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getTempName());
+            $worksheet = $spreadsheet->getActiveSheet();
+            $rows = $worksheet->toArray();
+
+            array_shift($rows);
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errors = [];
+
+            // if (session()->get('main') == 0) {
+                $subconId = session()->get('subcon_id');
+            // } else {
+            //     $subconId = $this->request->getPost('subcon_id');
+            //     if (!$subconId) {
+            //         return redirect()->back()->with('error', 'Please select Subcon!');
+            //     }
+            // }
+
+            foreach ($rows as $index => $row) {
+                $rowNumber = $index + 2;
+
+                if (empty(array_filter($row))) {
+                    continue;
+                }
+
+                $code = trim($row[0]);
+                $name = trim($row[1]);
+                $unitId = (int) filter_var(trim($row[2]), FILTER_SANITIZE_NUMBER_INT);
+                $quantity = isset($row[3]) ? trim($row[3]) : 0;
+
+                if (empty($name)) {
+                    $errors[] = "Row {$rowNumber}: Material name is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($unitId) || !is_numeric($unitId)) {
+                    $errors[] = "Row {$rowNumber}: Valid Unit ID is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                $unit = $this->unitModel->find($unitId);
+                if (!$unit) {
+                    $errors[] = "Row {$rowNumber}: Unit ID {$unitId} not found";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($code)) {
+                    $last = $this->materialModel->orderBy('id', 'DESC')->first();
+                    if ($last) {
+                        $lastCode = $last['code'];
+                        $number = (int) substr($lastCode, 2);
+                        $code = 'MT' . str_pad($number + 1, 6, '0', STR_PAD_LEFT);
+                    } else {
+                        $code = 'MT000001';
+                    }
+                } else {
+                    $existingCode = $this->materialModel->where('code', $code)->first();
+                    if ($existingCode) {
+                        $errors[] = "Row {$rowNumber}: Code '{$code}' already exists";
+                        $errorCount++;
+                        continue;
+                    }
+                }
+
+                $existingMaterial = $this->materialModel
+                    ->where('name', $name)
+                    ->where('subcon_id', $subconId)
+                    ->first();
+                
+                if ($existingMaterial) {
+                    $errors[] = "Row {$rowNumber}: Material '{$name}' already exists for this subcon";
+                    $errorCount++;
+                    continue;
+                }
+
+                $quantity = is_numeric($quantity) ? (float)$quantity : 0;
+
+                $data = [
+                    'code' => $code,
+                    'name' => $name,
+                    'unit_id' => $unitId,
+                    'subcon_id' => $subconId,
+                    'quantity' => $quantity,
+                    'qty_temporary' => 0
+                ];
+
+                if ($this->materialModel->insert($data)) {
+                    $successCount++;
+                } else {
+                    $errors[] = "Row {$rowNumber}: Failed to import material '{$name}'";
+                    $errorCount++;
+                }
+            }
+
+            if ($successCount > 0) {
+                addLogHistory(session()->get('user_id'), 'IMPORT', 'materials');
+            }
+
+            $message = "Import completed: {$successCount} success, {$errorCount} failed";
+            
+            if ($errorCount > 0) {
+                session()->setFlashdata('import_errors', $errors);
+                return redirect()->to('/dashboard/materials')->with('warning', $message);
+            }
+
+            return redirect()->to('/dashboard/materials')->with('success', $message);
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Import failed: ' . $e->getMessage());
+        }
+    }
+
+    public function downloadTemplate()
+    {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $spreadsheet->getProperties()
+            ->setCreator("Subcon")
+            ->setTitle("Material Import Template")
+            ->setDescription("Template for importing materials");
+
+        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Quantity (Optional)'];
+        $sheet->fromArray($headers, null, 'A1');
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
+        ];
+        $sheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+
+        $units = $this->unitModel->findAll();
+        $unitList = array_map(function($unit) {
+            return $unit['id'] . ' - ' . $unit['name'];
+        }, $units);
+
+        $hiddenSheet = $spreadsheet->createSheet();
+        $hiddenSheet->setTitle('Data');
+        
+        $row = 1;
+        foreach ($unitList as $unit) {
+            $hiddenSheet->setCellValue('A' . $row, $unit);
+            $row++;
+        }
+
+        $hiddenSheet->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
+
+        $unitValidation = $sheet->getCell('C2')->getDataValidation();
+        $unitValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $unitValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $unitValidation->setAllowBlank(false);
+        $unitValidation->setShowInputMessage(true);
+        $unitValidation->setShowErrorMessage(true);
+        $unitValidation->setShowDropDown(true);
+        $unitValidation->setErrorTitle('Invalid Unit');
+        $unitValidation->setError('Please select a unit from the list');
+        $unitValidation->setPromptTitle('Select Unit');
+        $unitValidation->setPrompt('Choose a unit from the dropdown list');
+        $unitValidation->setFormula1('Data!$A$1:$A$' . count($unitList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('C' . $i)->setDataValidation(clone $unitValidation);
+        }
+
+        $exampleData = [
+            ['', 'Material Example 1', '1 - Pcs', '0'],
+            ['MT000100', 'Material Example 2', '3 - Kg', '500']
+        ];
+        $sheet->fromArray($exampleData, null, 'A2');
+
+        $sheet->getColumnDimension('A')->setWidth(20);
+        $sheet->getColumnDimension('B')->setWidth(35);
+        $sheet->getColumnDimension('C')->setWidth(25);
+        $sheet->getColumnDimension('D')->setWidth(20);
+
+        $sheet->getComment('A1')->getText()->createTextRun('Optional: Leave empty for auto-generation (MT000001, MT000002, etc.)');
+        $sheet->getComment('B1')->getText()->createTextRun('Required: Material name must be unique per subcon');
+        $sheet->getComment('C1')->getText()->createTextRun('Required: Select from dropdown list');
+        $sheet->getComment('D1')->getText()->createTextRun('Optional: Default is 0');
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $filename = 'material_import_template_' . date('Y-m-d_His') . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
 }

@@ -8,11 +8,22 @@
                 <h2 class="text-white pb-2 fw-bold">Products Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system products</h5>
             </div>
-            <?php if (user_permission('products.create')) { ?>
+            <?php if (user_permission('products.import') || user_permission('products.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
-                        <i class="fa fa-plus"></i> Add Product
-                    </button>
+                    <?php if (user_permission('products.import')) { ?>
+                        <a href="<?= route('products.template') ?>" class="btn btn-success btn-border btn-round mr-2">
+                            <i class="fa fa-download"></i> Download Template
+                        </a>
+                        <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importProductModal">
+                            <i class="fa fa-upload"></i> Import Products
+                        </button>
+                    <?php } ?>
+                    
+                    <?php if (user_permission('products.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
+                            <i class="fa fa-plus"></i> Add Product
+                        </button>
+                    <?php } ?>
                 </div>
             <?php } ?>
         </div>
@@ -23,6 +34,15 @@
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             <strong>Success!</strong> <?= session()->getFlashdata('success') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('warning')): ?>
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>Warning!</strong> <?= session()->getFlashdata('warning') ?>
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
@@ -43,6 +63,20 @@
             <strong>Validation Errors:</strong>
             <ul class="mb-0">
                 <?php foreach (session()->getFlashdata('errors') as $error): ?>
+                    <li><?= esc($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('import_errors')): ?>
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>Import Errors:</strong>
+            <ul class="mb-0" style="max-height: 300px; overflow-y: auto;">
+                <?php foreach (session()->getFlashdata('import_errors') as $error): ?>
                     <li><?= esc($error) ?></li>
                 <?php endforeach; ?>
             </ul>
@@ -326,95 +360,204 @@
     </div>
 <?php } ?>
 
+<?php if (user_permission('products.import')) { ?>
+    <div class="modal fade" id="importProductModal" tabindex="-1" role="dialog" aria-labelledby="importProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="importProductModalLabel">Import Products</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('products.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <strong>Instructions:</strong>
+                            <ol class="mb-0 pl-3">
+                                <li>Download the template file first</li>
+                                <li>Fill in the product data according to the format</li>
+                                <li>Code is optional (auto-generated if empty)</li>
+                                <li>Name must be unique per subcon</li>
+                                <li>Unit ID and Service ID must be selected from dropdown</li>
+                                <li>Status: Active or Inactive</li>
+                                <li>Quantity is optional (default: 0)</li>
+                                <li>Upload the completed file below</li>
+                            </ol>
+                        </div>
+
+                        <?php if (session()->get('main') == 1): ?>
+                            <div class="form-group">
+                                <label for="import_subcon_id">Subcon <span class="text-danger">*</span></label>
+                                <select class="form-control selectpicker" id="import_subcon_id" name="subcon_id" required data-live-search="true">
+                                    <option value="">Select Subcon</option>
+                                    <?php foreach ($subcons as $subcon): ?>
+                                        <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">All imported products will be assigned to this subcon</small>
+                            </div>
+                        <?php endif ?>
+
+                        <div class="form-group">
+                            <label for="import_file">Excel File <span class="text-danger">*</span></label>
+                            <div class="custom-file">
+                                <input type="file" class="custom-file-input" id="import_file" name="import_file" accept=".xlsx,.xls" required>
+                                <label class="custom-file-label" for="import_file">Choose file...</label>
+                            </div>
+                            <small class="form-text text-muted">Supported formats: .xlsx, .xls</small>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="confirm_import" required>
+                                <label class="custom-control-label" for="confirm_import">
+                                    I have reviewed the data
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="btnImport" disabled>
+                            <i class="fa fa-upload"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
 
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+    <style>
+        .tree-prefix {
+            font-family: monospace;
+            white-space: pre;
+            font-size: 14px;
+            color: #6c757d !important;
+        }
+
+        .product-name-cell {
+            min-width: 250px;
+        }
+
+        .product-row[data-level="1"] {
+            background-color: rgba(0, 123, 255, 0.05);
+        }
+
+        .product-row[data-level="2"] {
+            background-color: rgba(0, 123, 255, 0.08);
+        }
+
+        .product-row[data-level="3"] {
+            background-color: rgba(0, 123, 255, 0.12);
+        }
+    </style>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
-<style>
-.tree-prefix {
-    font-family: monospace;
-    white-space: pre;
-    font-size: 14px;
-    color: #6c757d !important;
-}
-
-.product-name-cell {
-    min-width: 250px;
-}
-
-.product-row[data-level="1"] {
-    background-color: rgba(0, 123, 255, 0.05);
-}
-
-.product-row[data-level="2"] {
-    background-color: rgba(0, 123, 255, 0.08);
-}
-
-.product-row[data-level="3"] {
-    background-color: rgba(0, 123, 255, 0.12);
-}
-</style>
 
 <script>
-$(document).ready(function() {
-    var table = $('#productsTable').DataTable({
-        order: [],
-        columnDefs: [
-            {
-                targets: 0,
-                orderable: false
-            }
-        ]
+    $(document).ready(function() {
+        var table = $('#productsTable').DataTable({
+            order: [],
+            columnDefs: [
+                {
+                    targets: 0,
+                    orderable: false
+                }
+            ]
+        });
+
+        table.on('order.dt search.dt draw.dt', function() {
+            let i = 1;
+            table.column(0, {search:'applied', order:'applied', page:'current'})
+                .nodes()
+                .each(function(cell) {
+                    cell.innerHTML = i++;
+                });
+        }).draw();
     });
 
-    table.on('order.dt search.dt draw.dt', function() {
-        let i = 1;
-        table.column(0, {search:'applied', order:'applied', page:'current'})
-             .nodes()
-             .each(function(cell) {
-                 cell.innerHTML = i++;
-             });
-    }).draw();
+    function editProduct(id, code, name, unitId, serviceId, isActive, subconId) {
+        $('#edit_code').val(code);
+        $('#edit_name').val(name);
+        $('#edit_unit_id').val(unitId);
+        $('#edit_unit_id').selectpicker('refresh');
+        $('#edit_service_id').val(serviceId);
+        $('#edit_service_id').selectpicker('refresh');
+        $('#edit_is_active').val(isActive ? '1' : '0');
+        $('#edit_subcon_id').val(subconId);
+        $('#edit_subcon_id').selectpicker('refresh');
+        $('#editProductForm').attr('action', '<?= route('products.update', 0) ?>/' + id);
+        $('#editProductModal').modal('show');
+    }
+
+    function deleteProduct(id, name) {
+        $('#deleteProductName').text(name);
+        $('#confirmDeleteBtn').attr('href', '<?= route('products.delete', 0) ?>/' + id);
+        $('#deleteProductModal').modal('show');
+    }
+
+    function addBom(url) {
+        window.location.href = url;
+    }
+
+    function checkAction() {
+        setInterval(() => {
+            const button = $('.form-button-action').find('button');
+            if (button.length <= 0) {
+                $('.form-button-action').html('~');
+            }
+        }, 1000);
+    }
+    checkAction();
+</script>
+<script>
+$('#import_file').on('change', function() {
+    var fileName = $(this).val().split('\\').pop();
+    $(this).next('.custom-file-label').html(fileName);
+    
+    var ext = fileName.split('.').pop().toLowerCase();
+    if ($.inArray(ext, ['xlsx', 'xls']) == -1) {
+        alert('Please upload Excel file (.xlsx or .xls)');
+        $(this).val('');
+        $(this).next('.custom-file-label').html('Choose file...');
+    }
 });
 
-function editProduct(id, code, name, unitId, serviceId, isActive, subconId) {
-    $('#edit_code').val(code);
-    $('#edit_name').val(name);
-    $('#edit_unit_id').val(unitId);
-    $('#edit_unit_id').selectpicker('refresh');
-    $('#edit_service_id').val(serviceId);
-    $('#edit_service_id').selectpicker('refresh');
-    $('#edit_is_active').val(isActive ? '1' : '0');
-    $('#edit_subcon_id').val(subconId);
-    $('#edit_subcon_id').selectpicker('refresh');
-    $('#editProductForm').attr('action', '<?= route('products.update', 0) ?>/' + id);
-    $('#editProductModal').modal('show');
-}
+$('#confirm_import').on('change', function() {
+    if ($(this).is(':checked') && $('#import_file').val() !== '') {
+        $('#btnImport').prop('disabled', false);
+    } else {
+        $('#btnImport').prop('disabled', true);
+    }
+});
 
-function deleteProduct(id, name) {
-    $('#deleteProductName').text(name);
-    $('#confirmDeleteBtn').attr('href', '<?= route('products.delete', 0) ?>/' + id);
-    $('#deleteProductModal').modal('show');
-}
+$('#import_file').on('change', function() {
+    if ($(this).val() !== '' && $('#confirm_import').is(':checked')) {
+        $('#btnImport').prop('disabled', false);
+    } else {
+        $('#btnImport').prop('disabled', true);
+    }
+});
 
-function addBom(url) {
-    window.location.href = url;
-}
+$('#importForm').on('submit', function() {
+    $('#btnImport').html('<i class="fa fa-spinner fa-spin"></i> Importing...').prop('disabled', true);
+});
 
-function checkAction() {
-    setInterval(() => {
-        const button = $('.form-button-action').find('button');
-        if (button.length <= 0) {
-            $('.form-button-action').html('~');
-        }
-    }, 1000);
-}
-checkAction();
+$('#importProductModal').on('hidden.bs.modal', function () {
+    $('#importForm')[0].reset();
+    $('#import_file').next('.custom-file-label').html('Choose file...');
+    $('#confirm_import').prop('checked', false);
+    $('#btnImport').prop('disabled', true).html('<i class="fa fa-upload"></i> Import');
+    $('.selectpicker').selectpicker('refresh');
+});
 </script>
 <?= $this->endSection() ?>

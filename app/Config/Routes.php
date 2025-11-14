@@ -205,6 +205,9 @@ $routes->group('product', ['filter' => 'auth'], function($routes) {
     $routes->post('update/(:num)', 'Product::update/$1', ['as' => 'products.update', 'filter' => 'permission:products.edit']);
     $routes->get('delete/(:num)', 'Product::delete/$1', ['as' => 'products.delete', 'filter' => 'permission:products.delete']);
     
+    $routes->post('import', 'Product::import', ['as' => 'products.import', 'filter' => 'permission:products.import']);
+    $routes->get('template', 'Product::downloadTemplate', ['as' => 'products.template', 'filter' => 'permission:products.import']);
+    
     // Product BOMs routes
     $routes->post('(:any)/boms', 'Product::createBom/$1', ['as' => 'product.boms.create', 'filter' => 'permission:products.process']);
     $routes->post('(:any)/boms/update/(:num)', 'Product::updateBom/$1/$2', ['as' => 'product.boms.update', 'filter' => 'permission:products.process']);
@@ -216,6 +219,9 @@ $routes->group('material', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Material::create', ['as' => 'materials.create', 'filter' => 'permission:materials.create']);
     $routes->post('update/(:num)', 'Material::update/$1', ['as' => 'materials.update', 'filter' => 'permission:materials.edit']);
     $routes->get('delete/(:num)', 'Material::delete/$1', ['as' => 'materials.delete', 'filter' => 'permission:materials.delete']);
+
+    $routes->post('import', 'Material::import', ['as' => 'materials.import', 'filter' => 'permission:materials.import']);
+    $routes->get('template', 'Material::downloadTemplate', ['as' => 'materials.template', 'filter' => 'permission:materials.import']);
 });
 
 // Delivery Products

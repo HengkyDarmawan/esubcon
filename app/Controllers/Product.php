@@ -259,4 +259,289 @@ class Product extends BaseController
 
         return redirect()->back()->with('error', 'Failed to delete BOM!');
     }
+
+    public function import()
+    {
+        if (!$this->request->getFile('import_file')) {
+            return redirect()->back()->with('error', 'No file uploaded!');
+        }
+
+        $file = $this->request->getFile('import_file');
+
+        if (!$file->isValid()) {
+            return redirect()->back()->with('error', 'Invalid file!');
+        }
+
+        $extension = $file->getClientExtension();
+        if (!in_array($extension, ['xlsx', 'xls'])) {
+            return redirect()->back()->with('error', 'File must be Excel format (.xlsx or .xls)!');
+        }
+
+        try {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getTempName());
+            $worksheet = $spreadsheet->getActiveSheet();
+            $rows = $worksheet->toArray();
+
+            array_shift($rows);
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errors = [];
+
+            // if (session()->get('main') == 0) {
+                $subconId = session()->get('subcon_id');
+            // } else {
+            //     $subconId = $this->request->getPost('subcon_id');
+            //     if (!$subconId) {
+            //         return redirect()->back()->with('error', 'Please select Subcon!');
+            //     }
+            // }
+
+            foreach ($rows as $index => $row) {
+                $rowNumber = $index + 2;
+
+                if (empty(array_filter($row))) {
+                    continue;
+                }
+
+                $code = trim($row[0]);
+                $name = trim($row[1]);
+                $unitId = (int) filter_var(trim($row[2]), FILTER_SANITIZE_NUMBER_INT);
+                $serviceId = (int) filter_var(trim($row[3]), FILTER_SANITIZE_NUMBER_INT);
+                $isActive = trim($row[4]);
+                $quantity = isset($row[5]) ? trim($row[5]) : 0;
+
+                if (empty($name)) {
+                    $errors[] = "Row {$rowNumber}: Product name is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($unitId) || !is_numeric($unitId)) {
+                    $errors[] = "Row {$rowNumber}: Valid Unit ID is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($serviceId) || !is_numeric($serviceId)) {
+                    $errors[] = "Row {$rowNumber}: Valid Service ID is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                $unit = $this->unitModel->find($unitId);
+                if (!$unit) {
+                    $errors[] = "Row {$rowNumber}: Unit ID {$unitId} not found";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($code)) {
+                    $last = $this->productModel->orderBy('id', 'DESC')->first();
+                    if ($last) {
+                        $lastCode = $last['code'];
+                        $number = (int) substr($lastCode, 2);
+                        $code = 'PD' . str_pad($number + 1, 6, '0', STR_PAD_LEFT);
+                    } else {
+                        $code = 'PD000001';
+                    }
+                } else {
+                    $existingCode = $this->productModel->where('code', $code)->first();
+                    if ($existingCode) {
+                        $errors[] = "Row {$rowNumber}: Code '{$code}' already exists";
+                        $errorCount++;
+                        continue;
+                    }
+                }
+
+                $existingProduct = $this->productModel
+                    ->where('name', $name)
+                    ->where('subcon_id', $subconId)
+                    ->first();
+                
+                if ($existingProduct) {
+                    $errors[] = "Row {$rowNumber}: Product '{$name}' already exists for this subcon";
+                    $errorCount++;
+                    continue;
+                }
+
+                $isActive = in_array(strtolower($isActive), ['1', 'yes', 'active', 'true']) ? true : false;
+                $quantity = is_numeric($quantity) ? (float)$quantity : 0;
+
+                $data = [
+                    'code' => $code,
+                    'name' => $name,
+                    'unit_id' => $unitId,
+                    'service_id' => $serviceId,
+                    'is_active' => $isActive,
+                    'subcon_id' => $subconId,
+                    'quantity' => $quantity,
+                    'qty_temporary' => 0,
+                    'parent_id' => null
+                ];
+
+                if ($this->productModel->insert($data)) {
+                    $successCount++;
+                } else {
+                    $errors[] = "Row {$rowNumber}: Failed to import product '{$name}'";
+                    $errorCount++;
+                }
+            }
+
+            if ($successCount > 0) {
+                addLogHistory(session()->get('user_id'), 'IMPORT', 'products');
+            }
+
+            $message = "Import completed: {$successCount} success, {$errorCount} failed";
+            
+            if ($errorCount > 0) {
+                session()->setFlashdata('import_errors', $errors);
+                return redirect()->to('/dashboard/products')->with('warning', $message);
+            }
+
+            return redirect()->to('/dashboard/products')->with('success', $message);
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Import failed: ' . $e->getMessage());
+        }
+    }
+
+    public function downloadTemplate()
+    {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $spreadsheet->getProperties()
+            ->setCreator("Subcon")
+            ->setTitle("Product Import Template")
+            ->setDescription("Template for importing products");
+
+        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Service ID', 'Status (Active/Inactive)', 'Quantity (Optional)'];
+        $sheet->fromArray($headers, null, 'A1');
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
+        ];
+        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+
+        $units = $this->unitModel->findAll();
+        $unitList = array_map(function($unit) {
+            return $unit['id'] . ' - ' . $unit['name'];
+        }, $units);
+
+        $serviceModel = new \App\Models\ServiceModel();
+        $services = $serviceModel->findAll();
+        $serviceList = array_map(function($service) {
+            return $service['id'] . ' - ' . $service['name'];
+        }, $services);
+
+        $hiddenSheet = $spreadsheet->createSheet();
+        $hiddenSheet->setTitle('Data');
+        
+        $row = 1;
+        foreach ($unitList as $unit) {
+            $hiddenSheet->setCellValue('A' . $row, $unit);
+            $row++;
+        }
+        
+        $row = 1;
+        foreach ($serviceList as $service) {
+            $hiddenSheet->setCellValue('B' . $row, $service);
+            $row++;
+        }
+        
+        $statusList = ['Active', 'Inactive'];
+        $row = 1;
+        foreach ($statusList as $status) {
+            $hiddenSheet->setCellValue('C' . $row, $status);
+            $row++;
+        }
+
+        $hiddenSheet->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
+
+        $unitValidation = $sheet->getCell('C2')->getDataValidation();
+        $unitValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $unitValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $unitValidation->setAllowBlank(false);
+        $unitValidation->setShowInputMessage(true);
+        $unitValidation->setShowErrorMessage(true);
+        $unitValidation->setShowDropDown(true);
+        $unitValidation->setErrorTitle('Invalid Unit');
+        $unitValidation->setError('Please select a unit from the list');
+        $unitValidation->setPromptTitle('Select Unit');
+        $unitValidation->setPrompt('Choose a unit from the dropdown list');
+        $unitValidation->setFormula1('Data!$A$1:$A$' . count($unitList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('C' . $i)->setDataValidation(clone $unitValidation);
+        }
+
+        $serviceValidation = $sheet->getCell('D2')->getDataValidation();
+        $serviceValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $serviceValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $serviceValidation->setAllowBlank(false);
+        $serviceValidation->setShowInputMessage(true);
+        $serviceValidation->setShowErrorMessage(true);
+        $serviceValidation->setShowDropDown(true);
+        $serviceValidation->setErrorTitle('Invalid Service');
+        $serviceValidation->setError('Please select a service from the list');
+        $serviceValidation->setPromptTitle('Select Service');
+        $serviceValidation->setPrompt('Choose a service from the dropdown list');
+        $serviceValidation->setFormula1('Data!$B$1:$B$' . count($serviceList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('D' . $i)->setDataValidation(clone $serviceValidation);
+        }
+
+        $statusValidation = $sheet->getCell('E2')->getDataValidation();
+        $statusValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $statusValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $statusValidation->setAllowBlank(false);
+        $statusValidation->setShowInputMessage(true);
+        $statusValidation->setShowErrorMessage(true);
+        $statusValidation->setShowDropDown(true);
+        $statusValidation->setErrorTitle('Invalid Status');
+        $statusValidation->setError('Please select Active or Inactive');
+        $statusValidation->setPromptTitle('Select Status');
+        $statusValidation->setPrompt('Choose status from the dropdown list');
+        $statusValidation->setFormula1('Data!$C$1:$C$2');
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('E' . $i)->setDataValidation(clone $statusValidation);
+        }
+
+        $exampleData = [
+            ['', 'Product Example 1', '1 - Pcs', '1 - Service A', 'Active', '0'],
+            ['PD000100', 'Product Example 2', '2 - Box', '2 - Service B', 'Inactive', '100']
+        ];
+        $sheet->fromArray($exampleData, null, 'A2');
+
+        $sheet->getColumnDimension('A')->setWidth(20);
+        $sheet->getColumnDimension('B')->setWidth(30);
+        $sheet->getColumnDimension('C')->setWidth(20);
+        $sheet->getColumnDimension('D')->setWidth(20);
+        $sheet->getColumnDimension('E')->setWidth(20);
+        $sheet->getColumnDimension('F')->setWidth(20);
+
+        $sheet->getComment('A1')->getText()->createTextRun('Optional: Leave empty for auto-generation (PD000001, PD000002, etc.)');
+        $sheet->getComment('B1')->getText()->createTextRun('Required: Product name must be unique per subcon');
+        $sheet->getComment('C1')->getText()->createTextRun('Required: Select from dropdown list');
+        $sheet->getComment('D1')->getText()->createTextRun('Required: Select from dropdown list');
+        $sheet->getComment('E1')->getText()->createTextRun('Required: Choose Active or Inactive');
+        $sheet->getComment('F1')->getText()->createTextRun('Optional: Default is 0');
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $filename = 'product_import_template_' . date('Y-m-d_His') . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
 }
