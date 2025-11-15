@@ -288,15 +288,6 @@ class Product extends BaseController
             $errorCount = 0;
             $errors = [];
 
-            // if (session()->get('main') == 0) {
-                $subconId = session()->get('subcon_id');
-            // } else {
-            //     $subconId = $this->request->getPost('subcon_id');
-            //     if (!$subconId) {
-            //         return redirect()->back()->with('error', 'Please select Subcon!');
-            //     }
-            // }
-
             foreach ($rows as $index => $row) {
                 $rowNumber = $index + 2;
 
@@ -310,6 +301,8 @@ class Product extends BaseController
                 $serviceId = (int) filter_var(trim($row[3]), FILTER_SANITIZE_NUMBER_INT);
                 $isActive = trim($row[4]);
                 $quantity = isset($row[5]) ? trim($row[5]) : 0;
+                $subconCodeArray = explode(' - ', trim($row[6]));
+                $subconCode = isset($subconCodeArray[0]) ? $subconCodeArray[0] : '';
 
                 if (empty($name)) {
                     $errors[] = "Row {$rowNumber}: Product name is required";
@@ -336,6 +329,21 @@ class Product extends BaseController
                     continue;
                 }
 
+                if (empty($subconCode)) {
+                    $errors[] = "Row {$rowNumber}: Subcon Code is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                $subcon = $this->subconModel->where('code', $subconCode)->first();
+                if (!$subcon) {
+                    $errors[] = "Row {$rowNumber}: Subcon Code '{$subconCode}' not found";
+                    $errorCount++;
+                    continue;
+                }
+
+                $subconId = $subcon['id'];
+
                 if (empty($code)) {
                     $last = $this->productModel->orderBy('id', 'DESC')->first();
                     if ($last) {
@@ -360,7 +368,7 @@ class Product extends BaseController
                     ->first();
                 
                 if ($existingProduct) {
-                    $errors[] = "Row {$rowNumber}: Product '{$name}' already exists for this subcon";
+                    $errors[] = "Row {$rowNumber}: Product '{$name}' already exists for subcon '{$subconCode}'";
                     $errorCount++;
                     continue;
                 }
@@ -416,7 +424,7 @@ class Product extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Service ID', 'Status (Active/Inactive)', 'Quantity (Optional)'];
+        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Service ID', 'Status (Active/Inactive)', 'Quantity (Optional)', 'Subcon Code'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -424,7 +432,7 @@ class Product extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:G1')->applyFromArray($headerStyle);
 
         $units = $this->unitModel->findAll();
         $unitList = array_map(function($unit) {
@@ -436,6 +444,11 @@ class Product extends BaseController
         $serviceList = array_map(function($service) {
             return $service['id'] . ' - ' . $service['name'];
         }, $services);
+
+        $subcons = $this->subconModel->findAll();
+        $subconList = array_map(function($subcon) {
+            return $subcon['code'] . ' - ' . $subcon['name'];
+        }, $subcons);
 
         $hiddenSheet = $spreadsheet->createSheet();
         $hiddenSheet->setTitle('Data');
@@ -456,6 +469,12 @@ class Product extends BaseController
         $row = 1;
         foreach ($statusList as $status) {
             $hiddenSheet->setCellValue('C' . $row, $status);
+            $row++;
+        }
+
+        $row = 1;
+        foreach ($subconList as $subcon) {
+            $hiddenSheet->setCellValue('D' . $row, $subcon);
             $row++;
         }
 
@@ -512,9 +531,26 @@ class Product extends BaseController
             $sheet->getCell('E' . $i)->setDataValidation(clone $statusValidation);
         }
 
+        $subconValidation = $sheet->getCell('G2')->getDataValidation();
+        $subconValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $subconValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $subconValidation->setAllowBlank(false);
+        $subconValidation->setShowInputMessage(true);
+        $subconValidation->setShowErrorMessage(true);
+        $subconValidation->setShowDropDown(true);
+        $subconValidation->setErrorTitle('Invalid Subcon');
+        $subconValidation->setError('Please select a subcon from the list');
+        $subconValidation->setPromptTitle('Select Subcon');
+        $subconValidation->setPrompt('Choose a subcon from the dropdown list');
+        $subconValidation->setFormula1('Data!$D$1:$D$' . count($subconList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('G' . $i)->setDataValidation(clone $subconValidation);
+        }
+
         $exampleData = [
-            ['', 'Product Example 1', '1 - Pcs', '1 - Service A', 'Active', '0'],
-            ['PD000100', 'Product Example 2', '2 - Box', '2 - Service B', 'Inactive', '100']
+            ['', 'Product Example 1', '1 - Pcs', '1 - Service A', 'Active', '0', 'SC001 - Subcon A'],
+            ['PD000100', 'Product Example 2', '2 - Box', '2 - Service B', 'Inactive', '100', 'SC002 - Subcon B']
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -524,6 +560,7 @@ class Product extends BaseController
         $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(20);
         $sheet->getColumnDimension('F')->setWidth(20);
+        $sheet->getColumnDimension('G')->setWidth(30);
 
         $sheet->getComment('A1')->getText()->createTextRun('Optional: Leave empty for auto-generation (PD000001, PD000002, etc.)');
         $sheet->getComment('B1')->getText()->createTextRun('Required: Product name must be unique per subcon');
@@ -531,6 +568,7 @@ class Product extends BaseController
         $sheet->getComment('D1')->getText()->createTextRun('Required: Select from dropdown list');
         $sheet->getComment('E1')->getText()->createTextRun('Required: Choose Active or Inactive');
         $sheet->getComment('F1')->getText()->createTextRun('Optional: Default is 0');
+        $sheet->getComment('G1')->getText()->createTextRun('Required: Select subcon from dropdown list');
 
         $spreadsheet->setActiveSheetIndex(0);
 

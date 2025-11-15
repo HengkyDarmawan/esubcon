@@ -95,7 +95,6 @@ class Material extends BaseController
         ];
         
         if ($this->materialModel->update($id, $data)) {
-        // echo json_encode($this->materialModel->update($id, $data));die;
             addLogHistory(session()->get('user_id'), 'UPDATE', 'materials');
             return redirect()->to('/dashboard/materials')->with('success', 'Material updated successfully!');
         } else {
@@ -154,15 +153,6 @@ class Material extends BaseController
             $errorCount = 0;
             $errors = [];
 
-            // if (session()->get('main') == 0) {
-                $subconId = session()->get('subcon_id');
-            // } else {
-            //     $subconId = $this->request->getPost('subcon_id');
-            //     if (!$subconId) {
-            //         return redirect()->back()->with('error', 'Please select Subcon!');
-            //     }
-            // }
-
             foreach ($rows as $index => $row) {
                 $rowNumber = $index + 2;
 
@@ -174,6 +164,8 @@ class Material extends BaseController
                 $name = trim($row[1]);
                 $unitId = (int) filter_var(trim($row[2]), FILTER_SANITIZE_NUMBER_INT);
                 $quantity = isset($row[3]) ? trim($row[3]) : 0;
+                $subconCodeArray = explode(' - ', trim($row[4]));
+                $subconCode = isset($subconCodeArray[0]) ? $subconCodeArray[0] : '';
 
                 if (empty($name)) {
                     $errors[] = "Row {$rowNumber}: Material name is required";
@@ -193,6 +185,21 @@ class Material extends BaseController
                     $errorCount++;
                     continue;
                 }
+
+                if (empty($subconCode)) {
+                    $errors[] = "Row {$rowNumber}: Subcon Code is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                $subcon = $this->subconModel->where('code', $subconCode)->first();
+                if (!$subcon) {
+                    $errors[] = "Row {$rowNumber}: Subcon Code '{$subconCode}' not found";
+                    $errorCount++;
+                    continue;
+                }
+
+                $subconId = $subcon['id'];
 
                 if (empty($code)) {
                     $last = $this->materialModel->orderBy('id', 'DESC')->first();
@@ -218,7 +225,7 @@ class Material extends BaseController
                     ->first();
                 
                 if ($existingMaterial) {
-                    $errors[] = "Row {$rowNumber}: Material '{$name}' already exists for this subcon";
+                    $errors[] = "Row {$rowNumber}: Material '{$name}' already exists for subcon '{$subconCode}'";
                     $errorCount++;
                     continue;
                 }
@@ -270,7 +277,7 @@ class Material extends BaseController
             ->setTitle("Material Import Template")
             ->setDescription("Template for importing materials");
 
-        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Quantity (Optional)'];
+        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Quantity (Optional)', 'Subcon Code'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -278,12 +285,17 @@ class Material extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:D1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
 
         $units = $this->unitModel->findAll();
         $unitList = array_map(function($unit) {
             return $unit['id'] . ' - ' . $unit['name'];
         }, $units);
+
+        $subcons = $this->subconModel->findAll();
+        $subconList = array_map(function($subcon) {
+            return $subcon['code'] . ' - ' . $subcon['name'];
+        }, $subcons);
 
         $hiddenSheet = $spreadsheet->createSheet();
         $hiddenSheet->setTitle('Data');
@@ -291,6 +303,12 @@ class Material extends BaseController
         $row = 1;
         foreach ($unitList as $unit) {
             $hiddenSheet->setCellValue('A' . $row, $unit);
+            $row++;
+        }
+
+        $row = 1;
+        foreach ($subconList as $subcon) {
+            $hiddenSheet->setCellValue('B' . $row, $subcon);
             $row++;
         }
 
@@ -313,9 +331,26 @@ class Material extends BaseController
             $sheet->getCell('C' . $i)->setDataValidation(clone $unitValidation);
         }
 
+        $subconValidation = $sheet->getCell('E2')->getDataValidation();
+        $subconValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $subconValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $subconValidation->setAllowBlank(false);
+        $subconValidation->setShowInputMessage(true);
+        $subconValidation->setShowErrorMessage(true);
+        $subconValidation->setShowDropDown(true);
+        $subconValidation->setErrorTitle('Invalid Subcon');
+        $subconValidation->setError('Please select a subcon from the list');
+        $subconValidation->setPromptTitle('Select Subcon');
+        $subconValidation->setPrompt('Choose a subcon from the dropdown list');
+        $subconValidation->setFormula1('Data!$B$1:$B$' . count($subconList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('E' . $i)->setDataValidation(clone $subconValidation);
+        }
+
         $exampleData = [
-            ['', 'Material Example 1', '1 - Pcs', '0'],
-            ['MT000100', 'Material Example 2', '3 - Kg', '500']
+            ['', 'Material Example 1', '1 - Pcs', '0', 'SC001 - Subcon A'],
+            ['MT000100', 'Material Example 2', '3 - Kg', '500', 'SC002 - Subcon B']
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -323,11 +358,13 @@ class Material extends BaseController
         $sheet->getColumnDimension('B')->setWidth(35);
         $sheet->getColumnDimension('C')->setWidth(25);
         $sheet->getColumnDimension('D')->setWidth(20);
+        $sheet->getColumnDimension('E')->setWidth(30);
 
         $sheet->getComment('A1')->getText()->createTextRun('Optional: Leave empty for auto-generation (MT000001, MT000002, etc.)');
         $sheet->getComment('B1')->getText()->createTextRun('Required: Material name must be unique per subcon');
         $sheet->getComment('C1')->getText()->createTextRun('Required: Select from dropdown list');
         $sheet->getComment('D1')->getText()->createTextRun('Optional: Default is 0');
+        $sheet->getComment('E1')->getText()->createTextRun('Required: Select subcon from dropdown list');
 
         $spreadsheet->setActiveSheetIndex(0);
 
