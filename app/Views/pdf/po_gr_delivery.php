@@ -84,11 +84,11 @@
 <!-- INFO -->
 <table class="info-table">
   <tr>
-    <td><strong>BOB/PR No.</strong> : <?= $transaction_no['bob'] ?></td>
-    <td><strong>No.</strong> : <?= $transaction_no['no'] ?></td>
+    <td><strong>BOB/PR No.</strong> : D<?= $transaction_no['bob'] ?></td>
+    <td><strong>No.</strong> : D<?= $transaction_no['no'] ?></td>
   </tr>
   <tr>
-    <td><strong>PO No.</strong> : <?= $transaction_no['po'] ?></td>
+    <td><strong>PO No.</strong> : D<?= $transaction_no['po'] ?></td>
     <td><strong>Tanggal</strong> : 01/10/2025</td>
   </tr>
 </table>
@@ -133,7 +133,7 @@
     <td><strong>Pemasok</strong> : <?= $transaction['subcons_name'] ?></td>
   </tr>
   <tr>
-    <td><strong>SJ/LC No.</strong> : <?= $transaction_no['sjlc'] ?></td>
+    <td><strong>SJ/LC No.</strong> : D<?= $transaction_no['sjlc'] ?></td>
   </tr>
 </table>
 
