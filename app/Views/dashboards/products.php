@@ -386,19 +386,6 @@
                             </ol>
                         </div>
 
-                        <?php if (session()->get('main') == 1): ?>
-                            <div class="form-group">
-                                <label for="import_subcon_id">Subcon <span class="text-danger">*</span></label>
-                                <select class="form-control selectpicker" id="import_subcon_id" name="subcon_id" required data-live-search="true">
-                                    <option value="">Select Subcon</option>
-                                    <?php foreach ($subcons as $subcon): ?>
-                                        <option value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <small class="form-text text-muted">All imported products will be assigned to this subcon</small>
-                            </div>
-                        <?php endif ?>
-
                         <div class="form-group">
                             <label for="import_file">Excel File <span class="text-danger">*</span></label>
                             <div class="custom-file">
