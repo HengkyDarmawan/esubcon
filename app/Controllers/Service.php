@@ -28,7 +28,7 @@ class Service extends BaseController
     {
         $validationRules = [
             'name' => 'required|min_length[3]|max_length[100]',
-            'code' => 'required|max_length[50]|is_unique[services.code]',
+            'code' => 'required|max_length[50]',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -64,7 +64,7 @@ class Service extends BaseController
         
         $validationRules = [
             'name' => "required|min_length[3]|max_length[100]",
-            'code' => "required|max_length[50]|is_unique[services.code,id,$id]",
+            'code' => "required|max_length[50]",
             'subcon_id'     => 'required|numeric',
         ];
         

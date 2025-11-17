@@ -24,7 +24,7 @@ class Unit extends BaseController
     public function create()
     {
         $validationRules = [
-            'name' => 'required|max_length[50]|is_unique[units.name]'
+            'name' => 'required|max_length[50]'
         ];
         
         if (!$this->validate($validationRules)) {
@@ -51,7 +51,7 @@ class Unit extends BaseController
         }
         
         $validationRules = [
-            'name' => "required|max_length[50]|is_unique[units.name,id,$id]"
+            'name' => "required|max_length[50]"
         ];
         
         if (!$this->validate($validationRules)) {

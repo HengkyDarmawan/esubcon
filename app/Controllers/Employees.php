@@ -19,7 +19,7 @@ class Employees extends BaseController
     public function create()
     {
         $validationRules = [
-            'code' => 'required|max_length[100]|is_unique[employees.code]',
+            'code' => 'required|max_length[100]',
             'name' => 'required|max_length[100]',
             'position' => 'required|max_length[100]',
             'notes' => 'required',
@@ -54,7 +54,7 @@ class Employees extends BaseController
         }
        
         $validationRules = [
-            'code' => "required|max_length[100]|is_unique[employees.code,id,$id]",
+            'code' => "required|max_length[100]",
             'name' => 'required|max_length[100]',
             'position' => 'required|max_length[100]',
             'notes' => 'required',

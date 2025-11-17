@@ -29,7 +29,7 @@ class PdfController extends BaseController
 
     public function getNumber($id, $column){
         $no = "-";
-        $data_no = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_no = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_no as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -42,7 +42,7 @@ class PdfController extends BaseController
         }
 
         $po = "-";
-        $data_po = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_po = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_po as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -55,7 +55,7 @@ class PdfController extends BaseController
         }
 
         $so = "-";
-        $data_so = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_so = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_so as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -68,7 +68,7 @@ class PdfController extends BaseController
         }
 
         $pr = "-";
-        $data_pr = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_pr = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_pr as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -81,7 +81,7 @@ class PdfController extends BaseController
         }
 
         $bob = "-";
-        $data_bob = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_bob = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_bob as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -94,7 +94,7 @@ class PdfController extends BaseController
         }
 
         $sj = "-";
-        $data_sj = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_sj = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_sj as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -107,7 +107,213 @@ class PdfController extends BaseController
         }
 
         $sjlc = "-";
-        $data_sjlc = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(MONTH FROM '.$column.')',date('m'), false)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        $data_sjlc = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sjlc as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sjlc = "SJLC".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        return [
+            'no' => $no,
+            'po' => $po,
+            'so' => $so,
+            'pr' => $pr,
+            'bob' => $bob,
+            'sj' => $sj,
+            'sjlc' => $sjlc,
+        ];
+    }
+
+    public function getNumberDelivery($id, $column){
+        $no = "-";
+        $data_no = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_no as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $no = "NO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $po = "-";
+        $data_po = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_po as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $po = "PO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $so = "-";
+        $data_so = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_so as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $so = "SO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $pr = "-";
+        $data_pr = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_pr as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $pr = "PR".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $bob = "-";
+        $data_bob = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_bob as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $bob = "BOB".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sj = "-";
+        $data_sj = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sj as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sj = "SJ".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sjlc = "-";
+        $data_sjlc = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sjlc as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sjlc = "SJLC".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        return [
+            'no' => $no,
+            'po' => $po,
+            'so' => $so,
+            'pr' => $pr,
+            'bob' => $bob,
+            'sj' => $sj,
+            'sjlc' => $sjlc,
+        ];
+    }
+
+    public function getNumberRetur($id, $column){
+        $no = "-";
+        $data_no = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_no as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $no = "NO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $po = "-";
+        $data_po = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_po as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $po = "PO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $so = "-";
+        $data_so = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_so as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $so = "SO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $pr = "-";
+        $data_pr = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_pr as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $pr = "PR".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $bob = "-";
+        $data_bob = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_bob as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $bob = "BOB".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sj = "-";
+        $data_sj = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sj as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sj = "SJ".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sjlc = "-";
+        $data_sjlc = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
         foreach ($data_sjlc as $i => $value) {
             if ($value['id'] == $id) {
                 $thn = date("Y",strtotime($value[$column]));
@@ -204,7 +410,6 @@ class PdfController extends BaseController
             'transaction_no' => $transaction_no,
             'irc' => $irc,
         ];
-        // echo json_encode($transaction);die;
 
         $html = view('pdf/po_fg', $data);
 
@@ -219,8 +424,7 @@ class PdfController extends BaseController
     {
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
-        // echo json_encode($materialOrders);die;
-        $transaction_no = $this->getNumber($id,'confirm_po_material_subcon_at');
+        $transaction_no = $this->getNumber($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
 
         $data = [
@@ -252,7 +456,6 @@ class PdfController extends BaseController
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         $transaction_no = $this->getNumber($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
-        // echo json_encode($materialOrders);die;
 
         $data = [
             'company_name' => 'PT Subcon',
@@ -281,8 +484,7 @@ class PdfController extends BaseController
     {
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
-        // echo json_encode($materialOrders);die;
-        $transaction_no = $this->getNumber($id,'finished_irc_at');
+        $transaction_no = $this->getNumber($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
 
         $data = [
@@ -312,7 +514,7 @@ class PdfController extends BaseController
     {
         $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
         $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
-        $transaction_no = $this->getNumber($deliveryProduct['transaction_id'],'created_at');
+        $transaction_no = $this->getNumberDelivery($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
 
         $data = [
@@ -342,7 +544,7 @@ class PdfController extends BaseController
     {
         $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
         $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
-        $transaction_no = $this->getNumber($deliveryProduct['transaction_id'],'finished_irc_at');
+        $transaction_no = $this->getNumberDelivery($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
 
         $data = [
@@ -379,7 +581,7 @@ class PdfController extends BaseController
                 }
                 
                 $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
-                $transaction_no = $this->getNumber($retur['transaction_id'], 'created_at');
+                $transaction_no = $this->getNumberRetur($id, 'created_at');
                 $irc = $this->subconModel->where('main', 1)->first();
                 
                 $returDetails = [];
@@ -479,7 +681,7 @@ class PdfController extends BaseController
             $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
         }
         
-        $transaction_no = $this->getNumber($retur['transaction_id'], 'created_at');
+        $transaction_no = $this->getNumberRetur($id, 'created_at');
         $irc = $this->subconModel->where('main', 1)->first();
         
         $data = [

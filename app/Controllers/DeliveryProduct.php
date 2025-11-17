@@ -161,18 +161,27 @@ class DeliveryProduct extends BaseController
                     continue;
                 }
                 
-                $originalProduct = $this->productModel
+                $today = date("Y-m-d");
+                $query = $this->productModel
                 ->select("
                     products.*,
                     services.name as service_name,
-                    s.grand_total_price_per_pcs,
-                    s2.grand_total_price_per_pcs as grand_total_price_per_pcs2
+                    COALESCE(s.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
+                    COALESCE(s2.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs2
                 ")
                 ->join('services', 'services.id = products.service_id', 'left')
-                ->join('pricelists s', 'products.product_id = s.id', 'left')
-                ->join('pricelists s2', 'services.service_id = s2.id', 'left')
+                ->join('pricelists s', "products.id = s.product_id AND '$today' BETWEEN s.start_date AND s.end_date", 'left')
+                ->join('pricelists s2', "services.id = s2.service_id AND '$today' BETWEEN s2.start_date AND s2.end_date", 'left')
                 ->where('products.id',$detail['original_product_id'])
-                ->get()->getRowArray();
+                ->get();
+
+                if ( $query == false) {
+                    $originalProduct = [];
+                    return redirect()->back()->with('error', 'Pricelist product not found'.$detail['original_product_id']);
+                }else{
+                    $originalProduct = $query->getRowArray();                
+                }
+
                 
                 $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
                     ? $detail['target_unit_id'] 
@@ -193,8 +202,8 @@ class DeliveryProduct extends BaseController
                     'delivery_product_id' => $deliveryId,
                     'product_id' => $secondProductId,
                     'qty' => $detail['qty'],
-                    'price' => $originalProduct['grand_total_price_per_pcs'],
-                    'price_service' => $originalProduct['grand_total_price_per_pcs2']
+                    'price' => (int)$originalProduct['grand_total_price_per_pcs'],
+                    'price_service' => (int)$originalProduct['grand_total_price_per_pcs2']
                 ];
                 
                 $this->deliveryProductDetailModel->insert($detailData);
@@ -203,8 +212,7 @@ class DeliveryProduct extends BaseController
             $db->transComplete();
             
             if ($db->transStatus() === false) {
-                return redirect()->back()
-                    ->with('error', 'Failed to create delivery product');
+                return redirect()->back()->with('error', 'Failed to create delivery product');
             }
             
             return redirect()->to(route_to('dashboard.deliveryproducts'))

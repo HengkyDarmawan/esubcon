@@ -24,8 +24,8 @@ class User extends BaseController
     public function create()
     {
         $validationRules = [
-            'username' => 'required|min_length[3]|max_length[50]|is_unique[users.username]',
-            'email'    => 'required|valid_email|is_unique[users.email]',
+            'username' => 'required|min_length[3]|max_length[50]',
+            'email'    => 'required|valid_email',
             'password' => 'required|min_length[6]',
             'confirm_password' => 'required|matches[password]',
             'role_id'  => 'required|numeric',
@@ -60,8 +60,8 @@ class User extends BaseController
         }
         
         $validationRules = [
-            'username' => "required|min_length[3]|max_length[50]|is_unique[users.username,id,$id]",
-            'email'    => "required|valid_email|is_unique[users.email,id,$id]",
+            'username' => "required|min_length[3]|max_length[50]",
+            'email'    => "required|valid_email",
             'role_id'  => 'required|numeric',
             'telp'     => 'required|numeric'
         ];

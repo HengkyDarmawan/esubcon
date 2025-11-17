@@ -85,6 +85,7 @@ class MaterialOrderModel extends Model
     
     public function getOrdersByPO($purchaseOrderId)
     {
+        $today = date("Y-m-d");
         return $this->select("
             material_orders.*,
             mod.material_order_id,
@@ -113,7 +114,7 @@ class MaterialOrderModel extends Model
         ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
         ->join('users', 'users.id = material_orders.created_by')
         ->join('products', 'products.id = mod.product_id')
-        ->join('pricelists', 'pricelists.material_id = mod.material_id','left')
+        ->join('pricelists', "pricelists.material_id = mod.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
         ->join('units', 'units.id = products.unit_id')
         ->join('materials', 'materials.id = mod.material_id')
         ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')

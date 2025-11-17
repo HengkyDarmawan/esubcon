@@ -37,7 +37,7 @@ class Product extends BaseController
     {
         $validationRules = [
             'name'          => 'required|min_length[3]|max_length[100]',
-            'code'          => 'required|max_length[50]|is_unique[products.code]',
+            'code'          => 'required|max_length[50]',
             'unit_id'       => 'required',
             'service_id'       => 'required',
             'parent_id'     => 'permit_empty',
@@ -92,7 +92,7 @@ class Product extends BaseController
         
         $validationRules = [
             'name'          => 'required|min_length[3]|max_length[100]',
-            'code'          => "required|max_length[50]|is_unique[products.code,id,$id]",
+            'code'          => "required|max_length[50]",
             'unit_id'       => 'required',
             'service_id'       => 'required',
             'parent_id'     => 'permit_empty',

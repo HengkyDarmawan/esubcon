@@ -33,7 +33,7 @@ class Material extends BaseController
     public function create()
     {
         $validationRules = [
-            'code' => 'required|max_length[50]|is_unique[materials.code]',
+            'code' => 'required|max_length[50]',
             'name' => 'required|max_length[50]',
             'unit_id' => 'required|integer|is_not_unique[units.id]',
         ];
@@ -73,7 +73,7 @@ class Material extends BaseController
         
         $validationRules = [
             'name' => "required|max_length[50]",
-            'code' => "required|max_length[50]|is_unique[materials.code,id,$id]",
+            'code' => "required|max_length[50]",
             'unit_id' => 'required|integer|is_not_unique[units.id]',
         ];
         

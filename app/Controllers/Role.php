@@ -21,7 +21,7 @@ class Role extends BaseController
     public function create()
     {
         $validationRules = [
-            'name' => 'required|min_length[3]|max_length[50]|is_unique[roles.name]'
+            'name' => 'required|min_length[3]|max_length[50]'
         ];
         
         if (!$this->validate($validationRules)) {
@@ -48,7 +48,7 @@ class Role extends BaseController
         }
         
         $validationRules = [
-            'name' => "required|min_length[3]|max_length[50]|is_unique[roles.name,id,$id]"
+            'name' => "required|min_length[3]|max_length[50]"
         ];
         
         if (!$this->validate($validationRules)) {
