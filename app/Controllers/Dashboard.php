@@ -190,52 +190,75 @@ class Dashboard extends BaseController
         $title = '- Dashboard';
         $year = date("Y");
         
-        $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
-        $dateTo = $this->request->getGet('date_to') ?: date('Y-m-d');
-
-        $months = range(1, 12);
-        $penjahitChart = [];
-
-        foreach ($months as $value) {
-            $production = $this->checkupModel
-                ->select("SUM(total_production) as total_sum")
-                ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $delivery = $this->deliveryProductDetailModel
-                ->select("SUM(qty_received) as total_sum")
-                ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $ots = $this->checkupModel
-                ->select("SUM(total_production - total_ok3) as total_sum")
-                ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $penjahitChart[$value] = [
-                'month' => date("F", mktime(0, 0, 0, $value, 1)),
-                'production' => $production,
-                'delivery' => $delivery,
-                'ots' => $ots,
-            ];
-        }
+        $dateFrom = $this->request->getGet('date-from') ?: date('Y-m-01');
+        $dateTo = $this->request->getGet('date-to') ?: date('Y-m-t');
+        $monthYear = $this->request->getGet('month_year') ?: date('Y-m');
 
         $days = range(1, date("t"));
         $checkupChart = [];
-
+        $month_filter = explode('-', $monthYear)[1];
+        $year_filter = explode('-', $monthYear)[0];
         foreach ($days as $value) {
             $production = $this->checkupModel
-                ->select("SUM(total_production) as total_sum")
-                ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
+                ->select("count(total_production) as total_sum")
+                ->where("EXTRACT(DAYS FROM created_at) = $value", null, false)
+                ->where("EXTRACT(MONTH FROM created_at) = $month_filter", null, false)
+                ->where("EXTRACT(YEAR FROM created_at) = $year_filter", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
+
+            // $ng2 = $this->checkupModel
+            //     ->select("count(total_ng2) as total_sum")
+            //     ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
+            //     ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
+            //     ->get()->getRowArray()['total_sum'] ?? 0;
+
+            // $ng3 = $this->checkupModel
+            //     ->select("count(total_ng3) as total_sum")
+            //     ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
+            //     ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
+            //     ->get()->getRowArray()['total_sum'] ?? 0;
 
             $checkupChart[$value] = [
                 'month' => $value,
                 'production' => $production,
+                // 'ng2' => $ng2,
+                // 'ng3' => $ng3,
+            ];
+        }
+
+        $days = range(1, date("t"));
+        $penjahitChart = [];
+        foreach ($days as $value) {
+            $production = $this->checkupModel
+                ->select("count(total_production) as total_sum")
+                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+                ->where("transactions.subcon_id", session()->get('subcon_id'))
+                ->where("EXTRACT(DAYS FROM checkups.created_at) = $value", null, false)
+                ->where("EXTRACT(MONTH FROM checkups.created_at) = $month_filter", null, false)
+                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year_filter", null, false)
+                ->get()->getRowArray()['total_sum'] ?? 0;
+
+            $delivery = $this->deliveryProductModel
+                ->select("count(delivery_products.id) as total_sum")
+                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
+                ->where("transactions.subcon_id", session()->get('subcon_id'))
+                ->where("status", 'pending')
+                ->where("EXTRACT(DAYS FROM delivery_products.created_at) = $value", null, false)
+                ->where("EXTRACT(MONTH FROM delivery_products.created_at) = $month_filter", null, false)
+                ->where("EXTRACT(YEAR FROM delivery_products.created_at) = $year_filter", null, false)
+                ->get()->getRowArray()['total_sum'] ?? 0;
+
+            // $ng3 = $this->checkupModel
+            //     ->select("count(total_ng3) as total_sum")
+            //     ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
+            //     ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
+            //     ->get()->getRowArray()['total_sum'] ?? 0;
+
+            $penjahitChart[$value] = [
+                'days' => $value,
+                'production' => $production,
+                'delivery' => $delivery,
+                // 'ng3' => $ng3,
             ];
         }
 
@@ -289,17 +312,19 @@ class Dashboard extends BaseController
                 ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
                 ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = $year", null, false)
+                ->where("EXTRACT(MONTH FROM delivery_product_details.created_at) = $month_filter", null, false)
+                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = $year_filter", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
             $ots = $this->checkupModel
                 ->select("SUM(checkups.total_production - checkups.total_ok3) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
                 ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
+                ->where("EXTRACT(MONTH FROM checkups.created_at) = $month_filter", null, false)
+                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year_filter", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
 
-            $adminChart[$key] = [
+            $adminChart[$key] = [ 
                 'month' => $value['name'],
                 'production' => $production,
                 'delivery' => $delivery,
@@ -307,15 +332,95 @@ class Dashboard extends BaseController
             ];
         }
 
-        $delivery_confirm = 0;
-        $delivery_approve = 0;
-        $retur_confirm = 0;
-        $retur_approve = 0;
+        $delivery_pending = $this->deliveryProductModel
+            ->where('status', 'pending')
+            ->where('created_at >=', $dateFrom)
+            ->where('created_at <=', $dateTo)
+            ->countAllResults();
+        $delivery_confirm = $this->deliveryProductModel
+            ->where('status', 'confirm')
+            ->where('created_at >=', $dateFrom)
+            ->where('created_at <=', $dateTo)
+            ->countAllResults();
+        $retur_confirm = $this->returModel
+            ->where('status', 'confirmed')
+            ->where('created_at >=', $dateFrom)
+            ->where('created_at <=', $dateTo)
+            ->countAllResults();
+        $retur_approve = $this->returModel
+            ->where('status', 'approved')
+            ->where('created_at >=', $dateFrom)
+            ->where('created_at <=', $dateTo)
+            ->countAllResults();
+        $checkup2 = $this->checkupModel
+            ->where('status',1)
+            ->where('confirm1_at >=', $dateFrom)
+            ->where('confirm1_at <=', $dateTo)
+            ->countAllResults();
+        $checkup3 = $this->checkupModel
+            ->where('status',2)
+            ->where('confirm2_at >=', $dateFrom)
+            ->where('confirm2_at <=', $dateTo)
+            ->countAllResults();
+        $total_production = $this->checkupModel
+            ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+            ->where('transactions.subcon_id', session()->get('subcon_id'))
+            ->where('checkups.created_at >=', $dateFrom)
+            ->where('checkups.created_at <=', $dateTo)
+            ->countAllResults();
+        $total_delivery = $this->deliveryProductModel
+            ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
+            ->where('transactions.subcon_id', session()->get('subcon_id'))
+            ->where('delivery_products.created_at >=', $dateFrom)
+            ->where('delivery_products.created_at <=', $dateTo)
+            ->countAllResults();
+
+        $product_qty_delivery = $this->productModel
+            ->select("
+                products.name,
+                products.quantity,
+                SUM(delivery_product_details.qty) as quantity_delivery
+            ")
+            ->join('delivery_product_details', 'products.id = delivery_product_details.product_id', 'left')
+            ->where('products.subcon_id', session()->get('subcon_id'))
+            ->groupBy('products.id')
+            ->get()
+            ->getResultArray();
+
+        $product_ots = $this->productModel
+            ->select("
+                products.name,
+                products.quantity,
+                SUM(checkups.total_production) as total_production,
+                SUM(checkups.total_ng1) as total_ng1,
+                SUM(checkups.total_ng2) as total_ng2,
+                SUM(checkups.total_ng3) as total_ng3
+            ")
+            ->join('checkups', 'products.id = checkups.product_id', 'left')
+            ->where('checkups.created_at >=', $dateFrom)
+            ->where('checkups.created_at <=', $dateTo)
+            ->groupBy('products.id')
+            ->get()
+            ->getResultArray();
+
+        $allProducts = $this->productModel
+            ->select("
+                products.name,
+                products.quantity,
+                units.name as unit_name
+            ")
+            ->join('units', 'products.unit_id = units.id', 'left')
+            ->where('products.subcon_id', session()->get('subcon_id'))
+            // ->where("EXTRACT(MONTH FROM products.created_at) = $month_filter", null, false)
+            // ->where("EXTRACT(YEAR FROM products.created_at) = $year_filter", null, false)
+            ->get()
+            ->getResultArray();
 
         $data = [
             'title' => $title,
             'dateFrom' => $dateFrom,
             'dateTo' => $dateTo,
+            'monthYear' => $monthYear,
             'totalPO' => $this->getTotalPO($dateFrom, $dateTo),
             'totalDelivery' => $this->getTotalDelivery($dateFrom, $dateTo),
             'totalDifference' => 0,
@@ -333,10 +438,17 @@ class Dashboard extends BaseController
             'checkupChart' => $checkupChart,
             'checkup2Chart' => $checkup2Chart,
             'adminChart' => $adminChart,
+            'delivery_pending' => $delivery_pending,
             'delivery_confirm' => $delivery_confirm,
-            'delivery_approve' => $delivery_approve,
             'retur_confirm' => $retur_confirm,
             'retur_approve' => $retur_approve,
+            'total_checkup2' => $checkup2,
+            'total_checkup3' => $checkup3,
+            'total_production' => $total_production,
+            'total_delivery' => $total_delivery,
+            'product_qty_delivery' => $product_qty_delivery,
+            'allProducts' => $allProducts,
+            'product_ots' => $product_ots,
         ];
         
         $data['totalDifference'] = $data['totalPO'] - $data['totalDelivery'];

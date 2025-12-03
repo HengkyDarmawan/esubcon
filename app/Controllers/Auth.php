@@ -105,6 +105,10 @@ class Auth extends BaseController
         if ($user && password_verify($password, $user['password'])) {
             session()->remove('login_fail_count');
             $subcon = $this->subconUserModel->where('user_id', $user['id'])->first();
+            if ($subcon == null) {
+                $this->addAttempt($ip, $email);
+                return redirect()->back()->withInput()->with('error', "Account Don't have Company");
+            }
             $subcon2 = $this->subconModel->where('id', $subcon['subcon_id'])->first();
 
             session()->set([
