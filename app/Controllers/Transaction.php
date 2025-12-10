@@ -274,11 +274,17 @@ class Transaction extends BaseController
             $parsedData = $this->parseExcelData($data);
             
             if (empty($parsedData['details'])) {
-                if ($parsedData['message'] != null) {
-                    return redirect()->back()->with('error', $parsedData['message']);
-                    
-                }
                 return redirect()->back()->with('error', 'No valid data found in the Excel file');
+            }
+
+            $product_null = '';
+            foreach($parsedData['details'] as $val){
+                if ($val['product'] == null) {
+                    $product_null .= "Product ".$val['product_code']." not found <br>";
+                }
+            }
+            if ($product_null != '') {
+                return redirect()->back()->with('error', $product_null);
             }
 
             session()->set('import_data', $parsedData);
