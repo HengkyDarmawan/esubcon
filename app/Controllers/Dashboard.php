@@ -566,7 +566,7 @@ class Dashboard extends BaseController
     public function getDashboardData()
     {
         $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
-        $dateTo = $this->request->getGet('date_to') ?: date('Y-m-d');
+        $dateTo = $this->request->getGet('date_to') ?: date('Y-m-t');
 
         $data = [
             'totalPO' => $this->getTotalPO($dateFrom, $dateTo),
