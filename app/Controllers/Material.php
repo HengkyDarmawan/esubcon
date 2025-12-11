@@ -277,7 +277,7 @@ class Material extends BaseController
             ->setTitle("Material Import Template")
             ->setDescription("Template for importing materials");
 
-        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Quantity (Optional)', 'Subcon Code'];
+        $headers = ['Code', 'Name', 'Unit ID', 'Quantity (Optional)', 'Subcon Code'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [

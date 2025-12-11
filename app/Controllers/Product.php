@@ -424,7 +424,7 @@ class Product extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Code (Optional)', 'Name', 'Unit ID', 'Service ID', 'Status (Active/Inactive)', 'Quantity (Optional)', 'Subcon Code'];
+        $headers = ['Code', 'Name', 'Unit ID', 'Service ID', 'Status (Active/Inactive)', 'Quantity (Optional)', 'Subcon Code'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
