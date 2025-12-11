@@ -18,11 +18,13 @@
                     </a>
                 <?php } ?>
                 <div class="btn-group ml-2" role="group">
-                    <input type="date" id="dateFrom" class="form-control" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
-                    <input type="date" id="dateTo" class="form-control" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
-                    <button class="btn btn-secondary btn-sm" onclick="updateDashboard()">
-                        <i class="fa fa-refresh"></i> Update
-                    </button>
+                    <form action="" >
+                        <input type="date" name="date_from" class="form-control" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
+                        <input type="date" name="date_to" class="form-control" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
+                        <button class="btn btn-secondary" type="submit">
+                            <i class="fa fa-refresh"></i> Filter
+                        </button>
+                    </form>
                 </div>
             </div>
         </div>
