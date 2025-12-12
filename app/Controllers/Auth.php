@@ -50,7 +50,7 @@ class Auth extends BaseController
         $failCount = session()->get('login_fail_count') ?? 0;
 
         $rules = [
-            'email' => 'required|valid_email',
+            'username' => 'required',
             'password' => 'required',
         ];
 
@@ -62,7 +62,13 @@ class Auth extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        $email    = $this->request->getPost('email');
+        $username = $this->request->getPost('username');
+        $data_user = $this->userModel->where('username',$username)->get()->getRowArray();
+        if ($data_user == null) {
+            return redirect()->back()->withInput()->with('error', "Username not found");
+        }
+
+        $email    = $data_user['email'];
         $password = $this->request->getPost('password');
         $ip       = $this->request->getIPAddress();
 
@@ -132,7 +138,7 @@ class Auth extends BaseController
         session()->set('login_fail_count', $failCount + 1);
 
         $this->addAttempt($ip, $email);
-        return redirect()->back()->withInput()->with('error', 'Email atau password salah.');
+        return redirect()->back()->withInput()->with('error', 'Incorrect username or password.');
     }
 
     public function logout()

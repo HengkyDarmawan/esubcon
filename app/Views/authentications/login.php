@@ -240,7 +240,7 @@
                     
                     <div class="form-group">
                         <i class="fas fa-envelope input-icon"></i>
-                        <input type="email" class="form-control" id="email" placeholder="Email Address" name="email" value="<?= old('email'); ?>" required>
+                        <input type="text" class="form-control" id="username" placeholder="Username" name="username" value="<?= old('username'); ?>" required>
                     </div>
                     
                     <div class="form-group">
