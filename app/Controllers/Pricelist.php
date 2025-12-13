@@ -78,6 +78,7 @@ class Pricelist extends BaseController
             'product_id'      => $product_id,
             'material_id'      => $material_id,
             'service_id'      => $service_id,
+            'created_by'      => session()->get('user_id')
         ];
         
         if ($this->pricelistModel->insert($data)) {
@@ -158,6 +159,7 @@ class Pricelist extends BaseController
             'product_id'      => $product_id,
             'material_id'      => $material_id,
             'service_id'      => $service_id,
+            'updated_by'      => session()->get('user_id')
         ];
         
         if ($this->pricelistModel->update($id, $data)) {

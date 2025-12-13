@@ -8,6 +8,7 @@ use App\Models\SubconModel;
 use App\Models\MaterialOrderDetailModel;
 use App\Models\PricelistModel;
 use App\Models\MaterialTransactionModel;
+use App\Models\ReturDetailModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -19,6 +20,7 @@ class Material extends BaseController
     protected $materialOrderDetailModel;
     protected $pricelistModel;
     protected $materialTransactionModel;
+    protected $returDetailModel;
     
     public function __construct()
     {
@@ -28,6 +30,7 @@ class Material extends BaseController
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
         $this->pricelistModel = new PricelistModel();
         $this->materialTransactionModel = new MaterialTransactionModel();
+        $this->returDetailModel = new ReturDetailModel();
     }
     
     public function create()
@@ -109,6 +112,7 @@ class Material extends BaseController
             $data_del1 = $this->materialOrderDetailModel->where('material_id',$id)->get()->getRowArray();
             $data_del2 = $this->pricelistModel->where('material_id',$id)->get()->getRowArray();
             $data_del3 = $this->materialTransactionModel->where('material_id',$id)->get()->getRowArray();
+            $data_del8 = $this->returDetailModel->where('product_id',$id)->get()->getRowArray();
 
             if ($data_del1 || $data_del2 || $data_del3) {
                 return redirect()->back()->with('error', 'Data in Use');

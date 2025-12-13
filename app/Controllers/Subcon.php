@@ -60,6 +60,7 @@ class Subcon extends BaseController
             'user_id' => $this->request->getPost('user_id'),
             'subcon_id' => $subconId,
             'status' => $this->request->getPost('status'),
+            'created_by'      => session()->get('user_id'),
         ];
 
         if ($this->subconUserModel->insert($data)) {
@@ -104,6 +105,7 @@ class Subcon extends BaseController
         $data = [
             'user_id' => $this->request->getPost('user_id'),
             'status' => $this->request->getPost('status'),
+            'updated_by'      => session()->get('user_id'),
         ];
 
         if ($this->subconUserModel->update($subconUserId, $data)) {

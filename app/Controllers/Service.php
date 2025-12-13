@@ -45,6 +45,7 @@ class Service extends BaseController
             'name' => $this->request->getPost('name'),
             'code' => $this->request->getPost('code'),
             'subcon_id' => $subconId,
+            'created_by'      => session()->get('user_id'),
         ];
         
         if ($this->serviceModel->insert($data)) {
@@ -82,6 +83,7 @@ class Service extends BaseController
             'name' => $this->request->getPost('name'),
             'code' => $this->request->getPost('code'),
             'subcon_id' => $subconId,
+            'updated_by'      => session()->get('user_id'),
         ];
         
         if ($this->serviceModel->update($id, $data)) {
