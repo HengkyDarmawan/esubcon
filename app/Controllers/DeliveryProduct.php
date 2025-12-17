@@ -215,6 +215,7 @@ class DeliveryProduct extends BaseController
                 return redirect()->back()->with('error', 'Failed to create delivery product');
             }
             
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Delivery Product');
             return redirect()->to(route_to('dashboard.deliveryproducts'))
                 ->with('success', 'Delivery product created successfully');
                 
@@ -416,6 +417,7 @@ class DeliveryProduct extends BaseController
                     ->with('error', 'Failed to update delivery product');
             }
 
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'Delivery Product');
             return redirect()->to(route_to('dashboard.deliveryproducts'))
                 ->with('success', 'Delivery product updated successfully');
 
@@ -490,6 +492,7 @@ class DeliveryProduct extends BaseController
                     ->with('error', 'Failed to delete delivery product');
             }
 
+            addLogHistory(session()->get('user_id'), 'DELETE', 'Delivery Product');
             return redirect()->to(route_to('dashboard.deliveryproducts'))
                 ->with('success', 'Delivery product deleted successfully');
 
@@ -517,6 +520,7 @@ class DeliveryProduct extends BaseController
         $result = $this->deliveryProductModel->approveDelivery($id, $receivedDetails);
         
         if ($result['success']) {
+            addLogHistory(session()->get('user_id'), 'APPROVE', 'Delivery Product');
             return redirect()->to(route_to('dashboard.deliveryproducts'))
                 ->with('success', $result['message']);
         } else {

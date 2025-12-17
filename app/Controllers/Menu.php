@@ -49,6 +49,7 @@ class Menu extends BaseController
         ];
 
         if ($this->menuModel->insert($data)) {
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Menu');
             session()->setFlashdata('success', 'Menu created successfully!');
         } else {
             session()->setFlashdata('error', 'Failed to create menu!');
@@ -87,6 +88,7 @@ class Menu extends BaseController
         ];
 
         if ($this->menuModel->update($id, $data)) {
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'Menu');
             session()->setFlashdata('success', 'Menu updated successfully!');
         } else {
             session()->setFlashdata('error', 'Failed to update menu!');
@@ -115,6 +117,7 @@ class Menu extends BaseController
         }
 
         if ($this->menuModel->delete($id)) {
+            addLogHistory(session()->get('user_id'), 'DELETE', 'Menu');
             session()->setFlashdata('success', 'Menu deleted successfully!');
         } else {
             session()->setFlashdata('error', 'Failed to delete menu!');
@@ -158,6 +161,7 @@ class Menu extends BaseController
         ];
 
         if ($this->permissionModel->insert($data)) {
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Permission');
             session()->setFlashdata('success', 'Permission created successfully!');
         } else {
             session()->setFlashdata('error', 'Failed to create permission!');
@@ -209,6 +213,7 @@ class Menu extends BaseController
         ];
 
         if ($this->permissionModel->update($permissionId, $data)) {
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'Permission');
             session()->setFlashdata('success', 'Permission updated successfully!');
         } else {
             session()->setFlashdata('error', 'Failed to update permission!');
@@ -234,6 +239,7 @@ class Menu extends BaseController
         }
 
         if ($this->permissionModel->delete($permissionId)) {
+            addLogHistory(session()->get('user_id'), 'DELETE', 'Permission');
             session()->setFlashdata('success', 'Permission deleted successfully!');
         } else {
             session()->setFlashdata('error', 'Failed to delete permission!');
@@ -267,6 +273,7 @@ class Menu extends BaseController
             if ($this->rolePermissionModel->transStatus() === FALSE) {
                 session()->setFlashdata('error', 'Failed to update role permissions!');
             } else {
+                addLogHistory(session()->get('user_id'), 'UPDATE', 'Role Permission');
                 session()->setFlashdata('success', 'Role permissions updated successfully!');
             }
             

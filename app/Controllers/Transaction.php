@@ -589,6 +589,7 @@ class Transaction extends BaseController
 
             $message = 'Schedule saved successfully!';
             
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Transaction');
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
         } catch (\Exception $e) {
@@ -930,11 +931,12 @@ class Transaction extends BaseController
             $materialOrderId = $this->createMaterialOrder($id, $details);
             
             if (is_int($materialOrderId)) {
-                return redirect()->back()->with('success', 'Material order created successfully!');
                 $this->transactionModel->update($id,[
                     'generate_po_material_subcon_by' => session()->get('user_id'),
                     'generate_po_material_subcon_at'=> date('Y-m-d H:i:s')
                 ]);
+                addLogHistory(session()->get('user_id'), 'CREATE', 'Material Order');
+                return redirect()->back()->with('success', 'Material order created successfully!');
             }else {
                 return redirect()->back()->with('error', $materialOrderId);
             }

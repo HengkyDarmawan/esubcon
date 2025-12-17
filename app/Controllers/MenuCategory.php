@@ -37,6 +37,7 @@ class MenuCategory extends BaseController
 
         try {
             $this->menuCategoryModel->insert($data);
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Menu Category');
             return redirect()->to(route('dashboard.menucategories'))->with('success', 'Menu category created successfully.');
         } catch (\Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Failed to create menu category: ' . $e->getMessage());
@@ -64,6 +65,7 @@ class MenuCategory extends BaseController
 
         try {
             $this->menuCategoryModel->update($id, $data);
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'Menu Category');
             return redirect()->to(route('dashboard.menucategories'))->with('success', 'Menu category updated successfully.');
         } catch (\Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Failed to update menu category: ' . $e->getMessage());
@@ -89,6 +91,7 @@ class MenuCategory extends BaseController
             }
 
             $this->menuCategoryModel->delete($id);
+            addLogHistory(session()->get('user_id'), 'DELETE', 'Menu Category');
             return redirect()->to(route('dashboard.menucategories'))->with('success', 'Menu category deleted successfully.');
         } catch (\Exception $e) {
             return redirect()->to(route('dashboard.menucategories'))->with('error', 'Failed to delete menu category: ' . $e->getMessage());
@@ -127,6 +130,7 @@ class MenuCategory extends BaseController
 
         try {
             $this->menuCategoryDetailModel->insert($data);
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Menu Detail');
             return redirect()->to(route('dashoard.menucategories.details', $categoryId))->with('success', 'Menu added to category successfully.');
         } catch (\Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Failed to add menu to category: ' . $e->getMessage());
@@ -169,6 +173,7 @@ class MenuCategory extends BaseController
 
         try {
             $this->menuCategoryDetailModel->update($detailId, $data);
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'Menu Detail');
             return redirect()->to(route('dashoard.menucategories.details', $categoryId))->with('success', 'Menu detail updated successfully.');
         } catch (\Exception $e) {
             return redirect()->back()->withInput()->with('error', 'Failed to update menu detail: ' . $e->getMessage());
@@ -189,6 +194,7 @@ class MenuCategory extends BaseController
 
         try {
             $this->menuCategoryDetailModel->delete($detailId);
+            addLogHistory(session()->get('user_id'), 'DELETE', 'Menu Detail');
             return redirect()->to(route('dashoard.menucategories.details', $categoryId))->with('success', 'Menu removed from category successfully.');
         } catch (\Exception $e) {
             return redirect()->to(route('dashoard.menucategories.details', $categoryId))->with('error', 'Failed to remove menu from category: ' . $e->getMessage());
