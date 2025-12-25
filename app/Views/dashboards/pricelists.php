@@ -6,15 +6,24 @@
         <div class="d-flex justify-content-between">
             <div>
                 <h2 class="text-white pb-2 fw-bold">Pricelist Management</h2>
-                <h5 class="text-white op-7 mb-2">Manage pricelists</h5>
+                <h5 class="text-white op-7 mb-2">Manage Pricelists</h5>
             </div>
-            <?php if (user_permission('pricelists.create')) { ?>
-                <div class="d-flex align-items-end">
-                    <div class="ml-md-auto py-2 py-md-0">
+            <?php if (user_permission('pricelists.import') || user_permission('pricelists.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <?php if (user_permission('pricelists.import')) { ?>
+                        <a href="<?= route('pricelists.template') ?>" class="btn btn-success btn-border btn-round mr-2">
+                            <i class="fa fa-download"></i> Download Template
+                        </a>
+                        <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importPricelistModal">
+                            <i class="fa fa-upload"></i> Import Pricelist Product
+                        </button>
+                    <?php } ?>
+                    
+                    <?php if (user_permission('pricelists.create')) { ?>
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addPricelistModal">
                             <i class="fa fa-plus"></i> Add Pricelist Product
                         </button>
-                    </div>
+                    <?php } ?>
                 </div>
             <?php } ?>
         </div>
@@ -25,6 +34,15 @@
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             <strong>Success!</strong> <?= session()->getFlashdata('success') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('warning')): ?>
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>Warning!</strong> <?= session()->getFlashdata('warning') ?>
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
@@ -479,6 +497,62 @@
         </div>
     </div>
 <?php } ?>
+
+
+
+<?php if (user_permission('pricelists.import')) { ?>
+    <div class="modal fade" id="importPricelistModal" tabindex="-1" role="dialog" aria-labelledby="importPricelistModalLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="importPricelistModalLabel">Import Pricelist</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('pricelists.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <strong>Instructions:</strong>
+                            <ol class="mb-0 pl-3">
+                                <li>Download the template file first</li>
+                                <li>Fill in the product data according to the format</li>
+                                <li>Code must be unique per subcon</li>
+                                <li>Price is optional (default: 0)</li>
+                                <li>Upload the completed file below</li>
+                            </ol>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="import_file">Excel File <span class="text-danger">*</span></label>
+                            <div class="custom-file">
+                                <input type="file" class="custom-file-input" id="import_file" name="import_file" accept=".xlsx,.xls" required>
+                                <label class="custom-file-label" for="import_file">Choose file...</label>
+                            </div>
+                            <small class="form-text text-muted">Supported formats: .xlsx, .xls</small>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="confirm_import" required>
+                                <label class="custom-control-label" for="confirm_import">
+                                    I have reviewed the data
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="btnImport" disabled>
+                            <i class="fa fa-upload"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
 <?= $this->endSection() ?>
 
 <?= $this->section('styles') ?>
@@ -700,6 +774,33 @@ $("#detail_price, #detail_berat_bahan_pcs, #detail_harga_proses_pcs, #detail_har
     let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
     $("#detail_total_price_per_pcs").val(vall.toFixed(4))
 })
+$('#import_file').on('change', function() {
+    var fileName = $(this).val().split('\\').pop();
+    $(this).next('.custom-file-label').html(fileName);
+    
+    var ext = fileName.split('.').pop().toLowerCase();
+    if ($.inArray(ext, ['xlsx', 'xls']) == -1) {
+        alert('Please upload Excel file (.xlsx or .xls)');
+        $(this).val('');
+        $(this).next('.custom-file-label').html('Choose file...');
+    }
+});
+
+$('#confirm_import').on('change', function() {
+    if ($(this).is(':checked') && $('#import_file').val() !== '') {
+        $('#btnImport').prop('disabled', false);
+    } else {
+        $('#btnImport').prop('disabled', true);
+    }
+});
+
+$('#import_file').on('change', function() {
+    if ($(this).val() !== '' && $('#confirm_import').is(':checked')) {
+        $('#btnImport').prop('disabled', false);
+    } else {
+        $('#btnImport').prop('disabled', true);
+    }
+});
 
 
 checkAction();

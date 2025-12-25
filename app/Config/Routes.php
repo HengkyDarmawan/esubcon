@@ -190,6 +190,9 @@ $routes->group('pricelist', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Pricelist::create', ['as' => 'pricelists.create', 'filter' => 'permission:pricelists.create']);
     $routes->post('update/(:num)', 'Pricelist::update/$1', ['as' => 'pricelists.update', 'filter' => 'permission:pricelists.edit']);
     $routes->get('delete/(:num)', 'Pricelist::delete/$1', ['as' => 'pricelists.delete', 'filter' => 'permission:pricelists.delete']);
+    
+    $routes->post('import', 'Pricelist::import', ['as' => 'pricelists.import', 'filter' => 'permission:pricelists.import']);
+    $routes->get('template', 'Pricelist::downloadTemplate', ['as' => 'pricelists.template', 'filter' => 'permission:pricelists.import']);
 });
 
 // Service
