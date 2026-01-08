@@ -57,6 +57,11 @@ $routes->group('dashboard', [
     $routes->get('services', 'Dashboard::services', ['as' => 'dashboard.services', 'filter' => 'permission:services.view']);
     $routes->get('products', 'Dashboard::products', ['as' => 'dashboard.products', 'filter' => 'permission:products.view']);
     $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms', 'filter' => 'permission:products.process']);
+
+    $routes->get('main_product', 'Dashboard::main_product', ['as' => 'dashboard.main_product', 'filter' => 'permission:mainproduct.view']);
+    $routes->get('main_bom', 'Dashboard::main_bom', ['as' => 'dashboard.main_bom', 'filter' => 'permission:mainbom.view']);
+    $routes->get('main_bom_detail/(:any)', 'Dashboard::main_bom_detail/$1', ['filter' => 'permission:mainbom.manage']);
+
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
     
     $routes->get('transactions', 'Transaction::index', ['as' => 'dashboard.transactions', 'filter' => 'permission:transactions.view']);
@@ -215,6 +220,27 @@ $routes->group('product', ['filter' => 'auth'], function($routes) {
     $routes->post('(:any)/boms', 'Product::createBom/$1', ['as' => 'product.boms.create', 'filter' => 'permission:products.process']);
     $routes->post('(:any)/boms/update/(:num)', 'Product::updateBom/$1/$2', ['as' => 'product.boms.update', 'filter' => 'permission:products.process']);
     $routes->get('(:any)/boms/delete/(:num)', 'Product::deleteBom/$1/$2', ['as' => 'product.boms.delete', 'filter' => 'permission:products.process']);
+});
+
+// Main Product
+$routes->group('main_product', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainProduct::create', ['as' => 'main_product.create', 'filter' => 'permission:mainproduct.create']);
+    $routes->post('update/(:num)', 'MainProduct::update/$1', ['as' => 'main_product.update', 'filter' => 'permission:mainproduct.edit']);
+    $routes->get('delete/(:num)', 'MainProduct::delete/$1', ['as' => 'main_product.delete', 'filter' => 'permission:mainproduct.delete']);
+});
+
+// Main Bom
+$routes->group('main_bom', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainBom::create', ['as' => 'main_bom.create', 'filter' => 'permission:mainbom.create']);
+    $routes->post('update/(:num)', 'MainBom::update/$1', ['as' => 'main_bom.update', 'filter' => 'permission:mainbom.edit']);
+    $routes->get('delete/(:num)', 'MainBom::delete/$1', ['as' => 'main_bom.delete', 'filter' => 'permission:mainbom.delete']);
+});
+
+// Main Bom Detail
+$routes->group('main_bom_detail', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainBomDetail::create', ['as' => 'main_bom_detail.create', 'filter' => 'permission:mainbom.manage']);
+    $routes->post('update/(:num)', 'MainBomDetail::update/$1', ['as' => 'main_bom_detail.update', 'filter' => 'permission:mainbom.manage']);
+    $routes->get('delete/(:num)', 'MainBomDetail::delete/$1', ['as' => 'main_bom_detail.delete', 'filter' => 'permission:mainbom.manage']);
 });
 
 // Material

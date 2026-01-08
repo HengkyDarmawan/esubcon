@@ -22,11 +22,14 @@ use App\Models\PermissionModel;
 use App\Models\SubconUserModel;
 use App\Models\MenuCategoryModel;
 use App\Models\TransactionDetail;
-use App\Controllers\BaseController;
 use App\Models\RolePermissionModel;
 use App\Models\UnitConversionModel;
 use App\Models\DeliveryProductModel;
 use App\Models\MenuCategoryDetailModel;
+use App\Models\MainProductModel;
+use App\Models\MainBomModel;
+use App\Models\MainBomDetailModel;
+use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\DeliveryProductDetailModel;
 
@@ -56,6 +59,9 @@ class Dashboard extends BaseController
     protected $deliveryProductModel;
     protected $deliveryProductDetailModel;
     protected $returModel;
+    protected $mainProductModel;
+    protected $mainBomModel;
+    protected $mainBomDetailModel;
 
     public function __construct()
     {
@@ -83,6 +89,9 @@ class Dashboard extends BaseController
         $this->deliveryProductModel = new DeliveryProductModel();
         $this->deliveryProductDetailModel = new DeliveryProductDetailModel();
         $this->returModel = new ReturModel();
+        $this->mainProductModel = new MainProductModel();
+        $this->mainBomModel = new MainBomModel();
+        $this->mainBomDetailModel = new MainBomDetailModel();
     }
 
     public function profile()
@@ -908,6 +917,117 @@ class Dashboard extends BaseController
             ->findAll();
     
         return view('dashboards/products', compact('title', 'products', 'units', 'pricelists', 'parentProducts','subcons','services'));
+    }
+
+    public function main_product()
+    {
+        $category = $this->request->getGet('category') ?? null;
+        $status = $this->request->getGet('status') ?? null;
+        
+        $title = '- Main Products';
+        $allData = $this->mainProductModel
+            ->select('main_products.*, u.name as unit_name')
+            ->join('units u', 'u.id = main_products.unit_id', 'left');
+
+        if ($category != null && $category != 'All') {
+            $allData = $allData->where('main_products.category',$category);
+        }
+        if ($status != null && $status != 'All') {
+            $allData = $allData->where('main_products.status',$status);
+        }
+        
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $products = $allData;
+
+        $units = $this->unitModel
+            ->orderBy('id', 'desc')
+            ->findAll();
+    
+        return view('dashboards/main_product', compact('title', 'products', 'units'));
+    }
+
+    public function main_bom()
+    {
+        $main_product_id = $this->request->getGet('main_product_id') ?? null;
+        $subcon_id = $this->request->getGet('subcon_id') ?? null;
+
+        $title = '- Main Bom';
+        $allData = $this->mainBomModel
+            ->select('main_boms.*, mp.name as product_name, s.name as subcon_name')
+            ->join('main_products mp', 'mp.id = main_boms.main_product_id', 'left')
+            ->join('subcons s', 's.id = main_boms.subcon_id', 'left');
+
+        if ($main_product_id != null && $main_product_id != 'All') {
+            $allData = $allData->where('main_boms.main_product_id',$main_product_id);
+        }
+        if ($subcon_id != null && $subcon_id != 'All') {
+            $allData = $allData->where('main_boms.subcon_id',$subcon_id);
+        }
+
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_boms = $allData;
+
+        $subcons = $this->subconModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_product_fg = $this->mainProductModel
+            ->where('category','FG')
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_product_material = $this->mainProductModel
+            ->where('category','Material')
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $units = $this->unitModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+    
+        return view('dashboards/main_bom', compact('title', 'main_boms', 'subcons', 'main_product_fg', 'main_product_material', 'units'));
+    }
+
+    public function main_bom_detail($id)
+    {
+        $main_product_id = $this->request->getGet('main_product_id') ?? null;
+        $main_bom_id = $this->request->getGet('main_bom_id') ?? null;
+        $unit_id = $this->request->getGet('unit_id') ?? null;
+        
+        $title = '- Main Bom Detail';
+        $allData = $this->mainBomDetailModel
+            ->select('main_bom_details.*, main_products.name as main_product_name, main_boms.code as main_bom_code, units.name as unit_name')
+            ->join('main_products', 'main_products.id = main_bom_details.main_product_id', 'left')
+            ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id', 'left')
+            ->join('units', 'units.id = main_bom_details.unit_id', 'left')
+            ->where('main_bom_details.main_bom_id', $id);
+
+        if ($main_product_id != null && $main_product_id != 'All') {
+            $allData = $allData->where('main_bom_details.main_product_id',$main_product_id);
+        }
+        if ($main_bom_id != null && $main_bom_id != 'All') {
+            $allData = $allData->where('main_bom_details.main_bom_id',$main_bom_id);
+        }
+        if ($unit_id != null && $unit_id != 'All') {
+            $allData = $allData->where('main_bom_details.unit_id',$unit_id);
+        }
+        
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_bom_details = $allData;
+        // echo json_encode($main_bom_details);die;
+
+        $main_product_material = $this->mainProductModel
+            ->where('category','Material')
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_boms = $this->mainBomModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $units = $this->unitModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_bom = $this->mainBomModel
+            ->where('id', $id)
+            ->first();
+    
+        return view('dashboards/main_bom_detail', compact('title', 'main_bom_details', 'main_product_material', 'main_boms', 'main_bom', 'units'));
     }
 
     private function buildProductTree($products)
