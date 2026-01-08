@@ -76,14 +76,14 @@ class MenuCategory extends BaseController
     {
         $category = $this->menuCategoryModel->find($id);
         if (!$category) {
-            $data_del1 = $this->menuCategoryDetailModel->where('menu_category_id',$id)->get()->getRowArray();
-
-            if ($data_del1) {
-                return redirect()->back()->with('error', 'Data in Use');
-            }
             return redirect()->to(route('dashboard.menucategories'))->with('error', 'Menu category not found.');
         }
 
+        $data_del1 = $this->menuCategoryDetailModel->where('menu_category_id',$id)->get()->getRowArray();
+        if ($data_del1) {
+            return redirect()->back()->with('error', 'Data in Use');
+        }
+            
         try {
             $details = $this->menuCategoryDetailModel->where('menu_category_id', $id)->findAll();
             if (!empty($details)) {

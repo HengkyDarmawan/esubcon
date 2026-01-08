@@ -101,13 +101,13 @@ class Menu extends BaseController
     {
         $menu = $this->menuModel->find($id);
         if (!$menu) {
-            $data_del1 = $this->menuCategoryDetailModel->where('menu_id',$id)->get()->getRowArray();
-
-            if ($data_del1) {
-                return redirect()->back()->with('error', 'Data in Use');
-            }
             session()->setFlashdata('error', 'Menu not found!');
             return redirect()->to(route('dashboard.menu'));
+        }
+        
+        $data_del1 = $this->menuCategoryDetailModel->where('menu_id',$id)->get()->getRowArray();
+        if ($data_del1) {
+            return redirect()->back()->with('error', 'Data in Use');
         }
 
         $permissions = $this->permissionModel->where('menu_id', $id)->findAll();

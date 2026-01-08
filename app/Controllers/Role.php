@@ -71,12 +71,12 @@ class Role extends BaseController
     {
         $role = $this->roleModel->find($id);
         if (!$role) {
-            $data_del1 = $this->userModel->where('role_id',$id)->get()->getRowArray();
-
-            if ($data_del1) {
-                return redirect()->back()->with('error', 'Data in Use');
-            }
             return redirect()->to('/dashboard/roles')->with('error', 'Role not found!');
+        }
+        
+        $data_del1 = $this->userModel->where('role_id',$id)->get()->getRowArray();
+        if ($data_del1) {
+            return redirect()->back()->with('error', 'Data in Use');
         }
         
         // Check if role is being used by any users

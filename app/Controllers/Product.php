@@ -148,19 +148,19 @@ class Product extends BaseController
     {
         $product = $this->productModel->find($id);
         if (!$product) {
-            $data_del1 = $this->pricelistModel->where('product_id',$id)->get()->getRowArray();
-            $data_del2 = $this->transactionDetailModel->where('product_id',$id)->get()->getRowArray();
-            $data_del3 = $this->bomModel->where('product_id',$id)->get()->getRowArray();
-            $data_del4 = $this->checkupModel->where('product_id',$id)->get()->getRowArray();
-            $data_del5 = $this->deliveryProductDetailModel->where('product_id',$id)->get()->getRowArray();
-            $data_del6 = $this->materialOrderDetailModel->where('product_id',$id)->get()->getRowArray();
-            $data_del7 = $this->productTransactionModel->where('product_id',$id)->get()->getRowArray();
-            $data_del8 = $this->returDetailModel->where('product_id',$id)->get()->getRowArray();
-
-            if ($data_del1 || $data_del2 || $data_del3 || $data_del4 || $data_del5 || $data_del6 || $data_del7 || $data_del8) {
-                return redirect()->back()->with('error', 'Data in Use');
-            }
             return redirect()->to('/dashboard/products')->with('error', 'Product not found!');
+        }
+
+        $data_del1 = $this->pricelistModel->where('product_id',$id)->get()->getRowArray();
+        $data_del2 = $this->transactionDetailModel->where('product_id',$id)->get()->getRowArray();
+        $data_del3 = $this->bomModel->where('product_id',$id)->get()->getRowArray();
+        $data_del4 = $this->checkupModel->where('product_id',$id)->get()->getRowArray();
+        $data_del5 = $this->deliveryProductDetailModel->where('product_id',$id)->get()->getRowArray();
+        $data_del6 = $this->materialOrderDetailModel->where('product_id',$id)->get()->getRowArray();
+        $data_del7 = $this->productTransactionModel->where('product_id',$id)->get()->getRowArray();
+        $data_del8 = $this->returDetailModel->where('product_id',$id)->get()->getRowArray();
+        if ($data_del1 || $data_del2 || $data_del3 || $data_del4 || $data_del5 || $data_del6 || $data_del7 || $data_del8) {
+            return redirect()->back()->with('error', 'Data in Use');
         }
         
         if ($this->productModel->delete($id)) {

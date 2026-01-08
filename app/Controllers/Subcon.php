@@ -205,14 +205,14 @@ class Subcon extends BaseController
     {
         $subcon = $this->subconModel->find($id);
         if (!$subcon) {
-            $data_del1 = $this->productModel->where('subcon_id',$id)->get()->getRowArray();
-            $data_del2 = $this->pricelistModel->where('subcon_id',$id)->get()->getRowArray();
-            $data_del3 = $this->serviceModel->where('subcon_id',$id)->get()->getRowArray();
-
-            if ($data_del1 || $data_del2 || $data_del3) {
-                return redirect()->back()->with('error', 'Data in Use');
-            }
             return redirect()->to('/dashboard/subcons')->with('error', 'Subcon not found!');
+        }
+
+        $data_del1 = $this->productModel->where('subcon_id',$id)->get()->getRowArray();
+        $data_del2 = $this->pricelistModel->where('subcon_id',$id)->get()->getRowArray();
+        $data_del3 = $this->serviceModel->where('subcon_id',$id)->get()->getRowArray();
+        if ($data_del1 || $data_del2 || $data_del3) {
+            return redirect()->back()->with('error', 'Data in Use');
         }
        
         if ($this->subconModel->delete($id)) {

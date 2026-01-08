@@ -74,13 +74,13 @@ class Unit extends BaseController
     {
         $unit = $this->unitModel->find($id);
         if (!$unit) {
-            $data_del1 = $this->productModel->where('unit_id',$id)->get()->getRowArray();
-            $data_del2 = $this->materialModel->where('unit_id',$id)->get()->getRowArray();
-
-            if ($data_del1 || $data_del2) {
-                return redirect()->back()->with('error', 'Data in Use');
-            }
             return redirect()->to('/dashboard/units')->with('error', 'Unit not found!');
+        }
+        
+        $data_del1 = $this->productModel->where('unit_id',$id)->get()->getRowArray();
+        $data_del2 = $this->materialModel->where('unit_id',$id)->get()->getRowArray();
+        if ($data_del1 || $data_del2) {
+            return redirect()->back()->with('error', 'Data in Use');
         }
         
         if ($this->unitModel->delete($id)) {
