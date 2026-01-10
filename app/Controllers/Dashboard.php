@@ -953,7 +953,7 @@ class Dashboard extends BaseController
 
         $title = '- Main Bom';
         $allData = $this->mainBomModel
-            ->select('main_boms.*, mp.name as product_name, s.name as subcon_name')
+            ->select('main_boms.*, mp.code as product_name, s.name as subcon_name')
             ->join('main_products mp', 'mp.id = main_boms.main_product_id', 'left')
             ->join('subcons s', 's.id = main_boms.subcon_id', 'left');
 
@@ -995,7 +995,7 @@ class Dashboard extends BaseController
         
         $title = '- Main Bom Detail';
         $allData = $this->mainBomDetailModel
-            ->select('main_bom_details.*, main_products.name as main_product_name, main_boms.code as main_bom_code, units.name as unit_name')
+            ->select('main_bom_details.*, main_products.code as main_product_name, main_boms.code as main_bom_code, units.name as unit_name')
             ->join('main_products', 'main_products.id = main_bom_details.main_product_id', 'left')
             ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id', 'left')
             ->join('units', 'units.id = main_bom_details.unit_id', 'left')
@@ -1017,16 +1017,19 @@ class Dashboard extends BaseController
 
         $main_product_material = $this->mainProductModel
             ->where('category','Material')
+            // ->where('status','active')
             ->orderBy('id', 'DESC')
             ->findAll();
         $main_boms = $this->mainBomModel
             ->orderBy('id', 'DESC')
+            // ->where('status','active')
             ->findAll();
         $units = $this->unitModel
             ->orderBy('id', 'DESC')
             ->findAll();
         $main_bom = $this->mainBomModel
             ->where('id', $id)
+            // ->where('status','active')
             ->first();
     
         return view('dashboards/main_bom_detail', compact('title', 'main_bom_details', 'main_product_material', 'main_boms', 'main_bom', 'units'));

@@ -284,7 +284,7 @@
                                     <input type="text" class="form-control" name="name[]" >
                                 </td>
                                 <td>
-                                    <input type="number" class="form-control" name="quantity[]" >
+                                    <input type="text" class="form-control" name="quantity[]" >
                                 </td>
                                 <td>
                                     <select class="form-control unit_id" data-live-search="true" name="unit_id[]" >
@@ -313,7 +313,7 @@
                                     <input type="text" class="form-control" name="name[]" >
                                 </td>
                                 <td>
-                                    <input type="number" class="form-control" name="quantity[]" >
+                                    <input type="text" class="form-control" name="quantity[]" >
                                 </td>
                                 <td>
                                     <select class="form-control selectpicker unit_id" data-live-search="true" name="unit_id[]" >

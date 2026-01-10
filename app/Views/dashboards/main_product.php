@@ -139,7 +139,7 @@
                                     <td><?= esc($product['category'] ?? '-') ?></td>
                                     <td><?= esc($product['unit_name'] ?? '-') ?></td>
                                     <td>
-                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 0, ',', '.') ?></span>
+                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
                                     </td>
                                     <td>
                                         <?php if ($product['status'] == 'Active'): ?>

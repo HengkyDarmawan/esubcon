@@ -146,11 +146,11 @@
                                     </td>
                                     <td><?= esc($product['name']) ?></td>
                                     <td>
-                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 0, ',', '.') ?></span>
+                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
                                     </td>
                                     <td><?= esc($product['unit_name'] ?? 'Unit') ?></td>
                                     <!-- <td>
-                                        Rp <?= number_format($product['price'], 0, ',', '.') ?>
+                                        Rp <?= number_format($product['quantity'], 2, ',', '.') ?>
                                     </td> -->
                                     <td>
                                         <div class="form-button-action">
@@ -220,7 +220,7 @@
                         </div>
                         <div class="form-group">
                             <label for="name">Quantity</label>
-                            <input type="number" class="form-control" id="quantity" name="quantity" required>
+                            <input type="text" class="form-control" id="quantity" name="quantity" required>
                         </div>
                         <div class="form-group">
                             <label for="unit_id">Unit</label>
@@ -274,7 +274,7 @@
                         </div>
                         <div class="form-group">
                             <label for="name">Quantity</label>
-                            <input type="number" class="form-control" id="edit_quantity" name="quantity" required>
+                            <input type="text" class="form-control" id="edit_quantity" name="quantity" required>
                         </div>
                         <div class="form-group">
                             <label for="unit_id">Unit</label>
