@@ -120,7 +120,7 @@
                                     <th>Quantity</th>
                                     <th>Status</th>
                                     <th>Note</th>
-                                    <th style="width: 120px;">Action</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody>

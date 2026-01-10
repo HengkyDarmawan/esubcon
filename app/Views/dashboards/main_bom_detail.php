@@ -127,13 +127,13 @@
                         <table id="productsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
-                                    <th style="width: 50px;">#</th>
+                                    <th>#</th>
                                     <th>Material Code</th>
                                     <th>Name</th>
                                     <th>Quantity</th>
                                     <th>Unit</th>
                                     <!-- <th>Price</th> -->
-                                    <th style="width: 120px;">Action</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
