@@ -4,18 +4,21 @@ namespace App\Controllers;
 
 use App\Models\MainProductModel;
 use App\Models\UnitModel;
+use App\Models\MainBomModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class MainProduct extends BaseController
 {
     protected $mainProductModel;
+    protected $mainBomModel;
     protected $unitModel;
     
     public function __construct()
     {
         $this->mainProductModel = new MainProductModel();
         $this->unitModel = new UnitModel();
+        $this->mainBomModel = new MainBomModel();
     }
     
     public function create()
