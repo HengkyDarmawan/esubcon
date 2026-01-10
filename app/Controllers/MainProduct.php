@@ -27,7 +27,6 @@ class MainProduct extends BaseController
             'code' => 'required',
             'name' => 'required',
             'category' => 'required',
-            'unit_id' => 'required',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -74,7 +73,6 @@ class MainProduct extends BaseController
             'code'       => 'required',
             'name'       => 'required',
             'category'       => 'required',
-            'unit_id'       => 'required',
         ];
         
         if (!$this->validate($validationRules)) {

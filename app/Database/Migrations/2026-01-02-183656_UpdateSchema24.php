@@ -14,7 +14,7 @@ class UpdateSchema24 extends Migration
             'code'           => ['type' => 'VARCHAR', 'constraint' => 100],
             'date'           => ['type' => 'DATE', 'default' => null],
             'subcon_id'      => ['type' => 'INT', 'constraint' => 100],
-            'price'          => ['type' => 'DECIMAL', 'constraint' => '10,2'],
+            'price'          => ['type' => 'INT', 'null' => true],
             'note'           => ['type' => 'TEXT', 'null' => true],
             'expired_date'   => ['type' => 'DATE', 'default' => null],
             'status'         => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],

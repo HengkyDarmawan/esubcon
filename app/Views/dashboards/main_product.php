@@ -84,7 +84,7 @@
                     <h4 class="card-title">Main Products List</h4>
                     <form action="" class="row mt-2 ml-0">
                         <div class="form-group col-sm-3">
-                            <select class="form-control selectpicker" data-live-search="true" id="category" name="category">
+                            <select class="form-control selectpicker" data-live-search="true"  name="category">
                                 <option value="All">Filter Category</option>
                                 <option <?= service('request')->getGet('category') == 'FG' ? 'selected' : '' ?> value="FG">FG</option>
                                 <option <?= service('request')->getGet('category') == 'Material' ? 'selected' : '' ?> value="Material">Material</option>
@@ -93,7 +93,7 @@
                         </div>
 
                         <div class="form-group col-sm-3">
-                            <select class="form-control selectpicker" id="status" name="status" data-live-search="true" >
+                            <select class="form-control selectpicker"name="status" data-live-search="true" >
                                 <option value="All">Filter Status</option>
                                 <option <?= service('request')->getGet('status') == 'Active' ? 'selected' : '' ?> value="Active">Active</option>
                                 <option <?= service('request')->getGet('status') == 'Inactive' ? 'selected' : '' ?> value="Inactive">Inactive</option>
@@ -227,7 +227,7 @@
                             <label for="name">Name</label>
                             <input type="text" class="form-control" id="name" name="name" required>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group unit-add d-none">
                             <label for="unit_id">Unit</label>
                             <select class="form-control selectpicker" data-live-search="true" id="unit_id" name="unit_id" required>
                                 <option value="">Select Unit</option>
@@ -287,7 +287,7 @@
                             <label for="edit_name">Name</label>
                             <input type="text" class="form-control" id="edit_name" name="name" required>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group unit-edit d-none">
                             <label for="edit_unit_id">Unit</label>
                             <select class="form-control selectpicker" id="edit_unit_id" name="unit_id" required data-live-search="true" >
                                 <option value="">Select Unit</option>
@@ -460,6 +460,10 @@
         $('#edit_unit_id').selectpicker('refresh');
         $('#edit_category').val(category);
         $('#edit_category').selectpicker('refresh');
+        $(".unit-edit").addClass('d-none')
+        if (category != 'Service') {
+            $(".unit-edit").removeClass('d-none')
+        }
         $('#edit_status').val(status);
         $('#edit_status').selectpicker('refresh');
         $('#edit_note').val(note);
@@ -526,6 +530,20 @@ $('#importProductModal').on('hidden.bs.modal', function () {
     $('#confirm_import').prop('checked', false);
     $('#btnImport').prop('disabled', true).html('<i class="fa fa-upload"></i> Import');
     $('.selectpicker').selectpicker('refresh');
+});
+
+$('#category').on('change', function () {
+    $(".unit-add").addClass('d-none')
+    if ($(this).val() != 'Service') {
+        $(".unit-add").removeClass('d-none')
+    }
+});
+
+$('#edit_category').on('change', function () {
+    $(".unit-edit").addClass('d-none')
+    if ($(this).val() != 'Service') {
+        $(".unit-edit").removeClass('d-none')
+    }
 });
 </script>
 <?= $this->endSection() ?>

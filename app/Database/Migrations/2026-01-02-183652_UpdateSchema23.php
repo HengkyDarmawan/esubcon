@@ -13,7 +13,7 @@ class UpdateSchema23 extends Migration
             'code'           => ['type' => 'VARCHAR', 'constraint' => 100],
             'name'           => ['type' => 'VARCHAR', 'constraint' => 100],
             'category'       => ['type' => 'VARCHAR', 'constraint' => 100],
-            'unit_id'        => ['type' => 'INT', 'constraint' => 100],
+            'unit_id'        => ['type' => 'INT', 'constraint' => 100, 'null' => true],
             'quantity'       => ['type' => 'DECIMAL', 'constraint' => '10,2'],
             'status'         => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],
             'note'           => ['type' => 'TEXT', 'null' => true],
