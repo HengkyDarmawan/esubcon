@@ -972,10 +972,12 @@ class Dashboard extends BaseController
             ->findAll();
         $main_product_fg = $this->mainProductModel
             ->where('category','FG')
+            ->where('status','active')
             ->orderBy('id', 'DESC')
             ->findAll();
         $main_product_material = $this->mainProductModel
             ->where('category','Material')
+            ->where('status','active')
             ->orderBy('id', 'DESC')
             ->findAll();
         $units = $this->unitModel

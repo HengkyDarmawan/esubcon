@@ -47,7 +47,7 @@ class MainProduct extends BaseController
             'category'         => $this->request->getPost('category'),
             'unit_id'         => $this->request->getPost('unit_id'),
             'quantity'         => 0,
-            'status '         => $this->request->getPost('status'),
+            'status'         => $this->request->getPost('status'),
             'note'         => $this->request->getPost('note'),
             'created_by'      => session()->get('user_id'),
         ];

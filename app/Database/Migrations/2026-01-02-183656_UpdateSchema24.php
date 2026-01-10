@@ -17,7 +17,7 @@ class UpdateSchema24 extends Migration
             'price'          => ['type' => 'DECIMAL', 'constraint' => '10,2'],
             'note'           => ['type' => 'TEXT', 'null' => true],
             'expired_date'   => ['type' => 'DATE', 'default' => null],
-            'status'         => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'active'],
+            'status'         => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],
             'created_by'     => ['type' => 'INT','unsigned' => true, 'null' => true],
             'updated_by'     => ['type' => 'INT','unsigned' => true, 'null' => true],
             'created_at'     => ['type' => 'TIMESTAMP', 'null' => true],
