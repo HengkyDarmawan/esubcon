@@ -29,7 +29,6 @@ class MainBom extends BaseController
         $validationRules = [
             'main_product_id' => 'required',
             'code' => 'required',
-            'date' => 'required',
             'subcon_id' => 'required',
             'expired_date' => 'required',
             'status' => 'required',
@@ -93,7 +92,6 @@ class MainBom extends BaseController
         $validationRules = [
             'main_product_id' => 'required',
             'code' => 'required',
-            'date' => 'required',
             'subcon_id' => 'required',
             'expired_date' => 'required',
         ];

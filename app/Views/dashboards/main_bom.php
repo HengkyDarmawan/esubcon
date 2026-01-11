@@ -95,7 +95,7 @@
                             <select class="form-control selectpicker" data-live-search="true" id="category" name="main_product_id">
                                 <option value="All">Filter Product FG</option>
                                 <?php foreach ($main_product_fg as $value): ?>
-                                    <option <?= service('request')->getGet('main_product_id') == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
+                                    <option <?= service('request')->getGet('main_product_id') == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= $value['code'] ?> - <?= $value['name'] ?></option>
                                 <?php endforeach ?>
                             </select>
                         </div>
@@ -113,9 +113,9 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Product Code</th>
-                                    <th>Bom Code</th>
-                                    <th>Date</th>
+                                    <th>Product</th>
+                                    <th>Code</th>
+                                    <th>Expired Date</th>
                                     <th>Subcon</th>
                                     <!-- <th>Price</th> -->
                                     <th>Note</th>
@@ -129,12 +129,12 @@
                                 <tr class="product-row" data-level="1">
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td>
-                                        <span class="product-code"><?= esc($product['product_name']) ?></span>
+                                        <span class="product-code"><?= esc($product['product_code']) ?> - <?= esc($product['product_name']) ?></span>
                                     </td>
                                     <td class="product-name-cell">
                                         <span class="product-code"><?= esc($product['code']) ?></span>
                                     </td>
-                                    <td><?= esc($product['date']) ?></td>
+                                    <td><?= esc($product['expired_date']) ?></td>
                                     <td><?= esc($product['subcon_name'] ?? 'No Subcon') ?></td>
                                     <!-- <td>
                                         Rp <?= number_format($product['price'], 0, ',', '.') ?>
@@ -158,7 +158,7 @@
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="editProduct(
                                                             <?= $product['id'] ?>, 
-                                                            '<?= esc($product['main_product_id']) ?>', 
+                                                            '<?= esc($product['main_product_id']) ?>',
                                                             '<?= esc($product['code']) ?>', 
                                                             '<?= esc($product['date']) ?>', 
                                                             '<?= esc($product['expired_date']) ?>', 
@@ -220,7 +220,7 @@
                                 <select class="form-control selectpicker" data-live-search="true" id="main_product_id" name="main_product_id" required>
                                     <option value="">Select Product</option>
                                     <?php foreach ($main_product_fg as $unit): ?>
-                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
@@ -228,9 +228,9 @@
                                 <label for="code">Nomor</label>
                                 <input type="text" class="form-control" id="code" name="code" required>
                             </div>
-                            <div class="form-group col-sm-6">
+                            <div class="form-group col-sm-6 d-none">
                                 <label for="date">Date</label>
-                                <input type="date" class="form-control" id="date" name="date" required>
+                                <input type="date" class="form-control" id="date" name="date">
                             </div>
                             <div class="form-group col-sm-6">
                                 <label for="expired_date">Expired Date</label>
@@ -276,7 +276,7 @@
                                     <select class="form-control main_material_id" data-live-search="true" name="main_material_id[]" >
                                         <option value="">Select Material</option>
                                         <?php foreach ($main_product_material as $unit): ?>
-                                            <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                            <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </td>
@@ -305,7 +305,7 @@
                                     <select class="form-control selectpicker main_material_id" data-live-search="true" name="main_material_id[]" >
                                         <option value="">Select Material</option>
                                         <?php foreach ($main_product_material as $unit): ?>
-                                            <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                            <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </td>
@@ -358,7 +358,7 @@
                             <select class="form-control selectpicker" data-live-search="true" id="edit_main_product_id" name="main_product_id" required>
                                 <option value="">Select Product</option>
                                 <?php foreach ($main_product_fg as $unit): ?>
-                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -366,9 +366,9 @@
                             <label for="edit_code">Nomor</label>
                             <input type="text" class="form-control" id="edit_code" name="code" required>
                         </div>
-                        <div class="form-group col-sm-6">
+                        <div class="form-group col-sm-6 d-none">
                             <label for="edit_date">Date</label>
-                            <input type="date" class="form-control" id="edit_date" name="date" required>
+                            <input type="date" class="form-control" id="edit_date" name="date">
                         </div>
                         <div class="form-group col-sm-6">
                             <label for="edit_expired_date">Expired Date</label>

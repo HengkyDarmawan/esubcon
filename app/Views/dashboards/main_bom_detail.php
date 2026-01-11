@@ -94,15 +94,7 @@
                             <select class="form-control selectpicker" data-live-search="true" id="category" name="main_product_id">
                                 <option value="All">Filter Material</option>
                                 <?php foreach ($main_product_material as $value): ?>
-                                    <option <?= service('request')->getGet('main_product_id') == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
-                                <?php endforeach ?>
-                            </select>
-                        </div>
-                        <div class="form-group col-sm-3">
-                            <select class="form-control selectpicker" data-live-search="true" id="category" name="main_bom_id">
-                                <option value="All">Filter Main Boms</option>
-                                <?php foreach ($main_boms as $value): ?>
-                                    <option <?= service('request')->getGet('main_bom_id') == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= $value['code'] ?></option>
+                                    <option <?= service('request')->getGet('main_product_id') == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= $value['code'] ?></option>
                                 <?php endforeach ?>
                             </select>
                         </div>
@@ -128,8 +120,8 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Material Code</th>
-                                    <th>Name</th>
+                                    <th>Material</th>
+                                    <th>Code</th>
                                     <th>Quantity</th>
                                     <th>Unit</th>
                                     <!-- <th>Price</th> -->
@@ -142,7 +134,7 @@
                                 <tr class="product-row" data-level="1">
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td class="product-name-cell">
-                                        <span class="product-code"><?= esc($product['main_product_name']) ?></span>
+                                        <span class="product-code"><?= esc($product['main_product_code']) ?> - <?= esc($product['main_product_name']) ?></span>
                                     </td>
                                     <td><?= esc($product['name']) ?></td>
                                     <td>
@@ -210,12 +202,12 @@
                             <select class="form-control selectpicker" data-live-search="true" id="main_product_id" name="main_product_id" required>
                                 <option value="">Select Material</option>
                                 <?php foreach ($main_product_material as $unit): ?>
-                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="code">Name</label>
+                            <label for="code">Code</label>
                             <input type="text" class="form-control" id="name" name="name" required>
                         </div>
                         <div class="form-group">
@@ -264,12 +256,12 @@
                             <select class="form-control selectpicker" data-live-search="true" id="edit_main_product_id" name="main_product_id" required>
                                 <option value="">Select Material</option>
                                 <?php foreach ($main_product_material as $unit): ?>
-                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="edit_code">Name</label>
+                            <label for="edit_code">Code</label>
                             <input type="text" class="form-control" id="edit_name" name="name" required>
                         </div>
                         <div class="form-group">

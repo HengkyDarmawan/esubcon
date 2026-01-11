@@ -12,7 +12,7 @@ class MainBomModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['main_product_id','code','date','subcon_id','price','note','expired_date','created_by','updated_by','status'];
+    protected $allowedFields    = ['main_product_id','code','subcon_id','price','note','expired_date','created_by','updated_by','status'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
