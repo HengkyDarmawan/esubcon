@@ -227,6 +227,9 @@ $routes->group('main_product', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'MainProduct::create', ['as' => 'main_product.create', 'filter' => 'permission:mainproduct.create']);
     $routes->post('update/(:num)', 'MainProduct::update/$1', ['as' => 'main_product.update', 'filter' => 'permission:mainproduct.edit']);
     $routes->get('delete/(:num)', 'MainProduct::delete/$1', ['as' => 'main_product.delete', 'filter' => 'permission:mainproduct.delete']);
+    
+    $routes->post('import', 'MainProduct::import', ['as' => 'main_product.import', 'filter' => 'permission:mainproduct.import']);
+    $routes->get('template', 'MainProduct::downloadTemplate', ['as' => 'main_product.template', 'filter' => 'permission:mainproduct.import']);
 });
 
 // Main Bom

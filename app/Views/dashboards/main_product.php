@@ -17,6 +17,24 @@
                     <?php } ?>
                 </div>
             <?php } ?>
+            <?php if (user_permission('mainproduct.import') || user_permission('mainproduct.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <?php if (user_permission('mainproduct.import')) { ?>
+                        <a href="<?= route('main_product.template') ?>" class="btn btn-success btn-border btn-round mr-2">
+                            <i class="fa fa-download"></i> Download Template
+                        </a>
+                        <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importProductModal">
+                            <i class="fa fa-upload"></i> Import Products
+                        </button>
+                    <?php } ?>
+                    
+                    <?php if (user_permission('mainproduct.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
+                            <i class="fa fa-plus"></i> Add Product
+                        </button>
+                    <?php } ?>
+                </div>
+            <?php } ?>
         </div>
     </div>
 </div>
@@ -351,17 +369,13 @@
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <form action="<?= route('mainproduct.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                <form action="<?= route('main_product.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
                     <div class="modal-body">
                         <div class="alert alert-info">
                             <strong>Instructions:</strong>
                             <ol class="mb-0 pl-3">
                                 <li>Download the template file first</li>
                                 <li>Fill in the product data according to the format</li>
-                                <li>Code is optional (auto-generated if empty)</li>
-                                <li>Name must be unique per subcon</li>
-                                <li>Unit ID and Service ID must be selected from dropdown</li>
-                                <li>Status: Active or Inactive</li>
                                 <li>Quantity is optional (default: 0)</li>
                                 <li>Upload the completed file below</li>
                             </ol>
