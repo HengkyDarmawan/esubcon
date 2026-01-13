@@ -8,15 +8,6 @@
                 <h2 class="text-white pb-2 fw-bold">Main Products Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system main products</h5>
             </div>
-            <?php if (user_permission('mainproduct.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
-                    <?php if (user_permission('mainproduct.create')) { ?>
-                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
-                            <i class="fa fa-plus"></i> Add Data
-                        </button>
-                    <?php } ?>
-                </div>
-            <?php } ?>
             <?php if (user_permission('mainproduct.import') || user_permission('mainproduct.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
                     <?php if (user_permission('mainproduct.import')) { ?>
