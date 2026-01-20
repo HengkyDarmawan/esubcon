@@ -61,6 +61,8 @@ $routes->group('dashboard', [
     $routes->get('main_product', 'Dashboard::main_product', ['as' => 'dashboard.main_product', 'filter' => 'permission:mainproduct.view']);
     $routes->get('main_bom', 'Dashboard::main_bom', ['as' => 'dashboard.main_bom', 'filter' => 'permission:mainbom.view']);
     $routes->get('main_bom_detail/(:any)', 'Dashboard::main_bom_detail/$1', ['filter' => 'permission:mainbom.manage']);
+    $routes->get('main_pricelist', 'Dashboard::main_pricelist', ['as' => 'dashboard.main_pricelist', 'filter' => 'permission:mainpricelist.view']);
+    $routes->get('main_pricelist_detail/(:any)', 'Dashboard::main_pricelist_detail/$1', ['filter' => 'permission:mainpricelist.manage']);
 
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
     
@@ -237,6 +239,9 @@ $routes->group('main_bom', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'MainBom::create', ['as' => 'main_bom.create', 'filter' => 'permission:mainbom.create']);
     $routes->post('update/(:num)', 'MainBom::update/$1', ['as' => 'main_bom.update', 'filter' => 'permission:mainbom.edit']);
     $routes->get('delete/(:num)', 'MainBom::delete/$1', ['as' => 'main_bom.delete', 'filter' => 'permission:mainbom.delete']);
+    
+    $routes->post('import', 'MainBom::import', ['as' => 'main_bom.import', 'filter' => 'permission:mainbom.import']);
+    $routes->get('template', 'MainBom::downloadTemplate', ['as' => 'main_bom.template', 'filter' => 'permission:mainbom.import']);
 });
 
 // Main Bom Detail
@@ -244,6 +249,29 @@ $routes->group('main_bom_detail', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'MainBomDetail::create', ['as' => 'main_bom_detail.create', 'filter' => 'permission:mainbom.manage']);
     $routes->post('update/(:num)', 'MainBomDetail::update/$1', ['as' => 'main_bom_detail.update', 'filter' => 'permission:mainbom.manage']);
     $routes->get('delete/(:num)', 'MainBomDetail::delete/$1', ['as' => 'main_bom_detail.delete', 'filter' => 'permission:mainbom.manage']);
+    
+    $routes->post('import', 'MainBomDetail::import', ['as' => 'main_bom_detail.import', 'filter' => 'permission:mainbom.import']);
+    $routes->get('template', 'MainBomDetail::downloadTemplate', ['as' => 'main_bom_detail.template', 'filter' => 'permission:mainbom.import']);
+});
+
+// Main Pricelist
+$routes->group('main_pricelist', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainPricelist::create', ['as' => 'main_pricelist.create', 'filter' => 'permission:mainpricelist.create']);
+    $routes->post('update/(:num)', 'MainPricelist::update/$1', ['as' => 'main_pricelist.update', 'filter' => 'permission:mainpricelist.edit']);
+    $routes->get('delete/(:num)', 'MainPricelist::delete/$1', ['as' => 'main_pricelist.delete', 'filter' => 'permission:mainpricelist.delete']);
+    
+    $routes->post('import', 'MainPricelist::import', ['as' => 'main_pricelist.import', 'filter' => 'permission:mainpricelist.import']);
+    $routes->get('template', 'MainPricelist::downloadTemplate', ['as' => 'main_pricelist.template', 'filter' => 'permission:mainpricelist.import']);
+});
+
+// Main Pricelist Detail
+$routes->group('main_pricelist_detail', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainPricelistDetail::create', ['as' => 'main_pricelist_detail.create', 'filter' => 'permission:mainpricelist.manage']);
+    $routes->post('update/(:num)', 'MainPricelistDetail::update/$1', ['as' => 'main_pricelist_detail.update', 'filter' => 'permission:mainpricelist.manage']);
+    $routes->get('delete/(:num)', 'MainPricelistDetail::delete/$1', ['as' => 'main_pricelist_detail.delete', 'filter' => 'permission:mainpricelist.manage']);
+    
+    $routes->post('import', 'MainPricelistDetail::import', ['as' => 'main_pricelist_detail.import', 'filter' => 'permission:mainpricelist.import']);
+    $routes->get('template', 'MainPricelistDetail::downloadTemplate', ['as' => 'main_pricelist_detail.template', 'filter' => 'permission:mainpricelist.import']);
 });
 
 // Material

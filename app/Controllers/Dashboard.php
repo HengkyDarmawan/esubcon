@@ -29,6 +29,8 @@ use App\Models\MenuCategoryDetailModel;
 use App\Models\MainProductModel;
 use App\Models\MainBomModel;
 use App\Models\MainBomDetailModel;
+use App\Models\MainPricelistModel;
+use App\Models\MainPricelistDetailModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\DeliveryProductDetailModel;
@@ -62,6 +64,8 @@ class Dashboard extends BaseController
     protected $mainProductModel;
     protected $mainBomModel;
     protected $mainBomDetailModel;
+    protected $mainPricelistModel;
+    protected $mainPricelistDetailModel;
 
     public function __construct()
     {
@@ -92,6 +96,8 @@ class Dashboard extends BaseController
         $this->mainProductModel = new MainProductModel();
         $this->mainBomModel = new MainBomModel();
         $this->mainBomDetailModel = new MainBomDetailModel();
+        $this->mainPricelistModel = new MainPricelistModel();
+        $this->mainPricelistDetailModel = new MainPricelistDetailModel();
     }
 
     public function profile()
@@ -1033,6 +1039,65 @@ class Dashboard extends BaseController
             ->first();
     
         return view('dashboards/main_bom_detail', compact('title', 'main_bom_details', 'main_product_material', 'main_boms', 'main_bom', 'units'));
+    }
+
+    public function main_pricelist()
+    {
+        $title = '- Main Pricelist';
+        $subcon_id = $this->request->getGet('subcon_id') ?? null;
+
+        $allData = $this->mainPricelistModel
+            ->select('main_pricelists.*, s.name as subcon_name')
+            ->join('subcons s', 's.id = main_pricelists.subcon_id', 'left');
+
+        if ($subcon_id != null && $subcon_id != 'All') {
+            $allData = $allData->where('main_pricelists.subcon_id',$subcon_id);
+        }
+
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_pricelists = $allData;
+
+        $main_products = $this->mainProductModel
+            ->whereIn('category',['FG','Material'])
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $subcons = $this->subconModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+    
+        return view('dashboards/main_pricelist', compact('title', 'main_pricelists', 'main_products','subcons'));
+    }
+
+    public function main_pricelist_detail($id)
+    {
+        $main_product_id = $this->request->getGet('main_product_id') ?? null;
+        
+        $title = '- Main Pricelist Detail';
+        $allData = $this->mainPricelistDetailModel
+            ->select('main_pricelist_details.*, main_products.code as main_product_code,, main_products.name as main_product_name, main_pricelists.number as main_pricelist_number')
+            ->join('main_products', 'main_products.id = main_pricelist_details.main_product_id', 'left')
+            ->join('main_pricelists', 'main_pricelists.id = main_pricelist_details.main_pricelist_id', 'left')
+            ->where('main_pricelist_details.main_pricelist_id', $id);
+
+        if ($main_product_id != null && $main_product_id != 'All') {
+            $allData = $allData->where('main_pricelist_details.main_product_id',$main_product_id);
+        }
+        
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_pricelist_details = $allData;
+
+        $main_products = $this->mainProductModel
+            ->whereIn('category',['FG','Material'])
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_pricelists = $this->mainPricelistModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_pricelist = $this->mainPricelistModel
+            ->where('id', $id)
+            ->first();
+    
+        return view('dashboards/main_pricelist_detail', compact('title', 'main_pricelist_details', 'main_products', 'main_pricelists', 'main_pricelist'));
     }
 
     private function buildProductTree($products)

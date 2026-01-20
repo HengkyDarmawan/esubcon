@@ -11,9 +11,6 @@
             <?php if (user_permission('mainproduct.import') || user_permission('mainproduct.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
                     <?php if (user_permission('mainproduct.import')) { ?>
-                        <a href="<?= route('main_product.template') ?>" class="btn btn-success btn-border btn-round mr-2">
-                            <i class="fa fa-download"></i> Download Template
-                        </a>
                         <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importProductModal">
                             <i class="fa fa-upload"></i> Import Products
                         </button>
@@ -145,13 +142,18 @@
                                             <span class="product-name"><?= esc($product['name']) ?></span>
                                         </div>
                                     </td>
-                                    <td><?= esc($product['category'] ?? '-') ?></td>
-                                    <td><?= esc($product['unit_name'] ?? '-') ?></td>
+                                    <td><?= $product['category'] ?></td>
+                                    <?php if ($product['category'] == 'Service'): ?>
+                                        <td>-</td>
+                                        <td>-</td>
+                                    <?php else: ?>
+                                        <td><?= esc($product['unit_name'] ?? '-') ?></td>
+                                        <td>
+                                            <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
+                                        </td>
+                                    <?php endif ?>
                                     <td>
-                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
-                                    </td>
-                                    <td>
-                                        <?php if ($product['status'] == 'Active'): ?>
+                                        <?php if ($product['status'] == 1): ?>
                                             <span class="badge badge-success">Active</span>
                                         <?php else: ?>
                                             <span class="badge badge-danger">Inactive</span>
@@ -177,7 +179,7 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('mainproduct.delete')) { ?>
+                                            <?php if (user_permission('mainproduct.delete') && $product['status'] == 1) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
                                                         onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['name']) ?>')" 
                                                         data-original-title="Remove"
@@ -209,7 +211,7 @@
 
 <?php if (user_permission('mainproduct.create')) { ?>
     <div class="modal fade" id="addProductModal" tabindex="-1" role="dialog" aria-labelledby="addProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="addProductModalLabel">Add New Product</h5>
@@ -248,8 +250,8 @@
                         <div class="form-group">
                             <label for="status">Status</label>
                             <select class="form-control selectpicker" id="status" name="status" required data-live-search="true" >
-                                <option value="Active" selected>Active</option>
-                                <option value="Inactive">Inactive</option>
+                                <option value="1" selected>Active</option>
+                                <option value="0">Inactive</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -269,7 +271,7 @@
 
 <?php if (user_permission('mainproduct.edit')) { ?>
     <div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="editProductModalLabel">Edit Product</h5>
@@ -308,8 +310,8 @@
                         <div class="form-group">
                             <label for="edit_status">Status</label>
                             <select class="form-control" id="edit_status" name="status" required>
-                                <option value="Active">Active</option>
-                                <option value="Inactive">Inactive</option>
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -329,7 +331,7 @@
 
 <?php if (user_permission('mainproduct.delete')) { ?>
     <div class="modal fade" id="deleteProductModal" tabindex="-1" role="dialog" aria-labelledby="deleteProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="deleteProductModalLabel">Delete Product</h5>
@@ -352,7 +354,7 @@
 
 <?php if (user_permission('mainproduct.import')) { ?>
     <div class="modal fade" id="importProductModal" tabindex="-1" role="dialog" aria-labelledby="importProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="importProductModalLabel">Import Products</h5>
@@ -362,37 +364,27 @@
                 </div>
                 <form action="<?= route('main_product.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
                     <div class="modal-body">
+                        <div class="text-center mb-3">
+                            <a href="<?= route('main_product.template') ?>" class="btn btn-success btn-border btn-round mr-2 w-100">
+                                <i class="fa fa-download"></i> Download Template Import
+                            </a>
+                        </div>
                         <div class="alert alert-info">
                             <strong>Instructions:</strong>
                             <ol class="mb-0 pl-3">
                                 <li>Download the template file first</li>
                                 <li>Fill in the product data according to the format</li>
                                 <li>Quantity is optional (default: 0)</li>
+                                <li>Unit is optional (default: 0)</li>
                                 <li>Upload the completed file below</li>
                             </ol>
                         </div>
 
-                        <div class="form-group">
-                            <label for="import_file">Excel File <span class="text-danger">*</span></label>
-                            <div class="custom-file">
-                                <input type="file" class="custom-file-input" id="import_file" name="import_file" accept=".xlsx,.xls" required>
-                                <label class="custom-file-label" for="import_file">Choose file...</label>
-                            </div>
-                            <small class="form-text text-muted">Supported formats: .xlsx, .xls</small>
-                        </div>
-
-                        <div class="form-group">
-                            <div class="custom-control custom-checkbox">
-                                <input type="checkbox" class="custom-control-input" id="confirm_import" required>
-                                <label class="custom-control-label" for="confirm_import">
-                                    I have reviewed the data
-                                </label>
-                            </div>
-                        </div>
+                        <input type="file" class="form-control" name="import_file" accept=".xlsx,.xls" required>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" id="btnImport" disabled>
+                        <button type="submit" class="btn btn-primary" id="">
                             <i class="fa fa-upload"></i> Import
                         </button>
                     </div>

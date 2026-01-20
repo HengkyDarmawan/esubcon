@@ -15,7 +15,7 @@ class UpdateSchema23 extends Migration
             'category'       => ['type' => 'VARCHAR', 'constraint' => 100],
             'unit_id'        => ['type' => 'INT', 'constraint' => 100, 'null' => true],
             'quantity'       => ['type' => 'DECIMAL', 'constraint' => '10,2'],
-            'status'         => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => true],
+            'status'         => ['type' => 'INT', 'default' => 1],
             'note'           => ['type' => 'TEXT', 'null' => true],
             'created_by'     => ['type' => 'INT','unsigned' => true, 'null' => true],
             'updated_by'     => ['type' => 'INT','unsigned' => true, 'null' => true],

@@ -115,8 +115,11 @@ class MainProduct extends BaseController
         if ($data_del1) {
             return redirect()->back()->with('error', 'Data in Use');
         }
+        $product_delete = $this->mainProductModel->update($id, [
+            'status'=>'0'
+        ]);
         
-        if ($this->mainProductModel->delete($id)) {
+        if ($product_delete) {
             addLogHistory(session()->get('user_id'), 'DELETE', 'main_product');
             return redirect()->to('/dashboard/main_product')->with('success', 'Main Product deleted successfully!');
         } else {
@@ -164,8 +167,12 @@ class MainProduct extends BaseController
                 $category = trim($row[2]);
                 $unitId = (int) filter_var(trim($row[3]), FILTER_SANITIZE_NUMBER_INT);
                 $quantity = isset($row[4]) ? (is_numeric(trim($row[4])) ? (float)trim($row[4]) : 0) : 0;
-                $status = trim($row[5]);
-                $note = trim($row[6]);
+                $note = trim($row[5]);
+                $status = $row[5];
+
+                if (empty($code) && empty($name) && empty($category)) {
+                    continue;
+                }
 
                 if (empty($code)) {
                     $errors[] = "Row {$rowNumber}: Code is empty";
@@ -193,15 +200,7 @@ class MainProduct extends BaseController
                 }
 
                 if (empty($unitId)) {
-                    $errors[] = "Row {$rowNumber}: Product Unit is required";
-                    $errorCount++;
-                    continue;
-                }
-
-                if (empty($status)) {
-                    $errors[] = "Row {$rowNumber}: Product Status is required";
-                    $errorCount++;
-                    continue;
+                    $unitId = null;
                 }
 
                 $data = [
@@ -251,7 +250,7 @@ class MainProduct extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Code', 'Name', 'Category', 'Unit ID', 'Quantity (Optional)', 'Status', 'Note'];
+        $headers = ['Code', 'Name', 'Category', 'Unit ID (Optional)', 'Quantity (Optional)', 'Note','Status'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -279,13 +278,6 @@ class MainProduct extends BaseController
         $row = 1;
         foreach ($unitList as $unit) {
             $hiddenSheet->setCellValue('D' . $row, $unit);
-            $row++;
-        }
-        
-        $statusList = ['Active', 'Inactive'];
-        $row = 1;
-        foreach ($statusList as $status) {
-            $hiddenSheet->setCellValue('F' . $row, $status);
             $row++;
         }
 
@@ -325,26 +317,13 @@ class MainProduct extends BaseController
             $sheet->getCell('D' . $i)->setDataValidation(clone $unitValidation);
         }
 
-        $statusValidation = $sheet->getCell('F2')->getDataValidation();
-        $statusValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
-        $statusValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
-        $statusValidation->setAllowBlank(false);
-        $statusValidation->setShowInputMessage(true);
-        $statusValidation->setShowErrorMessage(true);
-        $statusValidation->setShowDropDown(true);
-        $statusValidation->setErrorTitle('Invalid Status');
-        $statusValidation->setError('Please select a Status from the list');
-        $statusValidation->setPromptTitle('Select Status');
-        $statusValidation->setPrompt('Choose a Status from the dropdown list');
-        $statusValidation->setFormula1('Data!$F$1:$F$' . count($statusList));
-
         for ($i = 2; $i <= 1000; $i++) {
-            $sheet->getCell('F' . $i)->setDataValidation(clone $statusValidation);
+            $sheet->setCellValue('G' . $i, '1');
         }
 
         $exampleData = [
-            ['PD-Kemeja', 'Product Example Kemeja', 'FG', $units[0]['id'].' - '.$units[0]['name'], '10', 'Inactive', 'Note 1'],
-            ['PD-Rok', 'Product Example Rok', 'FG', $units[0]['id'].' - '.$units[0]['name'], '20', 'Active', 'Note 2'],
+            ['PD-Kemeja', 'Product Example Kemeja', 'FG', $units[0]['id'].' - '.$units[0]['name'], '10', 'Note 1','1'],
+            ['PD-Rok', 'Product Example Rok', 'FG', $units[0]['id'].' - '.$units[0]['name'], '20', 'Note 2','1'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -354,7 +333,7 @@ class MainProduct extends BaseController
         $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(20);
         $sheet->getColumnDimension('F')->setWidth(20);
-        $sheet->getColumnDimension('G')->setWidth(30);
+        // $sheet->getColumnDimension('G')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

@@ -124,7 +124,7 @@
                                     <th>Code</th>
                                     <th>Quantity</th>
                                     <th>Unit</th>
-                                    <!-- <th>Price</th> -->
+                                    <th>Status</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -141,6 +141,13 @@
                                         <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
                                     </td>
                                     <td><?= esc($product['unit_name'] ?? 'Unit') ?></td>
+                                    <td>
+                                        <?php if ($product['status'] == 1): ?>
+                                            <span class="badge badge-success">Active</span>
+                                        <?php else: ?>
+                                            <span class="badge badge-danger">Inactive</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <!-- <td>
                                         Rp <?= number_format($product['quantity'], 2, ',', '.') ?>
                                     </td> -->
@@ -156,6 +163,7 @@
                                                             '<?= $product['quantity'] ?>', 
                                                             '<?= $product['unit_id'] ?>', 
                                                             '<?= $product['price'] ?>', 
+                                                            '<?= $product['status'] ?>', 
                                                         )" 
                                                         data-original-title="Edit Detail Bom"
                                                         title="Edit Detail Bom">
@@ -163,7 +171,7 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('mainbom.delete')) { ?>
+                                            <?php if (user_permission('mainbom.delete') && $product['status'] == 1) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
                                                         onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['name']) ?>')" 
                                                         data-original-title="Remove"
@@ -186,7 +194,7 @@
 
 <?php if (user_permission('mainbom.create')) { ?>
     <div class="modal fade" id="addProductModal" tabindex="-1" role="dialog" aria-labelledby="addProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="addProductModalLabel">Add New Detail Bom</h5>
@@ -223,6 +231,13 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-group">
+                            <label for="status">Status</label>
+                            <select class="form-control selectpicker" id="status" name="status" required data-live-search="true" >
+                                <option value="1" selected>Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
                         <!-- <div class="form-group">
                             <label for="price">Price</label>
                             <input type="number" class="form-control" id="price" name="price" required>
@@ -240,7 +255,7 @@
 
 <?php if (user_permission('mainbom.edit')) { ?>
     <div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="editProductModalLabel">Edit Detail Bom</h5>
@@ -277,6 +292,13 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="form-group">
+                            <label for="status">Status</label>
+                            <select class="form-control selectpicker" id="status" name="status" required data-live-search="true" >
+                                <option value="1" selected>Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
+                        </div>
                         <!-- <div class="form-group">
                             <label for="price">Price</label>
                             <input type="number" class="form-control" id="price" name="price" required>
@@ -294,7 +316,7 @@
 
 <?php if (user_permission('mainbom.delete')) { ?>
     <div class="modal fade" id="deleteProductModal" tabindex="-1" role="dialog" aria-labelledby="deleteProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="deleteProductModalLabel">Delete Detail Bom</h5>
@@ -317,7 +339,7 @@
 
 <?php if (user_permission('mainbom.import')) { ?>
     <div class="modal fade" id="importProductModal" tabindex="-1" role="dialog" aria-labelledby="importProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="importProductModalLabel">Import Detail Boms</h5>
@@ -427,7 +449,7 @@
         }).draw();
     });
 
-    function editProduct(id, main_bom_id, main_product_id, name, quantity, unit_id, price) {
+    function editProduct(id, main_bom_id, main_product_id, name, quantity, unit_id, price, status) {
         $('#edit_main_bom_id').val(main_bom_id);
         $('#edit_main_product_id').val(main_product_id);
         $('#edit_main_product_id').selectpicker('refresh');
@@ -436,6 +458,7 @@
         $('#edit_unit_id').val(unit_id);
         $('#edit_unit_id').selectpicker('refresh');
         $('#edit_price').val(price);
+        $('#edit_status').val(status);
         $('#editProductForm').attr('action', '<?= base_url('main_bom_detail/update') ?>/' + id);
         $('#editProductModal').modal('show');
     }

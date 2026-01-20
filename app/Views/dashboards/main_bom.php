@@ -8,11 +8,20 @@
                 <h2 class="text-white pb-2 fw-bold">Main Bom Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system main Bom</h5>
             </div>
-            <?php if (user_permission('mainbom.create')) { ?>
+            <?php if (user_permission('mainbom.import') || user_permission('mainbom.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
+                    <?php if (user_permission('mainbom.import')) { ?>
+                        <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importBomModal">
+                            <i class="fa fa-upload"></i> Import BOM
+                        </button>
+                        <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importBomDetailModal">
+                            <i class="fa fa-upload"></i> Import BOM Detail
+                        </button>
+                    <?php } ?>
+                    
                     <?php if (user_permission('mainbom.create')) { ?>
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
-                            <i class="fa fa-plus"></i> Add Data
+                            <i class="fa fa-plus"></i> Add Product
                         </button>
                     <?php } ?>
                 </div>
@@ -114,7 +123,8 @@
                                 <tr>
                                     <th>#</th>
                                     <th>Product</th>
-                                    <th>Code</th>
+                                    <th>Nomor</th>
+                                    <th>Start Date</th>
                                     <th>Expired Date</th>
                                     <th>Subcon</th>
                                     <!-- <th>Price</th> -->
@@ -134,6 +144,7 @@
                                     <td class="product-name-cell">
                                         <span class="product-code"><?= esc($product['code']) ?></span>
                                     </td>
+                                    <td><?= esc($product['date']) ?></td>
                                     <td><?= esc($product['expired_date']) ?></td>
                                     <td><?= esc($product['subcon_name'] ?? 'No Subcon') ?></td>
                                     <!-- <td>
@@ -141,7 +152,7 @@
                                     </td> -->
                                     <td><?= esc($product['note']) ?></td>
                                     <td>
-                                        <?php if ($product['status'] == 'Active'): ?>
+                                        <?php if ($product['status'] == 1): ?>
                                             <span class="badge badge-success">Active</span>
                                         <?php else: ?>
                                             <span class="badge badge-danger">Inactive</span>
@@ -172,7 +183,7 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('mainbom.delete')) { ?>
+                                            <?php if (user_permission('mainbom.delete') && $product['status'] == 1) { ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
                                                         onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['code']) ?>')" 
                                                         data-original-title="Remove"
@@ -204,7 +215,7 @@
 
 <?php if (user_permission('mainbom.create')) { ?>
     <div class="modal fade" id="addProductModal" tabindex="-1" role="dialog" aria-labelledby="addProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="addProductModalLabel">Add New Bom</h5>
@@ -225,11 +236,7 @@
                                 </select>
                             </div>
                             <div class="form-group col-sm-6">
-                                <label for="code">Nomor</label>
-                                <input type="text" class="form-control" id="code" name="code" required>
-                            </div>
-                            <div class="form-group col-sm-6 d-none">
-                                <label for="date">Date</label>
+                                <label for="date">Start Date</label>
                                 <input type="date" class="form-control" id="date" name="date">
                             </div>
                             <div class="form-group col-sm-6">
@@ -252,8 +259,8 @@
                             <div class="form-group col-sm-6">
                                 <label for="status">Status</label>
                                 <select class="form-control selectpicker" id="status" name="status" required data-live-search="true" >
-                                    <option value="Active" selected>Active</option>
-                                    <option value="Inactive">Inactive</option>
+                                    <option value="1" selected>Active</option>
+                                    <option value="0">Inactive</option>
                                 </select>
                             </div>
                         </div>
@@ -343,7 +350,7 @@
 
 <?php if (user_permission('mainbom.edit')) { ?>
     <div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-dialog modal-dialog-centered modal-md" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="editProductModalLabel">Edit Bom</h5>
@@ -352,8 +359,8 @@
                     </button>
                 </div>
                 <form id="editProductForm" method="post">
-                    <div class="modal-body row">
-                        <div class="form-group col-sm-6">
+                    <div class="modal-body">
+                        <div class="form-group">
                             <label for="edit_main_product_id">Product</label>
                             <select class="form-control selectpicker" data-live-search="true" id="edit_main_product_id" name="main_product_id" required>
                                 <option value="">Select Product</option>
@@ -362,19 +369,15 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group col-sm-6">
-                            <label for="edit_code">Nomor</label>
-                            <input type="text" class="form-control" id="edit_code" name="code" required>
-                        </div>
-                        <div class="form-group col-sm-6 d-none">
-                            <label for="edit_date">Date</label>
+                        <div class="form-group">
+                            <label for="edit_date">Start Date</label>
                             <input type="date" class="form-control" id="edit_date" name="date">
                         </div>
-                        <div class="form-group col-sm-6">
+                        <div class="form-group">
                             <label for="edit_expired_date">Expired Date</label>
                             <input type="date" class="form-control" id="edit_expired_date" name="expired_date" required>
                         </div>
-                        <div class="form-group col-sm-6">
+                        <div class="form-group">
                             <label for="edit_subcon_id">Subcon</label>
                             <select class="form-control selectpicker" id="edit_subcon_id" name="subcon_id" required data-live-search="true" >
                                 <option value="">Select Subcon</option>
@@ -383,15 +386,15 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group col-sm-6">
+                        <div class="form-group">
                             <label for="edit_note">Note</label>
                             <textarea class="form-control" id="edit_note" name="note"></textarea>
                         </div>
-                        <div class="form-group col-sm-6">
+                        <div class="form-group">
                             <label for="edit_status">Status</label>
                             <select class="form-control selectpicker" id="edit_status" name="status" required data-live-search="true" >
-                                <option value="Active" selected>Active</option>
-                                <option value="Inactive">Inactive</option>
+                                <option value="1" selected>Active</option>
+                                <option value="0">Inactive</option>
                             </select>
                         </div>
                     </div>
@@ -407,7 +410,7 @@
 
 <?php if (user_permission('mainbom.delete')) { ?>
     <div class="modal fade" id="deleteProductModal" tabindex="-1" role="dialog" aria-labelledby="deleteProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="deleteProductModalLabel">Delete Bom</h5>
@@ -429,52 +432,75 @@
 <?php } ?>
 
 <?php if (user_permission('mainbom.import')) { ?>
-    <div class="modal fade" id="importProductModal" tabindex="-1" role="dialog" aria-labelledby="importProductModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+    <div class="modal fade" id="importBomModal" tabindex="-1" role="dialog" aria-labelledby="importBomModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="importProductModalLabel">Import Boms</h5>
+                    <h5 class="modal-title" id="importBomModalLabel">Import BOM</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <form action="<?= route('mainbom.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                <form action="<?= route('main_bom.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
                     <div class="modal-body">
+                        <div class="text-center mb-3">
+                            <a href="<?= route('main_bom.template') ?>" class="btn btn-success btn-border btn-round mr-2 w-100">
+                                <i class="fa fa-download"></i> Download Template BOM
+                            </a>
+                        </div>
                         <div class="alert alert-info">
                             <strong>Instructions:</strong>
                             <ol class="mb-0 pl-3">
                                 <li>Download the template file first</li>
-                                <li>Fill in the Bom data according to the format</li>
-                                <li>Code is optional (auto-generated if empty)</li>
-                                <li>Name must be unique per subcon</li>
-                                <li>Unit ID and Service ID must be selected from dropdown</li>
-                                <li>Status: Active or Inactive</li>
-                                <li>Quantity is optional (default: 0)</li>
+                                <li>Fill in the BOM data according to the format</li>
                                 <li>Upload the completed file below</li>
                             </ol>
                         </div>
 
-                        <div class="form-group">
-                            <label for="import_file">Excel File <span class="text-danger">*</span></label>
-                            <div class="custom-file">
-                                <input type="file" class="custom-file-input" id="import_file" name="import_file" accept=".xlsx,.xls" required>
-                                <label class="custom-file-label" for="import_file">Choose file...</label>
-                            </div>
-                            <small class="form-text text-muted">Supported formats: .xlsx, .xls</small>
-                        </div>
-
-                        <div class="form-group">
-                            <div class="custom-control custom-checkbox">
-                                <input type="checkbox" class="custom-control-input" id="confirm_import" required>
-                                <label class="custom-control-label" for="confirm_import">
-                                    I have reviewed the data
-                                </label>
-                            </div>
-                        </div>
+                        <input type="file" class="form-control" name="import_file" accept=".xlsx,.xls" required>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary" id="btnImport" disabled>
+                        <button type="submit" class="btn btn-primary" id="">
+                            <i class="fa fa-upload"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('mainbom.import')) { ?>
+    <div class="modal fade" id="importBomDetailModal" tabindex="-1" role="dialog" aria-labelledby="importBomModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="importBomModalLabel">Import BOM Detail</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('main_bom_detail.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <div class="modal-body">
+                        <div class="text-center mb-3">
+                            <a href="<?= route('main_bom_detail.template') ?>" class="btn btn-success btn-border btn-round mr-2 w-100">
+                                <i class="fa fa-download"></i> Download Template BOM Detail
+                            </a>
+                        </div>
+                        <div class="alert alert-info">
+                            <strong>Instructions:</strong>
+                            <ol class="mb-0 pl-3">
+                                <li>Download the template file first</li>
+                                <li>Fill in the BOM data according to the format</li>
+                                <li>Upload the completed file below</li>
+                            </ol>
+                        </div>
+                        <input type="file" class="form-control" name="import_file" accept=".xlsx,.xls" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="">
                             <i class="fa fa-upload"></i> Import
                         </button>
                     </div>
@@ -549,7 +575,7 @@
     function editProduct(id, main_product_id, code, date, expired_date, subcon_id, note, status) {
         $('#edit_main_product_id').val(main_product_id);
         $('#edit_main_product_id').selectpicker('refresh');
-        $('#edit_code').val(code);
+        // $('#edit_code').val(code);
         $('#edit_date').val(date);
         $('#edit_expired_date').val(expired_date);
         $('#edit_subcon_id').val(subcon_id);
@@ -615,6 +641,47 @@ $('#importForm').on('submit', function() {
 });
 
 $('#importProductModal').on('hidden.bs.modal', function () {
+    $('#importForm')[0].reset();
+    $('#import_file').next('.custom-file-label').html('Choose file...');
+    $('#confirm_import').prop('checked', false);
+    $('#btnImport').prop('disabled', true).html('<i class="fa fa-upload"></i> Import');
+    $('.selectpicker').selectpicker('refresh');
+});
+
+
+$('#import_file2').on('change', function() {
+    var fileName = $(this).val().split('\\').pop();
+    $(this).next('.custom-file-label2').html(fileName);
+    
+    var ext = fileName.split('.').pop().toLowerCase();
+    if ($.inArray(ext, ['xlsx', 'xls']) == -1) {
+        alert('Please upload Excel file (.xlsx or .xls)');
+        $(this).val('');
+        $(this).next('.custom-file-label2').html('Choose file...');
+    }
+});
+
+$('#confirm_import2').on('change', function() {
+    if ($(this).is(':checked') && $('#import_file2').val() !== '') {
+        $('#btnImport2').prop('disabled', false);
+    } else {
+        $('#btnImport2').prop('disabled', true);
+    }
+});
+
+$('#import_file2').on('change', function() {
+    if ($(this).val() !== '' && $('#confirm_import2').is(':checked')) {
+        $('#btnImport2').prop('disabled', false);
+    } else {
+        $('#btnImport2').prop('disabled', true);
+    }
+});
+
+$('#importForm2').on('submit', function() {
+    $('#btnImport2').html('<i class="fa fa-spinner fa-spin"></i> Importing...').prop('disabled', true);
+});
+
+$('#importProductModal2').on('hidden.bs.modal', function () {
     $('#importForm')[0].reset();
     $('#import_file').next('.custom-file-label').html('Choose file...');
     $('#confirm_import').prop('checked', false);

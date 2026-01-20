@@ -16,7 +16,7 @@ class UpdateSchema25 extends Migration
             'quantity'          => ['type' => 'DECIMAL', 'constraint' => '10,2', 'null' => true],
             'unit_id'           => ['type' => 'INT', 'constraint' => 100],
             'price'             => ['type' => 'INT', 'null' => true],
-            'status'            => ['type' => 'VARCHAR', 'constraint' => 20, 'default' => 'active'],
+            'status'            => ['type' => 'INT', 'default' => 1],
             'created_by'        => ['type' => 'INT','unsigned' => true, 'null' => true],
             'updated_by'        => ['type' => 'INT','unsigned' => true, 'null' => true],
             'created_at'        => ['type' => 'TIMESTAMP', 'null' => true],

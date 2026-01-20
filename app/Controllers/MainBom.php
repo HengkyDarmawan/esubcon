@@ -28,8 +28,9 @@ class MainBom extends BaseController
     {
         $validationRules = [
             'main_product_id' => 'required',
-            'code' => 'required',
+            // 'code' => 'required',
             'subcon_id' => 'required',
+            'date' => 'required',
             'expired_date' => 'required',
             'status' => 'required',
         ];
@@ -46,18 +47,23 @@ class MainBom extends BaseController
         // if ($get_check) {
         //     return redirect()->back()->withInput()->with('errors', ['Code Bom tidak boleh sama per subcon']);
         // }
+
+        $code = $this->generateCodeDocument(
+            $this->mainBomModel->builder()
+        );
         
         $data = [
             'main_product_id'         => $this->request->getPost('main_product_id'),
-            'code'         => $this->request->getPost('code'),
+            'code'         => $code,
             'date'         => $this->request->getPost('date'),
             'subcon_id'         => $this->request->getPost('subcon_id'),
             'price'         => 0,
-            'note '         => $this->request->getPost('note '),
+            'note'         => $this->request->getPost('note'),
             'expired_date'         => $this->request->getPost('expired_date'),
             'status'         => $this->request->getPost('status'),
             'created_by'      => session()->get('user_id'),
         ];
+        // echo json_encode($data);die;
         
         $insert = $this->mainBomModel->insert($data);
         if ($insert) {
@@ -91,8 +97,8 @@ class MainBom extends BaseController
         
         $validationRules = [
             'main_product_id' => 'required',
-            'code' => 'required',
             'subcon_id' => 'required',
+            'date' => 'required',
             'expired_date' => 'required',
         ];
         
@@ -102,11 +108,10 @@ class MainBom extends BaseController
 
         $data = [
             'main_product_id'         => $this->request->getPost('main_product_id'),
-            'code'         => $this->request->getPost('code'),
             'date'         => $this->request->getPost('date'),
             'subcon_id'         => $this->request->getPost('subcon_id'),
             'price'         => 0,
-            'note '         => $this->request->getPost('note '),
+            'note'         => $this->request->getPost('note'),
             'status'         => $this->request->getPost('status'),
             'expired_date'         => $this->request->getPost('expired_date'),
             'updated_by'      => session()->get('user_id'),
@@ -126,24 +131,267 @@ class MainBom extends BaseController
         if (!$product) {
             return redirect()->to('/dashboard/main_bom')->with('error', 'Main bom not found!');
         }
-        $data_del1 = $this->mainBomDetailModel->where('main_bom_id',$id)->get()->getRowArray();
-    //     $data_del2 = $this->transactionDetailModel->where('product_id',$id)->get()->getRowArray();
-    //     $data_del3 = $this->bomModel->where('product_id',$id)->get()->getRowArray();
-    //     $data_del4 = $this->checkupModel->where('product_id',$id)->get()->getRowArray();
-    //     $data_del5 = $this->deliveryProductDetailModel->where('product_id',$id)->get()->getRowArray();
-    //     $data_del6 = $this->materialOrderDetailModel->where('product_id',$id)->get()->getRowArray();
-    //     $data_del7 = $this->productTransactionModel->where('product_id',$id)->get()->getRowArray();
-    //     $data_del8 = $this->returDetailModel->where('product_id',$id)->get()->getRowArray();
 
-        if ($data_del1) {
-            return redirect()->back()->with('error', 'Data in Use');
-        }
+        $product_delete = $this->mainBomModel->update($id, [
+            'status'=>'0'
+        ]);
         
-        if ($this->mainBomModel->delete($id)) {
-            addLogHistory(session()->get('user_id'), 'DELETE', 'main_product');
+        if ($product_delete) {
+            $this->mainBomDetailModel->builder()
+            ->where('main_bom_id', $id)
+            ->update(['status' => '0']);
+
+            addLogHistory(session()->get('user_id'), 'DELETE', 'main_bom');
             return redirect()->to('/dashboard/main_bom')->with('success', 'Main bom deleted successfully!');
         } else {
             return redirect()->to('/dashboard/main_bom')->with('error', 'Failed to delete main bom!');
         }
     }
+
+    public function generateCodeDocument($builder, $dateField = 'created_at'){
+        $today  = date('Y-m-d');
+        $prefix = date('Ymd');
+
+        $last = $builder
+            ->select("RIGHT(code, 3) AS nomor", false)
+            ->where("DATE($dateField)", $today)
+            ->orderBy('code', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRow();
+
+        $nextNumber = $last ? ((int)$last->nomor + 1) : 1;
+
+        return $prefix . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+    }
+
+    public function import()
+    {
+        if (!$this->request->getFile('import_file')) {
+            return redirect()->back()->with('error', 'No file uploaded!');
+        }
+
+        $file = $this->request->getFile('import_file');
+
+        if (!$file->isValid()) {
+            return redirect()->back()->with('error', 'Invalid file!');
+        }
+
+        $extension = $file->getClientExtension();
+        if (!in_array($extension, ['xlsx', 'xls'])) {
+            return redirect()->back()->with('error', 'File must be Excel format (.xlsx or .xls)!');
+        }
+
+        try {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getTempName());
+            $worksheet = $spreadsheet->getActiveSheet();
+            $rows = $worksheet->toArray();
+
+            array_shift($rows);
+
+            $successCount = 0;
+            $errorCount = 0;
+            $errors = [];
+
+            foreach ($rows as $index => $row) {
+                $rowNumber = $index + 2;
+
+                if (empty(array_filter($row))) {
+                    continue;
+                }
+
+                $main_product_id = (int) filter_var(trim($row[0]), FILTER_SANITIZE_NUMBER_INT);
+                $subcon_id = (int) filter_var(trim($row[1]), FILTER_SANITIZE_NUMBER_INT);
+                $date = $row[2];
+                $expired_date = $row[3];
+                $note = $row[4];
+                $status = $row[5];
+
+                if (empty($main_product_id) && empty($subcon_id) && empty($date)) {
+                    continue;
+                }
+
+                if (empty($main_product_id)) {
+                    $errors[] = "Row {$rowNumber}: main_product is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($date)) {
+                    $errors[] = "Row {$rowNumber}: start date is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($subcon_id)) {
+                    $errors[] = "Row {$rowNumber}: subcon is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($expired_date)) {
+                    $errors[] = "Row {$rowNumber}: expired date is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                if (empty($status)) {
+                    $errors[] = "Row {$rowNumber}: status is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                $code = $this->generateCodeDocument(
+                    $this->mainBomModel->builder()
+                );
+
+                $data = [
+                    'main_product_id' => $main_product_id,
+                    'code'         => $code,
+                    'date'         => $date,
+                    'subcon_id'     => $subcon_id,
+                    'price'         => 0,
+                    'note'         => $note,
+                    'expired_date'  => $expired_date,
+                    'status'         => $status,
+                    'created_by'     => session()->get('user_id'),
+                ];
+
+                if ($this->mainBomModel->insert($data)) {
+                    $successCount++;
+                } else {
+                    $errors[] = "Row {$rowNumber}: Failed to import main bom";
+                    $errorCount++;
+                }
+            }
+
+            if ($successCount > 0) {
+                addLogHistory(session()->get('user_id'), 'IMPORT', 'main_boms');
+            }
+
+            $message = "Import completed: {$successCount} success, {$errorCount} failed";
+            
+            if ($errorCount > 0) {
+                session()->setFlashdata('import_errors', $errors);
+                return redirect()->to('/dashboard/main_bom')->with('warning', $message);
+            }
+
+            return redirect()->to('/dashboard/main_bom')->with('success', $message);
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Import failed: ' . $e->getMessage());
+        }
+    }
+
+    public function downloadTemplate()
+    {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $spreadsheet->getProperties()
+            ->setCreator("Subcon")
+            ->setTitle("Product Import Template")
+            ->setDescription("Template for importing products");
+
+        $headers = ['Main product', 'Subcon', 'Start date', 'Expired date', 'Note', 'Status'];
+        $sheet->fromArray($headers, null, 'A1');
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
+        ];
+        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+
+        $mainProducts = $this->mainProductModel->where('category','FG')->findAll();
+        $mainProductList = array_map(function($mainProduct) {
+            return $mainProduct['id'] . ' - ' . $mainProduct['code'];
+        }, $mainProducts);
+
+        $subcons = $this->subconModel->findAll();
+        $subconList = array_map(function($subcon) {
+            return $subcon['id'] . ' - ' . $subcon['name'];
+        }, $subcons);
+
+        $hiddenSheet = $spreadsheet->createSheet();
+        $hiddenSheet->setTitle('Data');
+        
+        $row = 1;
+        foreach ($mainProductList as $mainProduct) {
+            $hiddenSheet->setCellValue('A' . $row, $mainProduct);
+            $row++;
+        }
+        
+        $row = 1;
+        foreach ($subconList as $subcon) {
+            $hiddenSheet->setCellValue('B' . $row, $subcon);
+            $row++;
+        }
+
+        $hiddenSheet->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
+
+        $mainProductValidation = $sheet->getCell('A2')->getDataValidation();
+        $mainProductValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $mainProductValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $mainProductValidation->setAllowBlank(false);
+        $mainProductValidation->setShowInputMessage(true);
+        $mainProductValidation->setShowErrorMessage(true);
+        $mainProductValidation->setShowDropDown(true);
+        $mainProductValidation->setErrorTitle('Invalid mainProduct');
+        $mainProductValidation->setError('Please select a mainProduct from the list');
+        $mainProductValidation->setPromptTitle('Select mainProduct');
+        $mainProductValidation->setPrompt('Choose a mainProduct from the dropdown list');
+        $mainProductValidation->setFormula1('Data!$A$1:$A$' . count($mainProductList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('A' . $i)->setDataValidation(clone $mainProductValidation);
+        }
+
+        $subconValidation = $sheet->getCell('B2')->getDataValidation();
+        $subconValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $subconValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $subconValidation->setAllowBlank(false);
+        $subconValidation->setShowInputMessage(true);
+        $subconValidation->setShowErrorMessage(true);
+        $subconValidation->setShowDropDown(true);
+        $subconValidation->setErrorTitle('Invalid subcon');
+        $subconValidation->setError('Please select a subcon from the list');
+        $subconValidation->setPromptTitle('Select subcon');
+        $subconValidation->setPrompt('Choose a subcon from the dropdown list');
+        $subconValidation->setFormula1('Data!$B$1:$B$' . count($subconList));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('B' . $i)->setDataValidation(clone $subconValidation);
+        }
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->setCellValue('F' . $i, '1');
+        }
+
+        $exampleData = [
+            [$mainProducts[0]['id'].' - '.$mainProducts[0]['name'], $subcons[0]['id'].' - '.$subcons[0]['name'], '2026-01-01', '2026-01-20', 'Note 1', '1'],
+            [$mainProducts[0]['id'].' - '.$mainProducts[0]['name'], $subcons[0]['id'].' - '.$subcons[0]['name'], '2026-01-20', '2026-01-30', 'Note 2', '1'],
+        ];
+        $sheet->fromArray($exampleData, null, 'A2');
+
+        $sheet->getColumnDimension('A')->setWidth(20);
+        $sheet->getColumnDimension('B')->setWidth(30);
+        $sheet->getColumnDimension('C')->setWidth(20);
+        $sheet->getColumnDimension('D')->setWidth(20);
+        $sheet->getColumnDimension('E')->setWidth(20);
+        $sheet->getColumnDimension('F')->setWidth(20);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        $filename = 'main_bom_import_template_' . date('Y-m-d_His') . '.xlsx';
+
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment;filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
+
 }
