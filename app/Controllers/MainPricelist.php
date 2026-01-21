@@ -184,7 +184,6 @@ class MainPricelist extends BaseController
                 $subcon_id = (int) filter_var(trim($row[0]), FILTER_SANITIZE_NUMBER_INT);
                 $start_date = $row[1];
                 $end_date = $row[2];
-                $status = $row[3];
 
                 if (empty($subcon_id) && empty($start_date) && empty($end_date)) {
                     continue;
@@ -208,12 +207,6 @@ class MainPricelist extends BaseController
                     continue;
                 }
 
-                if (empty($status)) {
-                    $errors[] = "Row {$rowNumber}: status is required";
-                    $errorCount++;
-                    continue;
-                }
-
                 $code = $this->generateCodeDocument(
                     $this->mainPricelistModel->builder()
                 );
@@ -223,7 +216,7 @@ class MainPricelist extends BaseController
                     'subcon_id'         => $subcon_id,
                     'start_date'         => $start_date,
                     'end_date'         => $end_date,
-                    'status'         => $status,
+                    'status'         => 1,
                     'created_by'      => session()->get('user_id'),
                 ];
 
@@ -267,7 +260,6 @@ class MainPricelist extends BaseController
             'subcon_id',
             'start_date',
             'end_date',
-            'status',
         ];
 
         $sheet->fromArray($headers, null, 'A1');
@@ -277,7 +269,7 @@ class MainPricelist extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:C1')->applyFromArray($headerStyle);
 
         $subcons = $this->subconModel->findAll();
         $subconList = array_map(function($subcon) {
@@ -312,20 +304,15 @@ class MainPricelist extends BaseController
             $sheet->getCell('A' . $i)->setDataValidation(clone $subconValidation);
         }
 
-        for ($i = 2; $i <= 1000; $i++) {
-            $sheet->setCellValue('D' . $i, '1');
-        }
-
         $exampleData = [
-            [$subconList[0], '2026-01-01', '2026-01-20', '1'],
-            [$subconList[0], '2026-01-20', '2026-01-30', '2'],
+            [$subconList[0], '2026-01-01', '2026-01-20'],
+            [$subconList[0], '2026-01-20', '2026-01-30'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
-        $sheet->getColumnDimension('A')->setWidth(20);
-        $sheet->getColumnDimension('B')->setWidth(30);
+        $sheet->getColumnDimension('A')->setWidth(30);
+        $sheet->getColumnDimension('B')->setWidth(20);
         $sheet->getColumnDimension('C')->setWidth(20);
-        $sheet->getColumnDimension('D')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

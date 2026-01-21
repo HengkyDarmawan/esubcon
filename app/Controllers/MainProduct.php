@@ -175,7 +175,6 @@ class MainProduct extends BaseController
                 $unitId = (int) filter_var(trim($row[3]), FILTER_SANITIZE_NUMBER_INT);
                 $quantity = isset($row[4]) ? (is_numeric(trim($row[4])) ? (float)trim($row[4]) : 0) : 0;
                 $note = trim($row[5]);
-                $status = $row[5];
 
                 if (empty($code) && empty($name) && empty($category)) {
                     continue;
@@ -216,7 +215,7 @@ class MainProduct extends BaseController
                     'category' => $category,
                     'unit_id' => $unitId,
                     'quantity' => $quantity,
-                    'status' => $status,
+                    'status' => 1,
                     'note' => $note,
                     'created_by' => session()->get('user_id')
                 ];
@@ -257,7 +256,7 @@ class MainProduct extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Code', 'Name', 'Category', 'Unit ID (Optional)', 'Quantity (Optional)', 'Note','Status'];
+        $headers = ['Code', 'Name', 'Category', 'Unit ID (Optional)', 'Quantity (Optional)', 'Note'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -265,7 +264,7 @@ class MainProduct extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:G1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
 
         $units = $this->unitModel->findAll();
         $unitList = array_map(function($unit) {
@@ -324,13 +323,9 @@ class MainProduct extends BaseController
             $sheet->getCell('D' . $i)->setDataValidation(clone $unitValidation);
         }
 
-        for ($i = 2; $i <= 1000; $i++) {
-            $sheet->setCellValue('G' . $i, '1');
-        }
-
         $exampleData = [
-            ['PD-Kemeja', 'Product Example Kemeja', 'FG', $units[0]['id'].' - '.$units[0]['name'], '10', 'Note 1','1'],
-            ['PD-Rok', 'Product Example Rok', 'FG', $units[0]['id'].' - '.$units[0]['name'], '20', 'Note 2','1'],
+            ['PD-Kemeja', 'Product Example Kemeja', 'FG', $units[0]['id'].' - '.$units[0]['name'], '10', 'Note 1'],
+            ['PD-Rok', 'Product Example Rok', 'FG', $units[0]['id'].' - '.$units[0]['name'], '20', 'Note 2'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -340,7 +335,6 @@ class MainProduct extends BaseController
         $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(20);
         $sheet->getColumnDimension('F')->setWidth(20);
-        // $sheet->getColumnDimension('G')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

@@ -205,7 +205,6 @@ class MainBom extends BaseController
                 $date = $row[2];
                 $expired_date = $row[3];
                 $note = $row[4];
-                $status = $row[5];
 
                 if (empty($main_product_id) && empty($subcon_id) && empty($date)) {
                     continue;
@@ -235,12 +234,6 @@ class MainBom extends BaseController
                     continue;
                 }
 
-                if (empty($status)) {
-                    $errors[] = "Row {$rowNumber}: status is required";
-                    $errorCount++;
-                    continue;
-                }
-
                 $code = $this->generateCodeDocument(
                     $this->mainBomModel->builder()
                 );
@@ -253,7 +246,7 @@ class MainBom extends BaseController
                     'price'         => 0,
                     'note'         => $note,
                     'expired_date'  => $expired_date,
-                    'status'         => $status,
+                    'status'         => 1,
                     'created_by'     => session()->get('user_id'),
                 ];
 
@@ -293,7 +286,7 @@ class MainBom extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Main product', 'Subcon', 'Start date', 'Expired date', 'Note', 'Status'];
+        $headers = ['Main product', 'Subcon', 'Start date', 'Expired date', 'Note'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -301,7 +294,7 @@ class MainBom extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
 
         $mainProducts = $this->mainProductModel->where('category','FG')->findAll();
         $mainProductList = array_map(function($mainProduct) {
@@ -364,13 +357,9 @@ class MainBom extends BaseController
             $sheet->getCell('B' . $i)->setDataValidation(clone $subconValidation);
         }
 
-        for ($i = 2; $i <= 1000; $i++) {
-            $sheet->setCellValue('F' . $i, '1');
-        }
-
         $exampleData = [
-            [$mainProducts[0]['id'].' - '.$mainProducts[0]['name'], $subcons[0]['id'].' - '.$subcons[0]['name'], '2026-01-01', '2026-01-20', 'Note 1', '1'],
-            [$mainProducts[0]['id'].' - '.$mainProducts[0]['name'], $subcons[0]['id'].' - '.$subcons[0]['name'], '2026-01-20', '2026-01-30', 'Note 2', '1'],
+            [$mainProducts[0]['id'].' - '.$mainProducts[0]['name'], $subcons[0]['id'].' - '.$subcons[0]['name'], '2026-01-01', '2026-01-20', 'Note 1'],
+            [$mainProducts[0]['id'].' - '.$mainProducts[0]['name'], $subcons[0]['id'].' - '.$subcons[0]['name'], '2026-01-20', '2026-01-30', 'Note 2'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -379,7 +368,6 @@ class MainBom extends BaseController
         $sheet->getColumnDimension('C')->setWidth(20);
         $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(20);
-        $sheet->getColumnDimension('F')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

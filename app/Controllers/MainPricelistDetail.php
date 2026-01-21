@@ -40,16 +40,16 @@ class MainPricelistDetail extends BaseController
         $data = [
             'main_pricelist_id'         => $this->request->getPost('main_pricelist_id'),
             'main_product_id'         => $this->request->getPost('main_product_id'),
-            'compound_price'         => $this->request->getPost('compound_price') ? $this->request->getPost('compound_price') : 0,
-            'berat_bahan'         => $this->request->getPost('berat_bahan') ? $this->request->getPost('berat_bahan') : 0,
-            'harga_material'         => $this->request->getPost('harga_material') ? $this->request->getPost('harga_material') : 0,
-            'harga_proses'         => $this->request->getPost('harga_proses') ? $this->request->getPost('harga_proses') : 0,
-            'harga_check'         => $this->request->getPost('harga_check') ? $this->request->getPost('harga_check') : 0,
-            'harga_pack'         => $this->request->getPost('harga_pack') ? $this->request->getPost('harga_pack') : 0,
-            'harga_reject'         => $this->request->getPost('harga_reject') ? $this->request->getPost('harga_reject') : 0,
-            'harga_oh_cost'         => $this->request->getPost('harga_oh_cost') ? $this->request->getPost('harga_oh_cost') : 0,
-            'grand_total_price'         => $this->request->getPost('grand_total_price') ? $this->request->getPost('grand_total_price') : 0,
-            'total_price'         => $this->request->getPost('total_price') ? $this->request->getPost('total_price') : 0,
+            'compound_price'         => 0,
+            'berat_bahan'         => 0,
+            'harga_material'         => 0,
+            'harga_proses'         => 0,
+            'harga_check'         => 0,
+            'harga_pack'         => 0,
+            'harga_reject'         => 0,
+            'harga_oh_cost'         => 0,
+            'grand_total_price'         => 0,
+            'total_price'         => $this->request->getPost('total_price'),
             'status'         => $this->request->getPost('status'),
             'created_by'      => session()->get('user_id'),
         ];
@@ -83,16 +83,16 @@ class MainPricelistDetail extends BaseController
         $data = [
             'main_pricelist_id'         => $this->request->getPost('main_pricelist_id'),
             'main_product_id'         => $this->request->getPost('main_product_id'),
-            'compound_price'         => $this->request->getPost('compound_price') ? $this->request->getPost('compound_price') : 0,
-            'berat_bahan'         => $this->request->getPost('berat_bahan') ? $this->request->getPost('berat_bahan') : 0,
-            'harga_material'         => $this->request->getPost('harga_material') ? $this->request->getPost('harga_material') : 0,
-            'harga_proses'         => $this->request->getPost('harga_proses') ? $this->request->getPost('harga_proses') : 0,
-            'harga_check'         => $this->request->getPost('harga_check') ? $this->request->getPost('harga_check') : 0,
-            'harga_pack'         => $this->request->getPost('harga_pack') ? $this->request->getPost('harga_pack') : 0,
-            'harga_reject'         => $this->request->getPost('harga_reject') ? $this->request->getPost('harga_reject') : 0,
-            'harga_oh_cost'         => $this->request->getPost('harga_oh_cost') ? $this->request->getPost('harga_oh_cost') : 0,
-            'grand_total_price'         => $this->request->getPost('grand_total_price') ? $this->request->getPost('grand_total_price') : 0,
-            'total_price'         => $this->request->getPost('total_price') ? $this->request->getPost('total_price') : 0,
+            'compound_price'         => 0,
+            'berat_bahan'         => 0,
+            'harga_material'         => 0,
+            'harga_proses'         => 0,
+            'harga_check'         => 0,
+            'harga_pack'         => 0,
+            'harga_reject'         => 0,
+            'harga_oh_cost'         => 0,
+            'grand_total_price'         => 0,
+            'total_price'         => $this->request->getPost('total_price'),
             'status'         => $this->request->getPost('status'),
             'updated_by'      => session()->get('user_id'),
         ];
@@ -161,16 +161,16 @@ class MainPricelistDetail extends BaseController
                 $main_pricelist_id = (int) filter_var(trim($row[0]), FILTER_SANITIZE_NUMBER_INT);
                 $main_product_id = (int) filter_var(trim($row[1]), FILTER_SANITIZE_NUMBER_INT);
                 $total_price = $row[2];
-                $status = $row[3];
-                $compound_price = $row[4];
-                $berat_bahan = $row[5];
-                $harga_material = $row[6];
-                $harga_proses = $row[7];
-                $harga_check = $row[8];
-                $harga_pack = $row[9];
-                $harga_reject = $row[10];
-                $harga_oh_cost = $row[11];
-                $grand_total_price = $row[12];
+                // $status = $row[3];
+                // $compound_price = $row[4];
+                // $berat_bahan = $row[5];
+                // $harga_material = $row[6];
+                // $harga_proses = $row[7];
+                // $harga_check = $row[8];
+                // $harga_pack = $row[9];
+                // $harga_reject = $row[10];
+                // $harga_oh_cost = $row[11];
+                // $grand_total_price = $row[12];
 
                 if (empty($main_pricelist_id) && empty($main_product_id) && empty($total_price)) {
                     continue;
@@ -194,26 +194,20 @@ class MainPricelistDetail extends BaseController
                     continue;
                 }
 
-                if (empty($status)) {
-                    $errors[] = "Row {$rowNumber}: status is required";
-                    $errorCount++;
-                    continue;
-                }
-
                 $data = [
                     'main_pricelist_id' => $main_pricelist_id,
                     'main_product_id' => $main_product_id,
                     'total_price' => $total_price,
-                    'status' => $status,
-                    'compound_price' => $compound_price ? $compound_price : 0,
-                    'berat_bahan' => $berat_bahan ? $berat_bahan : 0,
-                    'harga_material' => $harga_material ? $harga_material : 0,
-                    'harga_proses' => $harga_proses ? $harga_proses : 0,
-                    'harga_check' => $harga_check ? $harga_check : 0,
-                    'harga_pack' => $harga_pack ? $harga_pack : 0,
-                    'harga_reject' => $harga_reject ? $harga_reject : 0,
-                    'harga_oh_cost' => $harga_oh_cost ? $harga_oh_cost : 0,
-                    'grand_total_price' => $grand_total_price ? $grand_total_price : 0,
+                    'status' => 1,
+                    'compound_price' => 0,
+                    'berat_bahan' => 0,
+                    'harga_material' => 0,
+                    'harga_proses' => 0,
+                    'harga_check' => 0,
+                    'harga_pack' => 0,
+                    'harga_reject' => 0,
+                    'harga_oh_cost' => 0,
+                    'grand_total_price' => 0,
                     'created_by' => session()->get('user_id'),
                 ];
 
@@ -257,16 +251,16 @@ class MainPricelistDetail extends BaseController
             'Main pricelist',
             'Main product',
             'Total price',
-            'Status',
-            'Compound price',
-            'Berat bahan',
-            'Harga material',
-            'Harga proses',
-            'Harga check',
-            'Harga pack',
-            'Harga reject',
-            'Harga oh cost',
-            'Grand total price',
+            // 'Status',
+            // 'Compound price',
+            // 'Berat bahan',
+            // 'Harga material',
+            // 'Harga proses',
+            // 'Harga check',
+            // 'Harga pack',
+            // 'Harga reject',
+            // 'Harga oh cost',
+            // 'Grand total price',
         ];
         $sheet->fromArray($headers, null, 'A1');
 
@@ -275,7 +269,7 @@ class MainPricelistDetail extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:M1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:C1')->applyFromArray($headerStyle);
 
         $mainPricelists = $this->mainPricelistModel->findAll();
         $mainPricelistList = array_map(function($mainPricelist) {
@@ -336,29 +330,25 @@ class MainPricelistDetail extends BaseController
             $sheet->getCell('B' . $i)->setDataValidation(clone $mainProductValidation);
         }
 
-        for ($i = 2; $i <= 1000; $i++) {
-            $sheet->setCellValue('D' . $i, '1');
-        }
-
         $exampleData = [
-            [$mainPricelistList[0], $mainProductList[0], '11', '1'],
-            [$mainPricelistList[0], $mainProductList[0], '22', '1'],
+            [$mainPricelistList[0], $mainProductList[0], '11'],
+            [$mainPricelistList[0], $mainProductList[0], '22'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
-        $sheet->getColumnDimension('A')->setWidth(20);
+        $sheet->getColumnDimension('A')->setWidth(30);
         $sheet->getColumnDimension('B')->setWidth(30);
         $sheet->getColumnDimension('C')->setWidth(20);
-        $sheet->getColumnDimension('D')->setWidth(20);
-        $sheet->getColumnDimension('E')->setWidth(20);
-        $sheet->getColumnDimension('F')->setWidth(20);
-        $sheet->getColumnDimension('G')->setWidth(20);
-        $sheet->getColumnDimension('H')->setWidth(20);
-        $sheet->getColumnDimension('I')->setWidth(20);
-        $sheet->getColumnDimension('J')->setWidth(20);
-        $sheet->getColumnDimension('K')->setWidth(20);
-        $sheet->getColumnDimension('L')->setWidth(20);
-        $sheet->getColumnDimension('M')->setWidth(20);
+        // $sheet->getColumnDimension('D')->setWidth(20);
+        // $sheet->getColumnDimension('E')->setWidth(20);
+        // $sheet->getColumnDimension('F')->setWidth(20);
+        // $sheet->getColumnDimension('G')->setWidth(20);
+        // $sheet->getColumnDimension('H')->setWidth(20);
+        // $sheet->getColumnDimension('I')->setWidth(20);
+        // $sheet->getColumnDimension('J')->setWidth(20);
+        // $sheet->getColumnDimension('K')->setWidth(20);
+        // $sheet->getColumnDimension('L')->setWidth(20);
+        // $sheet->getColumnDimension('M')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

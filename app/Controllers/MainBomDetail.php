@@ -167,7 +167,6 @@ class MainBomDetail extends BaseController
                 $unit_id = (int) filter_var(trim($row[2]), FILTER_SANITIZE_NUMBER_INT);
                 $name = $row[3];
                 $quantity = $row[4];
-                $status = $row[5];
 
                 if (empty($main_bom_id) && empty($main_product_id) && empty($unit_id)) {
                     continue;
@@ -203,12 +202,6 @@ class MainBomDetail extends BaseController
                     continue;
                 }
 
-                if (empty($status)) {
-                    $errors[] = "Row {$rowNumber}: status is required";
-                    $errorCount++;
-                    continue;
-                }
-
                 $data = [
                     'main_bom_id' => $main_bom_id,
                     'main_product_id' => $main_product_id,
@@ -216,7 +209,7 @@ class MainBomDetail extends BaseController
                     'name' => $name,
                     'quantity' => $quantity,
                     'price' => 0,
-                    'status' => $status,
+                    'status' => 1,
                     'created_by' => session()->get('user_id'),
                 ];
 
@@ -256,8 +249,7 @@ class MainBomDetail extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Main bom', 'Material', 'Unit', 'Code', 'Quantity', 'Status'
-        ];
+        $headers = ['Main bom', 'Material', 'Unit', 'Code', 'Quantity'];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -265,7 +257,7 @@ class MainBomDetail extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:E1')->applyFromArray($headerStyle);
 
         $mainBoms = $this->mainBomModel->findAll();
         $mainBomList = array_map(function($mainBom) {
@@ -353,13 +345,9 @@ class MainBomDetail extends BaseController
             $sheet->getCell('C' . $i)->setDataValidation(clone $unitValidation);
         }
 
-        for ($i = 2; $i <= 1000; $i++) {
-            $sheet->setCellValue('F' . $i, '1');
-        }
-
         $exampleData = [
-            [$mainBomList[0], $mainProductList[0], $unitList[0], 'Code-1', '11', '1'],
-            [$mainBomList[0], $mainProductList[0], $unitList[0], 'Code-2', '22', '1'],
+            [$mainBomList[0], $mainProductList[0], $unitList[0], 'Code-1', '11'],
+            [$mainBomList[0], $mainProductList[0], $unitList[0], 'Code-2', '22'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -368,7 +356,6 @@ class MainBomDetail extends BaseController
         $sheet->getColumnDimension('C')->setWidth(20);
         $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(20);
-        $sheet->getColumnDimension('F')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

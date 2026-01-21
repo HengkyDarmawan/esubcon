@@ -205,39 +205,39 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="compound_price">Compound price</label>
                             <input type="text" class="form-control" id="compound_price" name="compound_price">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="berat_bahan">Berat bahan</label>
                             <input type="text" class="form-control" id="berat_bahan" name="berat_bahan">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_material">Harga material</label>
                             <input type="text" class="form-control" id="harga_material" name="harga_material">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_proses">Harga proses</label>
                             <input type="text" class="form-control" id="harga_proses" name="harga_proses">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_check">Harga check</label>
                             <input type="text" class="form-control" id="harga_check" name="harga_check">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_pack">Harga pack</label>
                             <input type="text" class="form-control" id="harga_pack" name="harga_pack">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_reject">Harga reject</label>
                             <input type="text" class="form-control" id="harga_reject" name="harga_reject">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_oh_cost">Harga oh cost</label>
                             <input type="text" class="form-control" id="harga_oh_cost" name="harga_oh_cost">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="grand_total_price">Grand total price</label>
                             <input type="text" class="form-control" id="grand_total_price" name="grand_total_price">
                         </div>
@@ -285,39 +285,39 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="compound_price">Compound price</label>
                             <input type="text" class="form-control" id="edit_compound_price" name="compound_price">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="berat_bahan">Berat bahan</label>
                             <input type="text" class="form-control" id="edit_berat_bahan" name="berat_bahan">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_material">Harga material</label>
                             <input type="text" class="form-control" id="edit_harga_material" name="harga_material">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_proses">Harga proses</label>
                             <input type="text" class="form-control" id="edit_harga_proses" name="harga_proses">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_check">Harga check</label>
                             <input type="text" class="form-control" id="edit_harga_check" name="harga_check">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_pack">Harga pack</label>
                             <input type="text" class="form-control" id="edit_harga_pack" name="harga_pack">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_reject">Harga reject</label>
                             <input type="text" class="form-control" id="edit_harga_reject" name="harga_reject">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="harga_oh_cost">Harga oh cost</label>
                             <input type="text" class="form-control" id="edit_harga_oh_cost" name="harga_oh_cost">
                         </div>
-                        <div class="form-group">
+                        <div class="form-group d-none">
                             <label for="grand_total_price">Grand total price</label>
                             <input type="text" class="form-control" id="edit_grand_total_price" name="grand_total_price">
                         </div>
