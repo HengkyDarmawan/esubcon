@@ -225,7 +225,7 @@
                                 </select>
                             </div>
                             <div class="form-group col-sm-6">
-                                <label for="end_date">Start Date</label>
+                                <label for="end_date">End Date</label>
                                 <input type="date" class="form-control" id="end_date" name="end_date">
                             </div>
                         </div>
