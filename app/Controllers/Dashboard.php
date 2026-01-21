@@ -938,8 +938,9 @@ class Dashboard extends BaseController
         if ($category != null && $category != 'All') {
             $allData = $allData->where('main_products.category',$category);
         }
+
         if ($status != null && $status != 'All') {
-            $allData = $allData->where('main_products.status',$status);
+            $allData = $allData->where('main_products.status',$status == 'Active' ? '1' : '0');
         }
         
         $allData = $allData->orderBy('id', 'DESC')->findAll();
