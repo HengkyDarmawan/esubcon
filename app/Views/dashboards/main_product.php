@@ -240,7 +240,7 @@
                         </div>
                         <div class="form-group unit-add d-none">
                             <label for="unit_id">Unit</label>
-                            <select class="form-control selectpicker" data-live-search="true" id="unit_id" name="unit_id" required>
+                            <select class="form-control selectpicker" data-live-search="true" id="unit_id" name="unit_id">
                                 <option value="">Select Unit</option>
                                 <?php foreach ($units as $unit): ?>
                                     <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
@@ -300,7 +300,7 @@
                         </div>
                         <div class="form-group unit-edit d-none">
                             <label for="edit_unit_id">Unit</label>
-                            <select class="form-control selectpicker" id="edit_unit_id" name="unit_id" required data-live-search="true" >
+                            <select class="form-control selectpicker" id="edit_unit_id" name="unit_id" data-live-search="true" >
                                 <option value="">Select Unit</option>
                                 <?php foreach ($units as $unit): ?>
                                     <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
