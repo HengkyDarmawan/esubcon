@@ -54,7 +54,7 @@ class MainPricelist extends BaseController
         if ($insert) {
             $id_pricelist = $this->mainPricelistModel->where('id',$insert)->first()['id'];
             foreach ($this->request->getPost('main_product_id') as $key => $value) {
-                if ($this->request->getPost('code')[$key] != null) {
+                if ($this->request->getPost('main_product_id')[$key] != null) {
                     $data_detail = [
                         'main_pricelist_id' => $id_pricelist,
                         'main_product_id' => $this->request->getPost('main_product_id')[$key] ,
