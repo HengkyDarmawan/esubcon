@@ -118,6 +118,10 @@ class MainProduct extends BaseController
         $product_delete = $this->mainProductModel->update($id, [
             'status'=>'0'
         ]);
+
+        $this->mainPricelistDetailModel->builder()
+        ->where('main_product_id', $id)
+        ->update(['status' => '0']);
         
         if ($product_delete) {
             addLogHistory(session()->get('user_id'), 'DELETE', 'main_product');
