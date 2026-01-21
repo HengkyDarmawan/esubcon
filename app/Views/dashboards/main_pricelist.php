@@ -148,11 +148,11 @@
                                             <?php if (user_permission('mainpricelist.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="editProduct(
-                                                            <?= $product['id'] ?>, 
-                                                            '<?= $product['number'] ?>'
-                                                            '<?= $product['subcon_id'] ?>'
-                                                            '<?= $product['start_date'] ?>'
-                                                            '<?= $product['end_date'] ?>'
+                                                            <?= $product['id'] ?>,
+                                                            '<?= $product['number'] ?>',
+                                                            '<?= $product['subcon_id'] ?>',
+                                                            '<?= $product['start_date'] ?>',
+                                                            '<?= $product['end_date'] ?>',
                                                             '<?= $product['status'] ?>'
                                                         )" 
                                                         data-original-title="Edit Pricelist"
