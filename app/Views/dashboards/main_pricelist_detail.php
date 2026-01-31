@@ -533,5 +533,20 @@ $('#importProductModal').on('hidden.bs.modal', function () {
     $('#btnImport').prop('disabled', true).html('<i class="fa fa-upload"></i> Import');
     $('.selectpicker').selectpicker('refresh');
 });
+
+$(document).on('input', '[name="total_price"]', function () {
+    let val = $(this).val();
+
+    val = val.replace(/,/g, '.');
+    val = val.replace(/[^0-9.]/g, '');
+
+    const parts = val.split('.');
+    if (parts.length > 2) {
+        val = parts[0] + '.' + parts.slice(1).join('');
+    }
+
+    $(this).val(val);
+});
+
 </script>
 <?= $this->endSection() ?>

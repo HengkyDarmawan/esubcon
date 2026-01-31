@@ -18,8 +18,10 @@ class MainPricelistModel extends Model
         'start_date',
         'end_date',
         'status',
+        'created_at',
         'created_by',
-        'updated_by'
+        'updated_at',
+        'updated_by',
     ];
 
     protected bool $allowEmptyInserts = false;

@@ -59,6 +59,7 @@ $routes->group('dashboard', [
     $routes->get('product/(:any)/boms', 'Dashboard::productBoms/$1', ['as' => 'dashboard.product.boms', 'filter' => 'permission:products.process']);
 
     $routes->get('main_product', 'Dashboard::main_product', ['as' => 'dashboard.main_product', 'filter' => 'permission:mainproduct.view']);
+    $routes->get('main_product_detail/(:any)', 'Dashboard::main_product_detail/$1', ['filter' => 'permission:mainproduct.manage']);
     $routes->get('main_bom', 'Dashboard::main_bom', ['as' => 'dashboard.main_bom', 'filter' => 'permission:mainbom.view']);
     $routes->get('main_bom_detail/(:any)', 'Dashboard::main_bom_detail/$1', ['filter' => 'permission:mainbom.manage']);
     $routes->get('main_pricelist', 'Dashboard::main_pricelist', ['as' => 'dashboard.main_pricelist', 'filter' => 'permission:mainpricelist.view']);
@@ -232,6 +233,16 @@ $routes->group('main_product', ['filter' => 'auth'], function($routes) {
     
     $routes->post('import', 'MainProduct::import', ['as' => 'main_product.import', 'filter' => 'permission:mainproduct.import']);
     $routes->get('template', 'MainProduct::downloadTemplate', ['as' => 'main_product.template', 'filter' => 'permission:mainproduct.import']);
+});
+
+// Main Product Detail
+$routes->group('main_product_detail', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainProductDetail::create', ['as' => 'main_product_detail.create', 'filter' => 'permission:mainproduct.manage']);
+    $routes->post('update/(:num)', 'MainProductDetail::update/$1', ['as' => 'main_product_detail.update', 'filter' => 'permission:mainproduct.manage']);
+    $routes->get('delete/(:num)', 'MainProductDetail::delete/$1', ['as' => 'main_product_detail.delete', 'filter' => 'permission:mainproduct.manage']);
+    
+    $routes->post('import', 'MainProductDetail::import', ['as' => 'main_product_detail.import', 'filter' => 'permission:MainProduct.import']);
+    $routes->get('template', 'MainProductDetail::downloadTemplate', ['as' => 'main_product_detail.template', 'filter' => 'permission:MainProduct.import']);
 });
 
 // Main Bom

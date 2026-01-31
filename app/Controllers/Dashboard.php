@@ -27,6 +27,7 @@ use App\Models\UnitConversionModel;
 use App\Models\DeliveryProductModel;
 use App\Models\MenuCategoryDetailModel;
 use App\Models\MainProductModel;
+use App\Models\MainProductDetailModel;
 use App\Models\MainBomModel;
 use App\Models\MainBomDetailModel;
 use App\Models\MainPricelistModel;
@@ -62,6 +63,7 @@ class Dashboard extends BaseController
     protected $deliveryProductDetailModel;
     protected $returModel;
     protected $mainProductModel;
+    protected $mainProductDetailModel;
     protected $mainBomModel;
     protected $mainBomDetailModel;
     protected $mainPricelistModel;
@@ -94,6 +96,7 @@ class Dashboard extends BaseController
         $this->deliveryProductDetailModel = new DeliveryProductDetailModel();
         $this->returModel = new ReturModel();
         $this->mainProductModel = new MainProductModel();
+        $this->mainProductDetailModel = new MainProductDetailModel();
         $this->mainBomModel = new MainBomModel();
         $this->mainBomDetailModel = new MainBomDetailModel();
         $this->mainPricelistModel = new MainPricelistModel();
@@ -932,8 +935,25 @@ class Dashboard extends BaseController
         
         $title = '- Main Products';
         $allData = $this->mainProductModel
-            ->select('main_products.*, u.name as unit_name')
-            ->join('units u', 'u.id = main_products.unit_id', 'left');
+        ->select('
+            main_products.id,
+            main_products.code,
+            main_products.name,
+            main_products.category,
+            main_products.unit_id,
+            main_products.quantity,
+            main_products.note,
+            main_products.created_at,
+            main_products.created_by,
+            main_products.updated_at,
+            main_products.updated_by,
+            main_products.status,
+            u.name as unit_name,
+            COALESCE(SUM(mpd.quantity), 0) as total_qty
+        ')
+        ->join('units u', 'u.id = main_products.unit_id', 'left')
+        ->join('main_product_details mpd', 'mpd.main_product_id = main_products.id', 'left');
+
 
         if ($category != null && $category != 'All') {
             $allData = $allData->where('main_products.category',$category);
@@ -943,14 +963,58 @@ class Dashboard extends BaseController
             $allData = $allData->where('main_products.status',$status == 'Active' ? '1' : '0');
         }
         
-        $allData = $allData->orderBy('id', 'DESC')->findAll();
-        $products = $allData;
+        $products = $allData
+        ->groupBy('
+                main_products.id,
+                main_products.code,
+                main_products.name,
+                main_products.category,
+                main_products.unit_id,
+                main_products.quantity,
+                main_products.note,
+                main_products.created_at,
+                main_products.created_by,
+                main_products.updated_at,
+                main_products.updated_by,
+                main_products.status,
+            u.name
+        ')
+        ->orderBy('main_products.id', 'DESC')
+        ->findAll();
 
         $units = $this->unitModel
             ->orderBy('id', 'desc')
             ->findAll();
     
         return view('dashboards/main_product', compact('title', 'products', 'units'));
+    }
+
+    public function main_product_detail($id)
+    {
+        $subcon_id = $this->request->getGet('subcon_id') ?? null;
+        
+        $title = '- Main Product Detail';
+        $allData = $this->mainProductDetailModel
+            ->select('main_product_details.*, main_products.name as main_product_name, subcons.name as subcon_name')
+            ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
+            ->join('subcons', 'subcons.id = main_product_details.subcon_id', 'left')
+            ->where('main_product_details.main_product_id', $id);
+
+        if ($subcon_id != null && $subcon_id != 'All') {
+            $allData = $allData->where('main_product_details.subcon_id',$subcon_id);
+        }
+        
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_product_details = $allData;
+
+        $subcons = $this->subconModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_product = $this->mainProductModel
+            ->where('id', $id)
+            ->first();
+    
+        return view('dashboards/main_product_detail', compact('title', 'main_product_details', 'subcons', 'main_product'));
     }
 
     public function main_bom()

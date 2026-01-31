@@ -12,7 +12,19 @@ class MainProductModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['code','name','category','unit_id','quantity','note','create_at','created_by','updated_at','updated_by','status'];
+    protected $allowedFields    = [
+        'code',
+        'name',
+        'category',
+        'unit_id',
+        'quantity',
+        'note',
+        'created_at',
+        'created_by',
+        'updated_at',
+        'updated_by',
+        'status'
+    ];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

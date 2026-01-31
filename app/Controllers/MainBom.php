@@ -76,6 +76,7 @@ class MainBom extends BaseController
                         'name' => $this->request->getPost('name')[$key] ,
                         'quantity' => $this->request->getPost('quantity')[$key] ,
                         'unit_id' => $this->request->getPost('unit_id')[$key] ,
+                        'status' => $this->request->getPost('status'),
                     ];
                     $this->mainBomDetailModel->insert($data_detail);
                 }

@@ -149,7 +149,7 @@
                                     <?php else: ?>
                                         <td><?= esc($product['unit_name'] ?? '-') ?></td>
                                         <td>
-                                            <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
+                                            <span class="badge badge-primary rounded-pill"><?= number_format($product['total_qty'], 2, ',', '.') ?></span>
                                         </td>
                                     <?php endif ?>
                                     <td>
@@ -162,6 +162,11 @@
                                     <td><?= esc($product['note'] ?? '-') ?></td>
                                     <td>
                                         <div class="form-button-action">
+                                            <?php if (user_permission('mainproduct.manage')) { ?>
+                                                <a href="<?= base_url('dashboard/main_product_detail').'/'.$product['id'] ?>" class="btn btn-primary btn-sm m-auto" data-original-title="Detail Pricelist" title="Detail Pricelist">
+                                                    Detail
+                                                </a>
+                                            <?php } ?>
                                             <?php if (user_permission('mainproduct.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="editProduct(

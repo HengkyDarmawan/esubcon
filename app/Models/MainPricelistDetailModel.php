@@ -26,8 +26,10 @@ class MainPricelistDetailModel extends Model
         'total_price',
         'grand_total_price',
         'status',
+        'created_at',
         'created_by',
-        'updated_by'
+        'updated_at',
+        'updated_by',
     ];
 
     protected bool $allowEmptyInserts = false;

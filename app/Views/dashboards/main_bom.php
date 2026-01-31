@@ -160,7 +160,7 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('mainbom.edit')) { ?>
+                                            <?php if (user_permission('mainbom.manage')) { ?>
                                                 <a href="<?= base_url('dashboard/main_bom_detail').'/'.$product['id'] ?>" class="btn btn-primary btn-sm m-auto" data-original-title="Detail Bom" title="Detail Bom">
                                                     Detail
                                                 </a>
@@ -704,6 +704,21 @@ $(document).on('click', '.btn-add-row', function () {
 $(document).on('click','.btn-delete-row', function() {
     $(this).parent().parent().remove()
 });
+
+$(document).on('input', '[name="quantity[]"]', function () {
+    let val = $(this).val();
+
+    val = val.replace(/,/g, '.');
+    val = val.replace(/[^0-9.]/g, '');
+
+    const parts = val.split('.');
+    if (parts.length > 2) {
+        val = parts[0] + '.' + parts.slice(1).join('');
+    }
+
+    $(this).val(val);
+});
+
 
 </script>
 <?= $this->endSection() ?>

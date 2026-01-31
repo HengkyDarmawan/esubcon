@@ -140,7 +140,7 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('mainpricelist.edit')) { ?>
+                                            <?php if (user_permission('mainpricelist.manage')) { ?>
                                                 <a href="<?= base_url('dashboard/main_pricelist_detail').'/'.$product['id'] ?>" class="btn btn-primary btn-sm m-auto" data-original-title="Detail Pricelist" title="Detail Pricelist">
                                                     Detail
                                                 </a>
