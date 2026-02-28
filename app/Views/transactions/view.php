@@ -247,18 +247,18 @@ foreach ($transaction['details'] as $detail) {
                                 </div>
                                 <div class="card-body p-2">
                                     <table class="table table-sm mb-0">
-                                        <tr>
+                                        <!-- <tr>
                                             <td>Available Stock:</td>
                                             <td><strong><?= number_format($detail['qty_available'], 0).' '.$detail['product']['unit_name'] ?></strong></td>
-                                        </tr>
+                                        </tr> -->
                                         <tr>
                                             <td>Required Quantity:</td>
                                             <td><strong><?= number_format($detail['qty'], 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr>
-                                        <tr class="table-warning">
+                                        <!-- <tr class="table-warning">
                                             <td>Shortage:</td>
                                             <td><strong><?= number_format($main_shortage > 0 ? $main_shortage : 0, 0).' '.$detail['product']['unit_name'] ?></strong></td>
-                                        </tr>
+                                        </tr> -->
                                     </table>
                                 </div>
                             </div>
@@ -278,8 +278,8 @@ foreach ($transaction['details'] as $detail) {
                                                     <tr>
                                                         <th>Material</th>
                                                         <th class="text-center">Needed</th>
-                                                        <th class="text-center">Available</th>
-                                                        <th class="text-center">Shortage</th>
+                                                        <!-- <th class="text-center">Available</th> -->
+                                                        <!-- <th class="text-center">Shortage</th> -->
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -306,14 +306,14 @@ foreach ($transaction['details'] as $detail) {
                                                         <tr>
                                                             <td><?= esc($material['material_name']) ?></td>
                                                             <td class="text-center"><?= number_format($needed, 2).' '.$material['unit_name'] ?></td>
-                                                            <td class="text-center"><?= number_format($available_before, 2).' '.$material['unit_name'] ?></td>
-                                                            <td class="text-center">
+                                                            <!-- <td class="text-center"><?= number_format($available_before, 2).' '.$material['unit_name'] ?></td> -->
+                                                            <!-- <td class="text-center">
                                                                 <?php if ($shortage > 0): ?>
                                                                     <strong class="text-danger"><?= number_format($shortage, 2).' '.$material['unit_name'] ?></strong>
                                                                 <?php else: ?>
                                                                     <span class="text-success">-</span>
                                                                 <?php endif; ?>
-                                                            </td>
+                                                            </td> -->
                                                         </tr>
                                                     <?php endforeach; ?>
                                                 </tbody>

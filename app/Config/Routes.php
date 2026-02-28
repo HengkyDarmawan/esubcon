@@ -64,6 +64,8 @@ $routes->group('dashboard', [
     $routes->get('main_bom_detail/(:any)', 'Dashboard::main_bom_detail/$1', ['filter' => 'permission:mainbom.manage']);
     $routes->get('main_pricelist', 'Dashboard::main_pricelist', ['as' => 'dashboard.main_pricelist', 'filter' => 'permission:mainpricelist.view']);
     $routes->get('main_pricelist_detail/(:any)', 'Dashboard::main_pricelist_detail/$1', ['filter' => 'permission:mainpricelist.manage']);
+    $routes->get('main_pricelist_service', 'Dashboard::main_pricelist_service', ['as' => 'dashboard.main_pricelist_service', 'filter' => 'permission:mainpricelistservice.view']);
+    $routes->get('main_pricelist_service_detail/(:any)', 'Dashboard::main_pricelist_service_detail/$1', ['filter' => 'permission:mainpricelistservice.manage']);
 
     $routes->get('materials', 'Dashboard::materials', ['as' => 'dashboard.materials', 'filter' => 'permission:materials.view']);
     
@@ -72,16 +74,33 @@ $routes->group('dashboard', [
         'as' => 'transactions.reports',
         'filter' => 'permission:transactions.view'
     ]);
-
     $routes->get('transactions/get-deliveries/(:num)', 'Transaction::getDeliveries/$1', [
         'as' => 'transactions.getDeliveries',
         'filter' => 'permission:transactions.view'
     ]);
-
     $routes->get('transactions/get-delivery-invoice/(:num)', 'Transaction::getDeliveryInvoice/$1', [
         'as' => 'transactions.getDeliveryInvoice',
         'filter' => 'permission:transactions.view'
     ]); 
+
+    $routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
+        $routes->get('', 'TransactionMaterial::index', [
+            'as' => 'dashboard.transaction_material', 
+            'filter' => 'permission:transaction_material.view'
+        ]);
+        $routes->get('reports', 'TransactionMaterial::reports', [
+            'as' => 'transaction_material.reports',
+            'filter' => 'permission:transaction_material.view'
+        ]);
+        $routes->get('get-deliveries/(:num)', 'TransactionMaterial::getDeliveries/$1', [
+            'as' => 'transaction_material.getDeliveries',
+            'filter' => 'permission:transaction_material.view'
+        ]);
+        $routes->get('get-delivery-invoice/(:num)', 'TransactionMaterial::getDeliveryInvoice/$1', [
+            'as' => 'transaction_material.getDeliveryInvoice',
+            'filter' => 'permission:transaction_material.view'
+        ]); 
+    });
 
 
     $routes->get('checkups', 'Dashboard::checkups', ['as' => 'dashboard.checkups', 'filter' => 'permission:checkups.view']);
@@ -285,6 +304,26 @@ $routes->group('main_pricelist_detail', ['filter' => 'auth'], function($routes) 
     $routes->get('template', 'MainPricelistDetail::downloadTemplate', ['as' => 'main_pricelist_detail.template', 'filter' => 'permission:mainpricelist.import']);
 });
 
+// Main Pricelist Service
+$routes->group('main_pricelist_service', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainPricelistService::create', ['as' => 'main_pricelist_service.create', 'filter' => 'permission:mainpricelistservice.create']);
+    $routes->post('update/(:num)', 'MainPricelistService::update/$1', ['as' => 'main_pricelist_service.update', 'filter' => 'permission:mainpricelistservice.edit']);
+    $routes->get('delete/(:num)', 'MainPricelistService::delete/$1', ['as' => 'main_pricelist_service.delete', 'filter' => 'permission:mainpricelistservice.delete']);
+    
+    $routes->post('import', 'MainPricelistService::import', ['as' => 'main_pricelist_service.import', 'filter' => 'permission:mainpricelistservice.import']);
+    $routes->get('template', 'MainPricelistService::downloadTemplate', ['as' => 'main_pricelist_service.template', 'filter' => 'permission:mainpricelistservice.import']);
+});
+
+// Main Pricelist Detail
+$routes->group('main_pricelist_service_detail', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MainPricelistDetail::create', ['as' => 'main_pricelist_service_detail.create', 'filter' => 'permission:mainpricelistservice.manage']);
+    $routes->post('update/(:num)', 'MainPricelistServiceDetail::update/$1', ['as' => 'main_pricelist_service_detail.update', 'filter' => 'permission:mainpricelistservice.manage']);
+    $routes->get('delete/(:num)', 'MainPricelistServiceDetail::delete/$1', ['as' => 'main_pricelist_service_detail.delete', 'filter' => 'permission:mainpricelistservice.manage']);
+    
+    $routes->post('import', 'MainPricelistServiceDetail::import', ['as' => 'main_pricelist_service_detail.import', 'filter' => 'permission:mainpricelistservice.import']);
+    $routes->get('template', 'MainPricelistServiceDetail::downloadTemplate', ['as' => 'main_pricelist_service_detail.template', 'filter' => 'permission:mainpricelistservice.import']);
+});
+
 // Material
 $routes->group('material', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Material::create', ['as' => 'materials.create', 'filter' => 'permission:materials.create']);
@@ -391,6 +430,73 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
     $routes->post('finished/(:num)', 'Transaction::material_finished/$1', [
         'as' => 'transactions.material_finished',
         'filter' => 'permission:transactions.material'
+    ]);
+});
+
+// Transaction Material
+$routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
+    $routes->get('view/(:num)', 'TransactionMaterial::view/$1', [
+        'as' => 'transaction_material.view',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->post('preview', 'TransactionMaterial::preview', [
+        'as' => 'transaction_material.preview',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->get('edit/(:num)', 'TransactionMaterial::edit/$1', [
+        'as' => 'transaction_material.edit',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->post('create', 'TransactionMaterial::create', [
+        'as' => 'transaction_material.create',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->post('update/(:num)', 'TransactionMaterial::update/$1', [
+        'as' => 'transaction_material.update',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->get('delete/(:num)', 'TransactionMaterial::delete/$1', [
+        'as' => 'transaction_material.delete',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->post('update-status/(:num)', 'TransactionMaterial::updateStatus/$1', [
+        'as' => 'transaction_material.updateStatus',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->post('import', 'TransactionMaterial::import', [
+        'as' => 'transaction_material.import',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->post('save', 'TransactionMaterial::save', [
+        'as' => 'transaction_material.save',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->get('cancel/(:num)', 'TransactionMaterial::cancel/$1', [
+        'as' => 'transaction_material.cancel',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->get('cancel-import', 'TransactionMaterial::cancelImport', [
+        'as' => 'transaction_material.cancelImport',
+        'filter' => 'permission:transaction_material.view'
+    ]);
+    $routes->get('download-template', 'TransactionMaterial::downloadTemplate', [
+        'as' => 'transaction_material.downloadTemplate'
+    ]);
+    $routes->get('material/(:num)', 'TransactionMaterial::material/$1', [
+        'as' => 'transaction_material.material',
+        'filter' => 'permission:transaction_material.material'
+    ]);
+    $routes->post('save/(:num)', 'TransactionMaterial::material_save/$1', [
+        'as' => 'transaction_material.material_save',
+        'filter' => 'permission:transaction_material.material'
+    ]);
+    $routes->post('approve/(:num)', 'TransactionMaterial::material_approve/$1', [
+        'as' => 'transaction_material.material_approve',
+        'filter' => 'permission:transaction_material.material'
+    ]);
+    $routes->post('finished/(:num)', 'TransactionMaterial::material_finished/$1', [
+        'as' => 'transaction_material.material_finished',
+        'filter' => 'permission:transaction_material.material'
     ]);
 });
 

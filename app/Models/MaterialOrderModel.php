@@ -104,18 +104,24 @@ class MaterialOrderModel extends Model
             mod.notes_received,
             materials.name as material_name,
             materials.code as material_code,
-            products.name as product_name,
-            products.code as product_code,
+            p.name as product_name,
+            p.code as product_code,
             units.name as unit_name,
-            COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
+            COALESCE(material_transactions.price, prd.total_price, 0) as grand_total_price_per_pcs,
             material_transactions.price2,
             users.username
         ")
         ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
         ->join('users', 'users.id = material_orders.created_by')
-        ->join('products', 'products.id = mod.product_id')
-        ->join('pricelists', "pricelists.material_id = mod.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
-        ->join('units', 'units.id = products.unit_id')
+        // ->join('products', 'products.id = mod.material_id')
+        // ->join('pricelists', "pricelists.material_id = mod.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
+
+        ->join('main_product_details pd', 'pd.id = mod.material_id')
+        ->join('main_products p', 'p.id = pd.main_product_id')
+        ->join('main_pricelist_details prd', "prd.main_product_id = mod.material_id", 'left')
+        ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
+
+        ->join('units', 'units.id = p.unit_id')
         ->join('materials', 'materials.id = mod.material_id')
         ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')
         ->where('purchase_order_id', $purchaseOrderId)

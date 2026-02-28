@@ -17,7 +17,6 @@ class MainProductModel extends Model
         'name',
         'category',
         'unit_id',
-        'quantity',
         'note',
         'created_at',
         'created_by',

@@ -17,6 +17,14 @@ use App\Models\MaterialOrderDetailModel;
 use App\Models\MaterialTransactionModel;
 use App\Models\ProductTransactionModel;
 use App\Models\PricelistModel;
+
+use App\Models\MainProductModel;
+use App\Models\MainProductDetailModel;
+use App\Models\MainPricelistModel;
+use App\Models\MainPricelistDetailModel;
+use App\Models\MainBomModel;
+use App\Models\MainBomDetailModel;
+
 use CodeIgniter\HTTP\ResponseInterface;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -39,6 +47,13 @@ class Transaction extends BaseController
     protected $materialTransactionModel;
     protected $productTransactionModel;
     protected $pricelistModel;
+    
+    protected $mainProductModel;
+    protected $mainProductDetailModel;
+    protected $mainPricelistModel;
+    protected $mainPricelistDetailModel;
+    protected $mainBomModel;
+    protected $mainBomDetailModel;
 
     public function __construct()
     {
@@ -57,6 +72,13 @@ class Transaction extends BaseController
         $this->materialTransactionModel = new MaterialTransactionModel();
         $this->productTransactionModel = new ProductTransactionModel();
         $this->pricelistModel = new PricelistModel();
+        
+        $this->mainProductModel = new MainProductModel();
+        $this->mainProductDetailModel = new MainProductDetailModel();
+        $this->mainPricelistModel = new MainPricelistModel();
+        $this->mainPricelistDetailModel = new MainPricelistDetailModel();
+        $this->mainBomModel = new MainBomModel();
+        $this->mainBomDetailModel = new MainBomDetailModel();
     }
 
     public function index()
@@ -322,11 +344,11 @@ class Transaction extends BaseController
                 }
 
                 // $subcon = $this->subconModel->where('name',$header['vendor'])->first();
-                $product = $this->productModel->select('products.*, units.name as unit_name')
-                ->join('units', 'units.id = products.unit_id', 'left')
-                ->join('subcons', 'subcons.id = products.subcon_id', 'left')
-                ->where('products.code', trim($row[1]))
-                ->where('subcons.main', 0)
+                $product = $this->mainProductModel->select('main_products.*, units.name as unit_name')
+                ->join('units', 'units.id = main_products.unit_id', 'left')
+                // ->join('subcons', 'subcons.id = main_products.subcon_id', 'left')
+                ->where('main_products.code', trim($row[1]))
+                // ->where('subcons.main', 0)
                 ->first();
 
                 // return [
@@ -337,11 +359,19 @@ class Transaction extends BaseController
 
                 $boms = [];
                 if($product){
-                    $boms = $this->bomModel->select('boms.*, materials.name as material_name, materials.code as material_code, units.name as unit_name, materials.quantity as material_quantity_real,materials.qty_temporary')
-                        ->join('materials', 'materials.id = boms.material_id')
-                        ->join('units', 'units.id = materials.unit_id', 'left')
-                        ->where('boms.product_id', $product['id'])
-                        ->orderBy('materials.name', 'ASC')
+                    $boms = $this->mainBomDetailModel->select("
+                            main_bom_details.*, 
+                            main_products.name as material_name, 
+                            main_products.code as material_code, 
+                            units.name as unit_name, 
+                            main_product_details.quantity as material_quantity_real, 
+                            main_product_details.qty_temporary
+                        ")
+                        ->join('main_product_details', 'main_product_details.id = main_bom_details.main_product_id')
+                        ->join('main_products', 'main_products.id = main_product_details.main_product_id')
+                        ->join('units', 'units.id = main_products.unit_id', 'left')
+                        ->where('main_bom_details.main_product_id', $product['id'])
+                        ->orderBy('main_products.name', 'ASC')
                         ->findAll();
                 }
 
@@ -529,10 +559,10 @@ class Transaction extends BaseController
                     throw new \Exception("Product ".$detail['product']['code']." - ".$detail['product']['name']." Pricelist Expired");
                 }
             
-                $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
+                $product = $this->mainProductDetailModel->where('id',$detail['product']['id'])->get()->getFirstRow();
                 $quantity = $product->qty_temporary + $shortage;
                 
-                $this->productModel->update($detail['product']['id'],[
+                $this->mainProductDetailModel->update($detail['product']['id'],[
                     'qty_temporary' => $quantity
                 ]);
                 $this->productTransactionModel->insert([
@@ -560,7 +590,7 @@ class Transaction extends BaseController
                     }
                     $globalStock[$index_bom] = $available_after;
 
-                    $material2 = $this->materialModel->where('id',$material['material_id'])->get()->getFirstRow();
+                    $material2 = $this->mainProductDetailModel->where('id',$material['material_id'])->get()->getFirstRow();
 
                     $qty_temporary = 0;
                     if ($shortage > 0) {
@@ -571,7 +601,7 @@ class Transaction extends BaseController
 
                     $quantity = $material2->qty_temporary + $qty_temporary;
                     
-                    $this->materialModel->update($material['material_id'],[
+                    $this->mainProductDetailModel->update($material['material_id'],[
                         'qty_temporary' => $quantity
                     ]);
                     $this->materialTransactionModel->insert([

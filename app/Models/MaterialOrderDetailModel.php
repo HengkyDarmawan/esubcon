@@ -56,12 +56,25 @@ class MaterialOrderDetailModel extends Model
     
     public function getDetailsByOrderId($orderId)
     {
-        return $this->select('material_order_details.*, materials.name as material_name, materials.code as material_code, units.name as unit, products.name as product_name, products.code as product_code')
-                   ->join('materials', 'materials.id = material_order_details.material_id')
-                   ->join('units', 'units.id = materials.unit_id', 'left')
-                   ->join('products', 'products.id = material_order_details.product_id', 'left')
+        return $this->select("
+                        material_order_details.*, 
+                        p1.name as material_name, 
+                        p1.code as material_code, 
+                        units.name as unit, 
+                        p2.name as product_name, 
+                        p2.code as product_code")
+
+                   // ->join('materials', 'materials.id = material_order_details.material_id')
+                   // ->join('products', 'products.id = material_order_details.product_id', 'left')
+
+                   ->join('main_product_details pd1', 'pd1.id = material_order_details.material_id')
+                   ->join('main_products p1', 'p1.id = pd1.main_product_id')
+                   ->join('main_product_details pd2', 'pd2.id = material_order_details.product_id')
+                   ->join('main_products p2', 'p2.id = pd2.main_product_id')
+
+                   ->join('units', 'units.id = p1.unit_id', 'left')
                    ->where('material_order_id', $orderId)
-                    ->orderBy('materials.id', 'ASC')
+                    ->orderBy('p1.id', 'ASC')
                    ->findAll();
     }
     

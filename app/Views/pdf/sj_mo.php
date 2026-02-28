@@ -36,7 +36,7 @@
       </td>
       <td width="40%" align="right" valign="top">
         <div style="font-size:16px; font-weight:bold;">SURAT JALAN</div>
-        <div style="font-size:12px;">No : <b><?= $transaction_no['sj'] ?></b></div>
+        <div style="font-size:12px;">No : <b><?= $transaction_no['sji'] ?></b></div>
         <div style="font-size:12px;">Tanggal: <?= esc($tanggal ?? date('Y-m-d')) ?></div>
         <div style="font-size:12px;">Ref: <?= esc($ref ?? '-') ?></div>
       </td>

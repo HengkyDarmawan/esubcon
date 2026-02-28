@@ -85,7 +85,7 @@
 <table class="info-table">
   <tr>
     <td><strong>BOB/PR No.</strong> : <?= $transaction_no['bob'] ?></td>
-    <td><strong>No.</strong> : <?= $transaction_no['no'] ?></td>
+    <td><strong>No.</strong> : <?= $transaction_no['grs'] ?></td>
   </tr>
   <tr>
     <td><strong>PO No.</strong> : <?= $transaction_no['po'] ?></td>

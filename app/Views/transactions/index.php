@@ -205,11 +205,11 @@
 
                                             <?php endif ?>
 
-                                            <a href="<?= route('transactions.material', $transaction['id']) ?>" 
+                                            <!-- <a href="<?= route('transactions.material', $transaction['id']) ?>" 
                                                class="btn m-1 btn-info btn-sm" 
                                                data-original-title="View Transaction">
                                                 <i class="fa fa-box"></i> Material Order
-                                            </a>
+                                            </a> -->
                                         </div>
                                         <div class="form-button-action">
                                             <?php if (user_permission('transactions.create')) {

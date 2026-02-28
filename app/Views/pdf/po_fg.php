@@ -91,7 +91,7 @@
 </div>
 <center class="font-weight-bold">
   <b>
-        No. : <?= $transaction_no['no'] ?><br>
+        No. : <?= $transaction_no['poi'] ?><br>
         Tanggal/Date : <?= date("d/m/Y",strtotime($transaction['created_at'])) ?>
         <br>
   </b>
@@ -126,8 +126,8 @@
                 <td class="center"><?= esc($row['product']['unit_name'] ?? '-') ?></td>
                 <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
                 <td class="center"><?= date("t/m/Y",strtotime($tanggal)) ?></td>
-                <td class="left"><?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
-                <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
+                <td class="left">Rp <?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
         <?php endforeach; ?>
         <?php if (false): ?>
@@ -142,8 +142,8 @@
                     <td class="center"><?= esc($row['material']['unit_name'] ?? '-') ?></td>
                     <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
                     <td class="center"><?= date("d/m/Y",strtotime($tanggal)) ?></td>
-                    <td class="left"><?= number_format($row['material']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
-                    <td class="left"><?= number_format($total_qty, 0, ',', '.') ?></td>
+                    <td class="left">Rp <?= number_format($row['material']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                    <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
                 </tr>
             <?php endforeach; ?>
         <?php endif ?>
@@ -160,7 +160,7 @@
             Total Harga/Total Price Before Tax
         </td>
         <td class="right">
-            <?= number_format($grand_total_qty, 0, ',', '.') ?>
+            Rp <?= number_format($grand_total_qty, 0, ',', '.') ?>
         </td>
     </tr>
 </table>

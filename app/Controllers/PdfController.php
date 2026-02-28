@@ -28,107 +28,63 @@ class PdfController extends BaseController
     }
 
     public function getNumber($id, $column){
-        $no = "-";
-        $data_no = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_no as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $no = "NO".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $po = "-";
-        $data_po = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_po as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $po = "PO".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $so = "-";
-        $data_so = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_so as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $so = "SO".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $pr = "-";
-        $data_pr = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_pr as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $pr = "PR".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $bob = "-";
-        $data_bob = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_bob as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $bob = "BOB".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $sj = "-";
-        $data_sj = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_sj as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $sj = "SJ".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $sjlc = "-";
-        $data_sjlc = $this->transactionModel->where('status_cancel',0)->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_sjlc as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $sjlc = "SJLC".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        return [
-            'no' => $no,
-            'po' => $po,
-            'so' => $so,
-            'pr' => $pr,
-            'bob' => $bob,
-            'sj' => $sj,
-            'sjlc' => $sjlc,
+        $result = [
+            'no'   => '-',
+            'po'   => '-',
+            'so'   => '-',
+            'pr'   => '-',
+            'bob'  => '-',
+            'sj'   => '-',
+            'sjlc' => '-',
+            'pos'  => '-',
+            'sji'  => '-',
+            'grs'  => '-',
+            'poi'  => '-',
+            'sjs'  => '-',
+            'gri'  => '-',
         ];
+
+        $prefix = [
+            'no'   => 'NO',
+            'po'   => 'PO',
+            'so'   => 'SO',
+            'pr'   => 'PR',
+            'bob'  => 'BOB',
+            'sj'   => 'SJ',
+            'sjlc' => 'SJLC',
+            'pos'  => 'POS',
+            'sji'  => 'SJI',
+            'grs'  => 'GRS',
+            'poi'  => 'POI',
+            'sjs'  => 'SJS',
+            'gri'  => 'GRI',
+        ];
+
+        $data = $this->transactionModel
+            ->where('status_cancel', 0)
+            ->where('EXTRACT(YEAR FROM '.$column.')', date('Y'), false)
+            ->get()
+            ->getResultArray();
+
+        foreach ($data as $i => $value) {
+            if ($value['id'] == $id) {
+
+                $date = strtotime($value[$column]);
+
+                $ymd = date('Ymd', $date);
+                $urutan = str_pad($i + 1, 3, '0', STR_PAD_LEFT);
+
+                foreach ($prefix as $key => $code) {
+                    $result[$key] = $code . $ymd . $urutan;
+                }
+
+                break;
+            }
+        }
+
+        return $result;
     }
+
 
     public function getNumberDelivery($id, $column){
         $no = "-";
@@ -399,7 +355,7 @@ class PdfController extends BaseController
             'company_name' => 'PT Subcon',
             'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat' => $transaction['code'],
-            'tanggal' => $transaction['date'],
+            'tanggal' => explode(' - ',$transaction['date']) ? explode(' - ',$transaction['date'])[1] : '',
             'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
             'transaction' => $transaction,

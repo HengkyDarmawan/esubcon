@@ -26,6 +26,7 @@ class TransactionDetail extends Model
         'product_name',
         'detail',
         'qty_available',
+        'straight_cut',
     ];
 
     // Dates
@@ -60,12 +61,14 @@ class TransactionDetail extends Model
                     ->select('pod.*, 
                              p.name as product_name,
                              p.code as product_code,
-                             COALESCE(pr.price, 0) as product_price,
+                             COALESCE(prd.total_price, 0) as product_price,
                              u.name as product_unit,
                              u.name as unit_name,
-                             (pod.quantity * pr.price) as line_total')
-                   ->join('products p', 'p.id = pod.product_id')
-                   ->join('pricelists pr', "pr.product_id = p.id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
+                             (pod.quantity * prd.total_price) as line_total')
+                   ->join('main_product_details pd', 'pd.id = pod.product_id')
+                   ->join('main_products p', 'p.id = pd.main_product_id')
+                   ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
+                   ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
                    ->join('units u', 'u.id = p.unit_id', 'left')
                    ->where('pod.purchase_order_id', $purchaseOrderId)
                    ->orderBy('pod.id', 'ASC')

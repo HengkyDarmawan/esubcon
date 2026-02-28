@@ -34,6 +34,7 @@ class Transactions extends Model
         'confirm_po_material_subcon_at',
         'confirm_po_material_irc_at',
         'finished_irc_at',
+        'transaction_material',
     ];
 
     // Dates
@@ -86,46 +87,54 @@ class Transactions extends Model
 
         foreach ($data['details'] as $no => $value) {
             $today = date("Y-m-d");
-            $product = $this->db->table('products')->select("
-                products.*, 
-                products.quantity as products_quantity,
+            $product = $this->db->table('main_product_details')->select("
+                main_product_details.*, 
+                main_products.*, 
+                main_product_details.quantity as products_quantity,
                 units.name as unit_name, 
-                COALESCE(product_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
-                COALESCE(product_transactions.quantity, products.quantity, 0) as quantity,
-                products.qty_temporary,
-                pricelists.code as pricelists_code
+                COALESCE(product_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
+                COALESCE(product_transactions.quantity, main_product_details.quantity, 0) as quantity,
+                main_product_details.qty_temporary,
+                main_pricelists.number as pricelists_code
             ")
-            ->join('units', 'units.id = products.unit_id', 'left')
-            ->join('pricelists', "pricelists.product_id = products.id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
-            ->join('product_transactions', 'products.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
-            ->where('products.id', $value['product_id'])
+            ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
+            ->join('units', 'units.id = main_products.unit_id', 'left')
+            ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_product_details.id", 'left')
+            ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
+            ->join('product_transactions', 'main_product_details.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
+            ->where('main_product_details.id', $value['product_id'])
             ->get()->getFirstRow('array');
 
             $boms = [];
             if ($product) {
-                $boms = $this->db->table('boms')
+                $boms = $this->db->table('main_bom_details')
                     ->select("
-                        boms.*, 
-                        materials.id as material_id, 
-                        materials.name as material_name, 
-                        materials.code as material_code, 
+                        main_bom_details.*, 
+                        main_product_details.id as material_id, 
+                        main_products.name as material_name, 
+                        main_products.code as material_code, 
                         units.name as unit_name, 
-                        COALESCE(material_transactions.quantity, materials.quantity, 0) as material_quantity_real,
-                        COALESCE(material_transactions.price, pricelists.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
-                        COALESCE(material_transactions.bom_quantity, boms.material_quantity, 0) AS material_quantity,
-                        pricelists.code as pricelists_code,
-                        materials.qty_temporary,
-                        materials.quantity as materials_quantity,
+                        COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
+                        COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
+                        COALESCE(material_transactions.bom_quantity, main_bom_details.quantity, 0) AS material_quantity,
+                        main_pricelists.number as pricelists_code,
+                        main_product_details.qty_temporary,
+                        main_product_details.quantity as materials_quantity,
                         material_transactions.price2,
-                        products.code as product_code
+                        mp2.code as product_code
                     ")
-                    ->join('materials', 'materials.id = boms.material_id ')
-                    ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
-                    ->join('units', 'units.id = materials.unit_id', 'left')
-                    ->join('pricelists', "pricelists.material_id = boms.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
-                    ->join('products', 'products.id = boms.product_id', 'left')
-                    ->where('boms.product_id', $product['id'])
-                    ->orderBy('boms.id', 'ASC')
+                    ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id ')
+                    ->join('main_product_details', 'main_product_details.id = main_bom_details.main_product_id ')
+                    ->join('main_products', 'main_products.id = main_product_details.main_product_id ')
+                    ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
+                    ->join('units', 'units.id = main_products.unit_id', 'left')
+                    ->join('main_pricelist_details', "main_pricelist_details.material_id = main_bom_details.main_product_id", 'left')
+                    ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
+                    // ->join('products', 'products.id = main_boms.main_product_id', 'left')
+                    ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id ')
+                    ->join('main_products mp2', 'mp2.id = mpd2.main_product_id ')
+                    ->where('main_boms.main_product_id', $product['id'])
+                    ->orderBy('main_bom_details.id', 'ASC')
                     ->get()
                     ->getResultArray();
             }

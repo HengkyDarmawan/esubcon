@@ -55,8 +55,14 @@ class PurchaseOrderDetail extends Model
                              u.name as product_unit,
                              u.name as unit_name,
                              (pod.quantity * pr.price) as line_total')
-                   ->join('products p', 'p.id = pod.product_id')
-                   ->join('pricelists pr', 'pr.id = p.pricelist_id')
+                   // ->join('products p', 'p.id = pod.product_id')
+                   // ->join('pricelists pr', 'pr.id = p.pricelist_id')
+
+                   ->join('main_product_details pd', 'pd.id = pod.product_id')
+                   ->join('main_products p', 'p.id = pd.main_product_id')
+                   ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
+                   ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id", 'left')
+                   
                    ->join('units u', 'u.id = p.unit_id', 'left')
                    ->where('pod.purchase_order_id', $purchaseOrderId)
                    ->orderBy('pod.id', 'ASC')
@@ -68,15 +74,22 @@ class PurchaseOrderDetail extends Model
         return $this->select('pod.*, 
                              p.name as product_name,
                              p.code as product_code,
-                             pr.price as product_price,
+                             prd.total_price as product_price,
                              u.name as product_unit,
                              u.name as unit_name,
                              po.po_number,
                              po.po_date,
                              po.status as po_status,
-                             (pod.quantity * pr.price) as line_total')
-                   ->join('products p', 'p.id = pod.product_id')
-                   ->join('pricelists pr', 'pr.id = p.pricelist_id')
+                             (pod.quantity * prd.total_price) as line_total')
+
+                   // ->join('products p', 'p.id = pod.product_id')
+                   // ->join('pricelists pr', 'pr.id = p.pricelist_id')
+
+                   ->join('main_product_details pd', 'pd.id = pod.product_id')
+                   ->join('main_products p', 'p.id = pd.main_product_id')
+                   ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
+                   ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id", 'left')
+
                    ->join('units u', 'u.id = p.unit_id', 'left')
                    ->join('purchase_orders po', 'po.id = pod.purchase_order_id')
                    ->where('pod.id', $id)
@@ -103,7 +116,9 @@ class PurchaseOrderDetail extends Model
                                 po.po_number,
                                 p.name as product_name')
                        ->join('purchase_orders po', 'po.id = pod.purchase_order_id')
-                       ->join('products p', 'p.id = pod.product_id')
+                       // ->join('products p', 'p.id = pod.product_id')
+                       ->join('main_product_details pd', 'pd.id = pod.product_id')
+                       ->join('main_products p', 'p.id = pd.main_product_id')
                        ->where('pod.delivery_schedule IS NOT NULL');
         
         if ($startDate && $endDate) {
@@ -124,7 +139,9 @@ class PurchaseOrderDetail extends Model
                              p.code as product_code,
                              po.po_number,
                              po.po_date')
-                   ->join('products p', 'p.id = pod.product_id')
+                   // ->join('products p', 'p.id = pod.product_id')
+                   ->join('main_product_details pd', 'pd.id = pod.product_id')
+                   ->join('main_products p', 'p.id = pd.main_product_id')
                    ->join('purchase_orders po', 'po.id = pod.purchase_order_id')
                    ->where('pod.status', 'pending')
                    ->where('pod.delivery_schedule <=', date('Y-m-d'))

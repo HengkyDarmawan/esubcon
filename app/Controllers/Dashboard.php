@@ -32,6 +32,8 @@ use App\Models\MainBomModel;
 use App\Models\MainBomDetailModel;
 use App\Models\MainPricelistModel;
 use App\Models\MainPricelistDetailModel;
+use App\Models\MainPricelistServiceModel;
+use App\Models\MainPricelistServiceDetailModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\DeliveryProductDetailModel;
@@ -68,6 +70,8 @@ class Dashboard extends BaseController
     protected $mainBomDetailModel;
     protected $mainPricelistModel;
     protected $mainPricelistDetailModel;
+    protected $mainPricelistServiceModel;
+    protected $mainPricelistServiceDetailModel;
 
     public function __construct()
     {
@@ -101,6 +105,8 @@ class Dashboard extends BaseController
         $this->mainBomDetailModel = new MainBomDetailModel();
         $this->mainPricelistModel = new MainPricelistModel();
         $this->mainPricelistDetailModel = new MainPricelistDetailModel();
+        $this->mainPricelistServiceModel = new MainPricelistServiceModel();
+        $this->mainPricelistServiceDetailModel = new MainPricelistServiceDetailModel();
     }
 
     public function profile()
@@ -1163,6 +1169,65 @@ class Dashboard extends BaseController
             ->first();
     
         return view('dashboards/main_pricelist_detail', compact('title', 'main_pricelist_details', 'main_products', 'main_pricelists', 'main_pricelist'));
+    }
+
+    public function main_pricelist_service()
+    {
+        $title = '- Main Pricelist Service';
+        $subcon_id = $this->request->getGet('subcon_id') ?? null;
+
+        $allData = $this->mainPricelistServiceModel
+            ->select('main_pricelist_services.*, s.name as subcon_name')
+            ->join('subcons s', 's.id = main_pricelist_services.subcon_id', 'left');
+
+        if ($subcon_id != null && $subcon_id != 'All') {
+            $allData = $allData->where('main_pricelist_services.subcon_id',$subcon_id);
+        }
+
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_pricelist_services = $allData;
+
+        $main_products = $this->mainProductModel
+            ->whereIn('category',['Service'])
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $subcons = $this->subconModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+    
+        return view('dashboards/main_pricelist_service', compact('title', 'main_pricelist_services', 'main_products','subcons'));
+    }
+
+    public function main_pricelist_service_detail($id)
+    {
+        $main_product_id = $this->request->getGet('main_product_id') ?? null;
+        
+        $title = '- Main Pricelist Service Detail';
+        $allData = $this->mainPricelistServiceDetailModel
+            ->select('main_pricelist_service_details.*, main_products.code as main_product_code,, main_products.name as main_product_name, main_pricelist_services.number as main_pricelist_number')
+            ->join('main_products', 'main_products.id = main_pricelist_service_details.main_product_id', 'left')
+            ->join('main_pricelist_services', 'main_pricelist_services.id = main_pricelist_service_details.main_pricelist_id', 'left')
+            ->where('main_pricelist_service_details.main_pricelist_id', $id);
+
+        if ($main_product_id != null && $main_product_id != 'All') {
+            $allData = $allData->where('main_pricelist_service_details.main_product_id',$main_product_id);
+        }
+        
+        $allData = $allData->orderBy('id', 'DESC')->findAll();
+        $main_pricelist_service_details = $allData;
+
+        $main_products = $this->mainProductModel
+            ->whereIn('category',['Service'])
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_pricelist_services = $this->mainPricelistServiceModel
+            ->orderBy('id', 'DESC')
+            ->findAll();
+        $main_pricelist = $this->mainPricelistServiceModel
+            ->where('id', $id)
+            ->first();
+    
+        return view('dashboards/main_pricelist_service_detail', compact('title', 'main_pricelist_service_details', 'main_products', 'main_pricelist_services', 'main_pricelist'));
     }
 
     private function buildProductTree($products)

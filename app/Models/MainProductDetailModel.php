@@ -20,6 +20,7 @@ class MainProductDetailModel extends Model
         'created_by',
         'updated_at',
         'updated_by',
+        'qty_temporary',
     ];
 
     protected bool $allowEmptyInserts = false;

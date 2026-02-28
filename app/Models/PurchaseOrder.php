@@ -112,6 +112,7 @@ class PurchaseOrder extends Model
 
     public function getPOWithDetails($id)
     {
+        $today = date("Y-m-d");
         $builder = $this->db->table('purchase_orders po')
             ->select('po.*,
                     pod.id as detail_id,
@@ -120,12 +121,18 @@ class PurchaseOrder extends Model
                     pod.status as detail_status,
                     p.name as product_name,
                     p.code as product_code,
-                    pr.price as unit_price,
-                    (pod.quantity * pr.price) as total_price,
+                    prd.total_price as unit_price,
+                    (pod.quantity * prd.total_price) as total_price,
                     u.name as unit_name')
             ->join('purchase_order_details pod', 'pod.purchase_order_id = po.id', 'left')
-            ->join('products p', 'p.id = pod.product_id', 'left')
-            ->join('pricelists pr', 'pr.id = p.pricelist_id', 'left')
+            // ->join('products p', 'p.id = pod.product_id', 'left')
+            // ->join('pricelists pr', 'pr.id = p.pricelist_id', 'left')
+
+           ->join('main_product_details pd', 'pd.id = pod.product_id')
+           ->join('main_products p', 'p.id = pd.main_product_id')
+           ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
+           ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
+                   
             ->join('units u', 'u.id = p.unit_id', 'left')
             ->where('po.id', $id);
 

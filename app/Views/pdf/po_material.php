@@ -146,7 +146,7 @@
       </div>
 
       <div class="pono">
-        Po No : <?= $transaction_no['po'] ?>
+        Po No : <?= $transaction_no['pos'] ?>
       </div>
     </div>
 
