@@ -111,20 +111,20 @@ class MaterialOrderModel extends Model
             material_transactions.price2,
             users.username
         ")
-        ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
-        ->join('users', 'users.id = material_orders.created_by')
+        ->join('material_order_details mod', 'material_orders.id = mod.material_order_id','left')
+        ->join('users', 'users.id = material_orders.created_by','left')
         // ->join('products', 'products.id = mod.material_id')
         // ->join('pricelists', "pricelists.material_id = mod.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
 
-        ->join('main_product_details pd', 'pd.id = mod.material_id')
-        ->join('main_products p', 'p.id = pd.main_product_id')
+        ->join('main_product_details pd', 'pd.id = mod.material_id','left')
+        ->join('main_products p', 'p.id = pd.main_product_id','left')
         ->join('main_pricelist_details prd', "prd.main_product_id = mod.material_id", 'left')
         ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
 
-        ->join('units', 'units.id = p.unit_id')
-        ->join('materials', 'materials.id = mod.material_id')
+        ->join('units', 'units.id = p.unit_id','left')
+        ->join('materials', 'materials.id = mod.material_id','left')
         ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')
-        ->where('purchase_order_id', $purchaseOrderId)
+        ->where('material_orders.purchase_order_id', $purchaseOrderId)
         ->orderBy('materials.id', 'ASC')
         ->findAll();
     }

@@ -325,6 +325,7 @@ class Transaction extends BaseController
     {
         $header = [];
         $details = [];
+        $subcon_name = "";
 
         foreach ($data as $row) {
             if (empty(array_filter($row))) {
@@ -334,6 +335,7 @@ class Transaction extends BaseController
             if (strpos($row[0] ?? '', 'No :') !== false) {
                 $header['code'] = explode(' : ', $row[0])[1];
                 $header['vendor'] = explode('/', $row[0])[2];
+                $subcon_name = str_replace('_', ' ', $header['vendor']);
                 continue;
             }
             
@@ -343,50 +345,65 @@ class Transaction extends BaseController
                     continue;
                 }
 
-                // $subcon = $this->subconModel->where('name',$header['vendor'])->first();
-                $product = $this->mainProductModel->select('main_products.*, units.name as unit_name')
+                $subcon = $this->subconModel->where('name',$subcon_name)->first();
+                if ($subcon == null) {
+                    return [
+                        'header' => $header,
+                        'details' => $details,
+                        'message' => 'Subcon '.$header['vendor'].' Not Found'
+                    ];
+                }
+
+                $product = $this->mainProductModel->select("
+                    main_products.*, 
+                    main_product_details.qty_temporary, 
+                    main_product_details.quantity, 
+                    main_product_details.subcon_id, 
+                    main_product_details.id as main_product_detail_id , 
+                    units.name as unit_name,
+                ")
+                ->join('main_product_details', "main_product_details.main_product_id = main_products.id and main_product_details.subcon_id = $subcon[id]", 'left')
                 ->join('units', 'units.id = main_products.unit_id', 'left')
-                // ->join('subcons', 'subcons.id = main_products.subcon_id', 'left')
                 ->where('main_products.code', trim($row[1]))
                 // ->where('subcons.main', 0)
                 ->first();
 
-                // return [
-                //     'header' => $header,
-                //     'details' => $details,
-                //     'message' => 'Subcon '.$header['vendor'].' Not Found'
-                // ];
-
                 $boms = [];
+                $main_bom = [];
                 if($product){
-                    $boms = $this->mainBomDetailModel->select("
-                            main_bom_details.*, 
-                            main_products.name as material_name, 
-                            main_products.code as material_code, 
-                            units.name as unit_name, 
-                            main_product_details.quantity as material_quantity_real, 
-                            main_product_details.qty_temporary
-                        ")
-                        ->join('main_product_details', 'main_product_details.id = main_bom_details.main_product_id')
-                        ->join('main_products', 'main_products.id = main_product_details.main_product_id')
-                        ->join('units', 'units.id = main_products.unit_id', 'left')
-                        ->where('main_bom_details.main_product_id', $product['id'])
-                        ->orderBy('main_products.name', 'ASC')
-                        ->findAll();
+                    $main_bom = $this->mainBomModel->where('main_boms.main_product_id', $product['id'])->first();
+                    // if ($main_bom) {
+                        $boms = $this->mainBomDetailModel->select("
+                                main_bom_details.*, 
+                                main_products.name as material_name, 
+                                main_products.code as material_code, 
+                                units.name as unit_name, 
+                                main_product_details.quantity as material_quantity_real, 
+                                main_product_details.quantity as material_quantity, 
+                                main_product_details.qty_temporary
+                            ")
+                            ->join('main_products', 'main_products.id = main_bom_details.main_product_id','left')
+                            ->join('main_product_details', "main_product_details.main_product_id = main_bom_details.main_product_id and main_product_details.subcon_id = $subcon[id]",'left')
+                            ->join('units', 'units.id = main_products.unit_id', 'left')
+                            ->where('main_bom_id', $main_bom['id'])
+                            ->orderBy('main_products.name', 'ASC')
+                            ->findAll();
+                    // }
                 }
 
                 // if ($product) {
                     $detail = [
-                        'boms'         => $boms,
-                        'product'      => $product,
-                        'product_id'   => $product ? $product['id'] : '',
-                        'product_code' => $row[1],
-                        'product_name' => $product ? $product['name'] : '',
-                        'description'  => $row[3],
-                        'balance'      => $this->parseNumber($row[36] ?? 0),
-                        'qty'          => $this->parseNumber($row[2] ?? 0),
-                        'total'        => $this->parseNumber($row[35] ?? 0),
-                        'detail'       => ($this->parseNumber($row[4])).'--'.($this->parseNumber($row[5])).'--'.($this->parseNumber($row[6])).'--'.($this->parseNumber($row[7])).'--'.($this->parseNumber($row[8])).'--'.($this->parseNumber($row[9])).'--'.($this->parseNumber($row[10])).'--'.($this->parseNumber($row[11])).'--'.($this->parseNumber($row[12])).'--'.($this->parseNumber($row[13])).'--'.($this->parseNumber($row[14])).'--'.($this->parseNumber($row[15])).'--'.($this->parseNumber($row[16])).'--'.($this->parseNumber($row[17])).'--'.($this->parseNumber($row[18])).'--'.($this->parseNumber($row[19])).'--'.($this->parseNumber($row[20])).'--'.($this->parseNumber($row[21])).'--'.($this->parseNumber($row[22])).'--'.($this->parseNumber($row[23])).'--'.($this->parseNumber($row[24])).'--'.($this->parseNumber($row[25])).'--'.($this->parseNumber($row[26])).'--'.($this->parseNumber($row[27])).'--'.($this->parseNumber($row[28])).'--'.($this->parseNumber($row[29])).'--'.($this->parseNumber($row[30])).'--'.($this->parseNumber($row[31])).'--'.($this->parseNumber($row[32])).'--'.($this->parseNumber($row[33])).'--'.($this->parseNumber($row[34]))
+                        // 'main_bom'          => $main_bom,
+                        'boms'              => $boms,
+                        'product'           => $product,
+                        'product_id'        => $product ? $product['main_product_detail_id'] : '',
+                        'product_code'      => $row[1],
+                        'product_name'      => $product ? $product['name'] : '',
+                        'description'       => $row[3],
+                        'balance'           => $this->parseNumber($row[36] ?? 0),
+                        'qty'               => $this->parseNumber($row[2] ?? 0),
+                        'total'             => $this->parseNumber($row[35] ?? 0),
+                        'detail'            => ($this->parseNumber($row[4])).'--'.($this->parseNumber($row[5])).'--'.($this->parseNumber($row[6])).'--'.($this->parseNumber($row[7])).'--'.($this->parseNumber($row[8])).'--'.($this->parseNumber($row[9])).'--'.($this->parseNumber($row[10])).'--'.($this->parseNumber($row[11])).'--'.($this->parseNumber($row[12])).'--'.($this->parseNumber($row[13])).'--'.($this->parseNumber($row[14])).'--'.($this->parseNumber($row[15])).'--'.($this->parseNumber($row[16])).'--'.($this->parseNumber($row[17])).'--'.($this->parseNumber($row[18])).'--'.($this->parseNumber($row[19])).'--'.($this->parseNumber($row[20])).'--'.($this->parseNumber($row[21])).'--'.($this->parseNumber($row[22])).'--'.($this->parseNumber($row[23])).'--'.($this->parseNumber($row[24])).'--'.($this->parseNumber($row[25])).'--'.($this->parseNumber($row[26])).'--'.($this->parseNumber($row[27])).'--'.($this->parseNumber($row[28])).'--'.($this->parseNumber($row[29])).'--'.($this->parseNumber($row[30])).'--'.($this->parseNumber($row[31])).'--'.($this->parseNumber($row[32])).'--'.($this->parseNumber($row[33])).'--'.($this->parseNumber($row[34]))
                     ];
 
                         $details[] = $detail;
@@ -545,8 +562,8 @@ class Transaction extends BaseController
                 }
             }
 
+            $this->transactionModel->transComplete();
             foreach ($transaction['details'] as $index => $detail):
-                // dd($transaction['details']);die;
                 // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
                 $shortage = (($detail['product'] ? ($detail['product']['quantity'] - $detail['product']['qty_temporary']) : 0) - $detail['qty']) * -1;
                 if ($shortage < 0) {
@@ -559,16 +576,17 @@ class Transaction extends BaseController
                     throw new \Exception("Product ".$detail['product']['code']." - ".$detail['product']['name']." Pricelist Expired");
                 }
             
-                $product = $this->mainProductDetailModel->where('id',$detail['product']['id'])->get()->getFirstRow();
+                $product = $this->mainProductDetailModel->where('id',$detail['product']['main_product_details_id'])->get()->getFirstRow();
                 $quantity = $product->qty_temporary + $shortage;
                 
-                $this->mainProductDetailModel->update($detail['product']['id'],[
+                $this->mainProductDetailModel->update($detail['product']['main_product_details_id'],[
                     'qty_temporary' => $quantity
                 ]);
+                // echo json_encode();die;
                 $this->productTransactionModel->insert([
                     'transaction_id' => $poId,
                     'product_id' =>  $detail['product']['id'],
-                    'quantity' => $product->quantity,
+                    'quantity' => $product->quantity ? $product->quantity : 0,
                     'price' => $detail['product']['grand_total_price_per_pcs'],
                 ]);
                 foreach ($detail['boms'] as $index_bom => $material):
@@ -590,8 +608,8 @@ class Transaction extends BaseController
                     }
                     $globalStock[$index_bom] = $available_after;
 
-                    $material2 = $this->mainProductDetailModel->where('id',$material['material_id'])->get()->getFirstRow();
-
+                    $material2 = $this->mainProductDetailModel->where('id',(int)$material['main_product_details_id'])->first();
+                    
                     $qty_temporary = 0;
                     if ($shortage > 0) {
                         $qty_temporary = $available_before;
@@ -599,14 +617,14 @@ class Transaction extends BaseController
                         $qty_temporary = $needed;
                     }
 
-                    $quantity = $material2->qty_temporary + $qty_temporary;
+                    $quantity = $material2['qty_temporary'] + $qty_temporary;
                     
-                    $this->mainProductDetailModel->update($material['material_id'],[
+                    $this->mainProductDetailModel->update($material['main_product_details_id'],[
                         'qty_temporary' => $quantity
                     ]);
                     $this->materialTransactionModel->insert([
                         'transaction_id' => $poId,
-                        'material_id' =>  $material['material_id'],
+                        'material_id' =>  $material['main_product_details_id'],
                         'quantity' => $available_before,
                         'bom_quantity' => $material['material_quantity'],
                         'price' => $material['grand_total_price_per_pcs'],
@@ -614,7 +632,6 @@ class Transaction extends BaseController
                 endforeach;
             endforeach;
 
-            $this->transactionModel->transComplete();
             session()->remove('import_data');
 
             $message = 'Schedule saved successfully!';

@@ -75,6 +75,7 @@
 
 <?php
 $globalStock = [];
+// echo json_encode($transaction);die;
 foreach ($transaction['details'] as $detail) {
     foreach ($detail['boms'] as $idx => $mat) {
         if (!isset($globalStock[$idx])) {

@@ -342,7 +342,9 @@ foreach ($data['details'] as $detail) {
                                                         <?php
                                                             $available_before = $globalStock[$index_bom] - $material['qty_temporary'];
 
-                                                            $needed = (($detail['product']['quantity'] - $detail['product']['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
+                                                            $needed = (($material['quantity'] - $material['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
+
+                                                            $needed = $material['quantity'] * $detail['qty']-$material['material_quantity_real'];
 
                                                             $shortage = 0;
                                                             $available_after = $available_before;
