@@ -65,8 +65,8 @@ class TransactionDetail extends Model
                              u.name as product_unit,
                              u.name as unit_name,
                              (pod.quantity * prd.total_price) as line_total')
-                   ->join('main_product_details pd', 'pd.id = pod.product_id')
-                   ->join('main_products p', 'p.id = pd.main_product_id')
+                   ->join('main_product_details pd', 'pd.id = pod.product_id','left')
+                   ->join('main_products p', 'p.id = pd.main_product_id','left')
                    ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
                    ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
                    ->join('units u', 'u.id = p.unit_id', 'left')

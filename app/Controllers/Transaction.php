@@ -562,7 +562,6 @@ class Transaction extends BaseController
                 }
             }
 
-            $this->transactionModel->transComplete();
             foreach ($transaction['details'] as $index => $detail):
                 // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
                 $shortage = (($detail['product'] ? ($detail['product']['quantity'] - $detail['product']['qty_temporary']) : 0) - $detail['qty']) * -1;
@@ -632,6 +631,7 @@ class Transaction extends BaseController
                 endforeach;
             endforeach;
 
+            $this->transactionModel->transComplete();
             session()->remove('import_data');
 
             $message = 'Schedule saved successfully!';

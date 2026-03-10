@@ -67,10 +67,10 @@ class MaterialOrderDetailModel extends Model
                    // ->join('materials', 'materials.id = material_order_details.material_id')
                    // ->join('products', 'products.id = material_order_details.product_id', 'left')
 
-                   ->join('main_product_details pd1', 'pd1.id = material_order_details.material_id')
-                   ->join('main_products p1', 'p1.id = pd1.main_product_id')
-                   ->join('main_product_details pd2', 'pd2.id = material_order_details.product_id')
-                   ->join('main_products p2', 'p2.id = pd2.main_product_id')
+                   ->join('main_product_details pd1', 'pd1.id = material_order_details.material_id','left')
+                   ->join('main_products p1', 'p1.id = pd1.main_product_id','left')
+                   ->join('main_product_details pd2', 'pd2.id = material_order_details.product_id','left')
+                   ->join('main_products p2', 'p2.id = pd2.main_product_id','left')
 
                    ->join('units', 'units.id = p1.unit_id', 'left')
                    ->where('material_order_id', $orderId)
