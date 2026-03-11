@@ -925,7 +925,7 @@ class TransactionMaterial extends BaseController
             $materialOrders = $this->materialOrderModel
             ->select("
                 material_orders.*, 
-                materials.code as material_code,
+                p.code as material_code,
                 mod.quantity_received as mod_quantity_received, 
                 mod.quantity_needed as mod_quantity_needed, 
                 mod.material_id as mod_material_id, 
@@ -933,7 +933,9 @@ class TransactionMaterial extends BaseController
                 mod.unit2 as mod_unit2
             ")
             ->join('material_order_details mod', 'material_orders.id = mod.material_order_id')
-            ->join('materials', 'materials.id = mod.material_id')
+            // ->join('materials', 'materials.id = mod.material_id')
+            ->join('main_product_details pd', 'pd.id = mod.material_id','left')
+            ->join('main_products p', 'p.id = pd.main_product_id','left')
             ->where('material_orders.purchase_order_id', $id)->get()->getResultArray();
 
             foreach ($materialOrders as $value) {
