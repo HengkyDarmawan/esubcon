@@ -102,8 +102,8 @@ class MaterialOrderModel extends Model
             mod.unit2,
             mod.notes,
             mod.notes_received,
-            materials.name as material_name,
-            materials.code as material_code,
+            p.name as material_name,
+            p.code as material_code,
             p.name as product_name,
             p.code as product_code,
             units.name as unit_name,
@@ -122,10 +122,11 @@ class MaterialOrderModel extends Model
         ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
 
         ->join('units', 'units.id = p.unit_id','left')
-        ->join('materials', 'materials.id = mod.material_id','left')
-        ->join('material_transactions', 'materials.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')
+        // ->join('materials', 'materials.id = mod.material_id','left')
+
+        ->join('material_transactions', 'pd.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')
         ->where('material_orders.purchase_order_id', $purchaseOrderId)
-        ->orderBy('materials.id', 'ASC')
+        ->orderBy('p.id', 'ASC')
         ->findAll();
     }
     
