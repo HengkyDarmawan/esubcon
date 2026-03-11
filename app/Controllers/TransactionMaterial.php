@@ -986,9 +986,11 @@ class TransactionMaterial extends BaseController
             $data_transaction = $this->transactionDetailModel
             ->select("
                 transaction_details.*, 
-                products.qty_temporary
+                main_product_details.qty_temporary
             ")
-            ->join('products', 'products.id = transaction_details.product_id')
+            // ->join('products', 'products.id = transaction_details.product_id')
+            ->join('main_product_details pd', 'pd.id = transaction_details.product_id','left')
+            ->join('main_products p', 'p.id = pd.main_product_id','left')
             ->where('transaction_id',$id)
             ->get()->getRowArray();
 
