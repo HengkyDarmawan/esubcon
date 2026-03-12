@@ -969,8 +969,8 @@ class TransactionMaterial extends BaseController
                 $material_quantity = $material_subcon['quantity'] + $quantity_received;
                 $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_needed;
                 $this->mainProductDetailModel->update($material_id, [
-                    'quantity' => $material_quantity,
-                    'qty_temporary' => $material_quantity_temp
+                    // 'quantity' => $material_quantity,
+                    'qty_temporary' => $material_quantity_temp >= 0 ? $material_quantity_temp : 0
                 ]);
                 // echo json_encode($materialOrders);die;
             }
@@ -994,16 +994,16 @@ class TransactionMaterial extends BaseController
             ->get()->getRowArray();
 
             $product_quantity_temp = $data_transaction['qty_temporary'] - $data_transaction['qty_available'];
-            $this->productModel->update($data_transaction['product_id'], [
-                'qty_temporary' => $product_quantity_temp
+            $this->mainProductDetailModel->update($data_transaction['product_id'], [
+                'qty_temporary' => $product_quantity_temp >= 0 ? $product_quantity_temp : 0
             ]);
 
             return redirect()->back()->with('success', 'GR Generated!');
 
         } catch (\Exception $e) {
             $errorMessage = $e->getMessage();
-    $errorFile = $e->getFile();
-    $errorLine = $e->getLine();
+            $errorFile = $e->getFile();
+            $errorLine = $e->getLine();
             log_message('error', 'GR update error: ' . $e->getMessage());
             log_message('error', "GR update error: $errorMessage in $errorFile on line $errorLine");
             return redirect()->back()->with('error', "GR update error: $errorMessage in $errorFile on line $errorLine");
