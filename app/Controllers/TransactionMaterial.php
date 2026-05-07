@@ -966,12 +966,14 @@ class TransactionMaterial extends BaseController
 
                 $material_subcon = $this->mainProductDetailModel->where('id',$material_id)->get()->getRowArray();
                 
-                $material_quantity = $material_subcon['quantity'] + $quantity_received;
-                $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_needed;
-                $this->mainProductDetailModel->update($material_id, [
-                    // 'quantity' => $material_quantity,
-                    'qty_temporary' => $material_quantity_temp >= 0 ? $material_quantity_temp : 0
-                ]);
+                if ($material_subcon != null) {
+                    $material_quantity = $material_subcon['quantity'] + $quantity_received;
+                    $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_needed;
+                    $this->mainProductDetailModel->update($material_id, [
+                        // 'quantity' => $material_quantity,
+                        'qty_temporary' => $material_quantity_temp >= 0 ? $material_quantity_temp : 0
+                    ]);
+                }
                 // echo json_encode($materialOrders);die;
             }
             
