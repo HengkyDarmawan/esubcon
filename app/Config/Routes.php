@@ -316,7 +316,7 @@ $routes->group('main_pricelist_service', ['filter' => 'auth'], function($routes)
 
 // Main Pricelist Detail
 $routes->group('main_pricelist_service_detail', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'MainPricelistDetail::create', ['as' => 'main_pricelist_service_detail.create', 'filter' => 'permission:mainpricelistservice.manage']);
+    $routes->post('', 'MainPricelistServiceDetail::create', ['as' => 'main_pricelist_service_detail.create', 'filter' => 'permission:mainpricelistservice.manage']);
     $routes->post('update/(:num)', 'MainPricelistServiceDetail::update/$1', ['as' => 'main_pricelist_service_detail.update', 'filter' => 'permission:mainpricelistservice.manage']);
     $routes->get('delete/(:num)', 'MainPricelistServiceDetail::delete/$1', ['as' => 'main_pricelist_service_detail.delete', 'filter' => 'permission:mainpricelistservice.manage']);
     
