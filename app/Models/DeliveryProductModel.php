@@ -124,9 +124,11 @@ class DeliveryProductModel extends Model
                 'updated_by' => session()->get('user_id')
             ]);
 
+
             $deliveryDetailModel = new DeliveryProductDetailModel();
             $secondProductModel = new SecondProductModel();
-            $productModel = new ProductModel();
+            $mainProductModel = new MainProductModel();
+            $mainProductDetailModel = new MainProductDetailModel();
             $subconModel = new SubconModel();
 
             $deliveryDetails = $deliveryDetailModel
@@ -189,7 +191,12 @@ class DeliveryProductModel extends Model
                                 $qtyDifference
                             );
 
-                            $productOrigin = $productModel
+                            $productOrigin = $mainProductModel
+                                ->select("
+                                    main_products.id,
+                                    main_product_details.quantity
+                                ")
+                                ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
                                 ->where('code', $secondProduct['code'])
                                 ->where('unit_id', $originalProduct['unit_id'])
                                 ->where('subcon_id', $secondProduct['subcon_id'])
@@ -197,34 +204,42 @@ class DeliveryProductModel extends Model
 
                             if ($productOrigin) {
                                 $newQty = $productOrigin['quantity'] + $qtyDiffInBaseUnit;
-                                $productModel->update($productOrigin['id'], [
+                                $mainProductModel->update($productOrigin['id'], [
                                     'quantity' => $newQty
                                 ]);
                             }
                         }
                     }
 
-                    $mainSubconProduct = $productModel
+                    $mainSubconProduct = $mainProductModel
+                        ->select("
+                            main_products.id,
+                            main_product_details.quantity
+                        ")
+                        ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
                         ->where('code', $secondProduct['code'])
                         ->where('unit_id', $secondProduct['unit_id'])
                         ->where('subcon_id', $mainSubcon['id'])
                         ->first();
-                    
+
                     if ($mainSubconProduct) {
                         $newQtyMain = $mainSubconProduct['quantity'] + $qtyReceived;
-                        $productModel->update($mainSubconProduct['id'], [
+                        $mainProductModel->update($mainSubconProduct['id'], [
                             'quantity' => $newQtyMain
                         ]);
                     } else {
+                        $main_product_data = $mainProductModel
+                        ->where('code', $secondProduct['code'])
+                        ->first();
+
                         $newProductData = [
+                            'main_product_id' => $main_product_data['id'],
                             'subcon_id' => $mainSubcon['id'],
-                            'code' => $secondProduct['code'],
-                            'name' => $secondProduct['name'],
-                            'unit_id' => $secondProduct['unit_id'],
-                            'is_active' => true,
-                            'quantity' => $qtyReceived
+                            'quantity' => $qtyReceived,
+                            'created_by' => session()->get('user_id'),
+                            'updated_by' => session()->get('user_id'),
                         ];
-                        $productModel->insert($newProductData);
+                        $mainProductDetailModel->insert($newProductData);
                     }
                 }
             }
@@ -232,26 +247,35 @@ class DeliveryProductModel extends Model
             $db->transComplete();
 
             if ($db->transStatus() === false) {
-                return [
-                    'success' => false,
-                    'message' => 'Gagal approve delivery product'
-                ];
-            }
+
+    $dbError = $db->error();
+echo json_encode($dbError);die;
+    return [
+        'success' => false,
+        'message' => 'Gagal approve delivery product',
+        'error' => $dbError
+    ];
+}
 
             return [
                 'success' => true,
                 'message' => 'Delivery product berhasil di-approve dan stok selisih dikembalikan ke subcon utama.'
             ];
 
-        } catch (\Exception $e) {
-            $db->transRollback();
-            log_message('error', 'Error approving delivery (id: ' . $id . '): ' . $e->getMessage() . "\n" . $e);
-            
-            return [
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ];
-        }
+        }catch (\Exception $e) {
+
+    $dbError = $db->error();
+
+    $db->transRollback();
+
+    return [
+        'success' => false,
+        'message' => $e->getMessage(),
+        'line' => $e->getLine(),
+        'file' => $e->getFile(),
+        'db_error' => $dbError
+    ];
+}
     }
 
     public function getWithDetails($id)
@@ -264,7 +288,8 @@ class DeliveryProductModel extends Model
 
         $detailModel = new DeliveryProductDetailModel();
         $secondProductModel = new SecondProductModel();
-        $productModel = new ProductModel();
+        $mainProductModel = new MainProductModel();
+        $mainProductDetailModel = new MainProductDetailModel();
         
         $details = $detailModel
             ->select('delivery_product_details.*, second_products.code as product_code, second_products.name as product_name, second_products.unit_id, units.name as unit_name, transactions.code as transaction_code')
@@ -279,7 +304,7 @@ class DeliveryProductModel extends Model
             $secondProduct = $secondProductModel->find($detail['product_id']);
             
             if ($secondProduct) {
-                $originalProduct = $productModel
+                $originalProduct = $mainProductModel
                     ->where('code', $secondProduct['code'])
                     ->first();
                 

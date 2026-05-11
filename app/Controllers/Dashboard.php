@@ -777,12 +777,11 @@ class Dashboard extends BaseController
         $subcons = $this->subconModel->findAll();
 
         // ----
-        $products = $this->productModel
-        ->select('products.*')
-        ->join('transaction_details', 'transaction_details.product_id = products.id','left')
-        ->where('transaction_details.code IS NOT NULL')
-        ->groupBy('products.id')
-        ->orderBy('products.id', 'DESC')
+        $products = $this->mainProductModel
+        ->select('main_products.*')
+        ->join('transaction_details', 'transaction_details.product_id = main_products.id','left')
+        ->groupBy('main_products.id')
+        ->orderBy('main_products.id', 'DESC')
         ->findAll();
 
 
@@ -1435,7 +1434,7 @@ class Dashboard extends BaseController
             transactions.code as transaction_name,
             employees.name as employee_name,
             machines.name as machine_name,
-            products.name as product_name,
+            main_products.name as product_name,
             users1.username as username1,
             users2.username as username2,
             users3.username as username3
@@ -1443,7 +1442,8 @@ class Dashboard extends BaseController
         ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
         ->join('employees', 'employees.id = checkups.employee_id', 'left')
         ->join('machines', 'machines.id = checkups.machine_id', 'left')
-        ->join('products', 'products.id = checkups.product_id', 'left')
+        ->join('main_product_details', 'main_product_details.id = checkups.product_id', 'left')
+        ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
         ->join('users as users1', 'users1.id = checkups.confirm1_by', 'left')
         ->join('users as users2', 'users2.id = checkups.confirm2_by', 'left')
         ->join('users as users3', 'users3.id = checkups.confirm3_by', 'left');
@@ -1474,8 +1474,13 @@ class Dashboard extends BaseController
         ->get()
         ->getResultArray();
 
-        $product = $this->productModel->select('products.*')
-        ->orderBy('id', 'DESC')->get()->getResultArray();
+        $product = $this->mainProductModel
+        ->select("
+            main_products.*,
+            main_product_details.id
+        ")
+        ->join('main_product_details', 'main_product_details.main_product_id = main_products.id', 'left')
+        ->orderBy('main_products.id', 'DESC')->get()->getResultArray();
         
         return view('dashboards/checkup', compact('title', 'checkup', 'employee', 'machine', 'transaction', 'product'));
     }
@@ -1502,7 +1507,7 @@ class Dashboard extends BaseController
         $deliveryProducts = $builder->findAll();
         
         $transactions = $transactionModel
-            ->select('id, code, date')
+            ->select('id, code, date,created_at')
             ->where('transactions.status_sj',3);
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');

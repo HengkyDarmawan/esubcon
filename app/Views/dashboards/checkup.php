@@ -802,10 +802,10 @@ $('#processCheckupModal #total_ok3').keyup(function(){
 function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
 
     $('#detailCheckupModal #date_use').val(date_use);
-    $('#detailCheckupModal #employee_id').val(employee_id);
-    $('#detailCheckupModal #machine_id').val(machine_id);
+    $('#detailCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+    $('#detailCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
+    $('#detailCheckupModal #product_id').val(product_id).selectpicker('refresh');
     $('#detailCheckupModal #transaction_id').val(transaction_id);
-    $('#detailCheckupModal #product_id').val(product_id);
     $('#detailCheckupModal #total_production').val(total_production);
     $('#detailCheckupModal #total_ok1').val(total_ok1);
     $('#detailCheckupModal #total_ok2').val(total_ok2);
@@ -853,11 +853,10 @@ function editCheckup(id, date_fix, date_use, employee_id, machine_id, transactio
 
     $('#editCheckupModal #date_use').attr('min', minStr);
     $('#editCheckupModal #date_use').attr('max', maxStr);
-    $('#editCheckupModal #employee_id').val(employee_id);
-    $('#editCheckupModal #machine_id').val(machine_id);
+    $('#editCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+    $('#editCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
+    $('#editCheckupModal #product_id').val(product_id).selectpicker('refresh');
     $('#editCheckupModal #transaction_id').val(transaction_id).change();
-    $('#editCheckupModal #product_id').val(product_id);
-    $('#editCheckupModal #product_id').selectpicker('refresh');
     $('#editCheckupModal #total_production').val(total_production);
     $('#editCheckupModal #total_ok1').val(total_ok1);
     $('#editCheckupModal #total_ok2').val(total_ok2);
@@ -895,10 +894,10 @@ function processCheckup(id, date_fix, date_use, employee_id, machine_id, transac
 
     $('#processCheckupModal #date_fix').val(date_fix);
     $('#processCheckupModal #date_use').val(date_use);
-    $('#processCheckupModal #employee_id').val(employee_id);
-    $('#processCheckupModal #machine_id').val(machine_id);
+    $('#processCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+    $('#processCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
+    $('#processCheckupModal #product_id').val(product_id).selectpicker('refresh');
     $('#processCheckupModal #transaction_id').val(transaction_id);
-    $('#processCheckupModal #product_id').val(product_id);
     $('#processCheckupModal #total_production').val(total_production);
     $('#processCheckupModal #note_ok1').val(total_ok1);
     $('#processCheckupModal #note_ok2').val(total_ok2);

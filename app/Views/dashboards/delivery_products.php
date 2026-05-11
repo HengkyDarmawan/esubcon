@@ -204,7 +204,7 @@
                                     <select class="form-control" id="transaction_id" name="transaction_id" required>
                                         <option value="">Select Transaction</option>
                                         <?php foreach ($transactions as $transaction): ?>
-                                            <option value="<?= $transaction['id'] ?>"><?= $transaction['code'] ?> - <?= date('d/m/Y', strtotime($transaction['date'])) ?></option>
+                                            <option value="<?= $transaction['id'] ?>"><?= $transaction['code'] ?> - <?= date('d/m/Y', strtotime($transaction['created_at'])) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>

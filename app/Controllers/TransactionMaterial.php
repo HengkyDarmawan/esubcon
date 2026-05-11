@@ -605,14 +605,20 @@ class TransactionMaterial extends BaseController
                         }
                     }
                     $globalStock[$index_bom] = $available_after;
+                    $ratio = 0;
+                    if($material['uc_ratio2'] != null){
+                        $ratio = $material['uc_ratio2'];
+                    }elseif ($material['uc_ratio'] != null){
+                        $ratio = $material['uc_ratio'];
+                    }
 
                     $material2 = $this->materialModel->where('id',$material['material_id'])->get()->getFirstRow();
 
                     $qty_temporary = 0;
                     if ($shortage > 0) {
-                        $qty_temporary = $available_before;
+                        $qty_temporary = $available_before/$ratio;
                     }else{
-                        $qty_temporary = $needed;
+                        $qty_temporary = $needed/$ratio;
                     }
 
                     $quantity = $material2->qty_temporary + $qty_temporary;
@@ -623,7 +629,7 @@ class TransactionMaterial extends BaseController
                     $this->materialTransactionModel->insert([
                         'transaction_id' => $poId,
                         'material_id' =>  $material['material_id'],
-                        'quantity' => $available_before,
+                        'quantity' => $available_before/$ratio,
                         'bom_quantity' => $material['material_quantity'],
                         'price' => $material['grand_total_price_per_pcs'],
                     ]);
@@ -721,6 +727,12 @@ class TransactionMaterial extends BaseController
                 }
 
                 $globalStock[$index_bom] = $available_after;
+                $ratio = 1;
+                if($material['uc_ratio2'] != null){
+                    $ratio = $material['uc_ratio2'];
+                }elseif ($material['uc_ratio'] != null){
+                    $ratio = $material['uc_ratio'];
+                }
 
                 if ($shortage > 0) {
                     //insert
@@ -740,8 +752,8 @@ class TransactionMaterial extends BaseController
                         'material_order_id' => $materialOrderId,
                         'product_id' => $detail['product']['id'],
                         'material_id' => $material['material_id'],
-                        'quantity_needed' => $needed,
-                        'quantity_ordered' => $shortage,
+                        'quantity_needed' => $needed/$ratio,
+                        'quantity_ordered' => $shortage/$ratio,
                         'quantity_received' => 0,
                         // 'unit_price' => $material['total_price_per_pcs'],
                         'total_price' => $shortage,

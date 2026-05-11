@@ -4,9 +4,9 @@ namespace App\Controllers;
 
 use App\Models\UnitModel;
 use App\Models\ReturModel;
-use App\Models\ProductModel;
 use App\Models\Transactions;
-use App\Models\MaterialModel;
+use App\Models\MainProductModel;
+use App\Models\MainProductDetailModel;
 use App\Models\ReturDetailModel;
 use App\Models\SecondProductModel;
 use App\Controllers\BaseController;
@@ -19,9 +19,9 @@ class Retur extends BaseController
     protected $returDetailModel;
     protected $transactionModel;
     protected $deliveryProductModel;
-    protected $productModel;
     protected $secondProductModel;
-    protected $materialModel;
+    protected $mainProductModel;
+    protected $mainProductDetailModel;
     protected $unitConversionModel;
     protected $unitModel;
 
@@ -31,9 +31,9 @@ class Retur extends BaseController
         $this->returDetailModel = new ReturDetailModel();
         $this->transactionModel = new Transactions();
         $this->deliveryProductModel = new DeliveryProductModel();
-        $this->productModel = new ProductModel();
         $this->secondProductModel = new SecondProductModel();
-        $this->materialModel = new MaterialModel();
+        $this->mainProductModel = new MainProductModel();
+        $this->mainProductDetailModel = new MainProductDetailModel();
         $this->unitConversionModel = new UnitConversionModel();
         $this->unitModel = new UnitModel();
     }
@@ -142,13 +142,25 @@ class Retur extends BaseController
                     $delivery = $this->deliveryProductModel->find($this->request->getPost('delivery_product_id'));
                     $subconId = $this->transactionModel->find($delivery['transaction_id'])['subcon_id'];
                     $secondProduct = $this->secondProductModel->where('id', $detail['product_id'])->where('subcon_id', $subconId)->first();
-                    $originalProduct = $this->productModel->where('code', $secondProduct['code'])->where('subcon_id', $subconId)->where('is_active', true)->first();
+                    $originalProduct = $this->mainProductModel
+                    ->select("
+                        main_products.*,
+                        main_product_details.main_product_id,
+                        main_product_details.subcon_id,
+                        main_product_details.quantity,
+                        main_product_details.qty_temporary
+                    ")
+                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                    ->where('code', $secondProduct['code'])
+                    ->where('subcon_id', $subconId)
+                    ->first();
                     $detailData['product_id'] = $originalProduct['id'];
                     $detailData['qty'] = $this->convertToBaseUnit($secondProduct['unit_id'], $originalProduct['unit_id'], $detail['qty']);
                     $detailData['unit_id'] = $secondProduct['unit_id'];
                 }
 
-                $this->returDetailModel->insert($detailData);
+                $status = $this->returDetailModel->insert($detailData);
+
             }
 
             $db->transComplete();

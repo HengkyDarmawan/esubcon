@@ -345,7 +345,7 @@ class Transaction extends BaseController
                     continue;
                 }
 
-                $subcon = $this->subconModel->where('name',$subcon_name)->first();
+                $subcon = $this->subconModel->where('code',$subcon_name)->first();
                 if ($subcon == null) {
                     return [
                         'header' => $header,
@@ -378,13 +378,20 @@ class Transaction extends BaseController
                                 main_products.name as material_name, 
                                 main_products.code as material_code, 
                                 units.name as unit_name, 
+                                units.id as unit_id, 
                                 main_product_details.quantity as material_quantity_real, 
                                 main_product_details.quantity as material_quantity, 
-                                main_product_details.qty_temporary
+                                main_product_details.qty_temporary,
+                                uc1.unit_id as uc_unit_id,
+                                uc1.unit_id2 as uc_unit_id2,
+                                uc2.ratio as uc_ratio,
+                                uc2.ratio2 as uc_ratio2,
                             ")
                             ->join('main_products', 'main_products.id = main_bom_details.main_product_id','left')
                             ->join('main_product_details', "main_product_details.main_product_id = main_bom_details.main_product_id and main_product_details.subcon_id = $subcon[id]",'left')
                             ->join('units', 'units.id = main_products.unit_id', 'left')
+                            ->join('unit_conversions uc1', 'uc1.unit_id = main_bom_details.unit_id and uc1.unit_id2 = main_products.unit_id', 'left')
+                            ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
                             ->where('main_bom_id', $main_bom['id'])
                             ->orderBy('main_products.name', 'ASC')
                             ->findAll();
@@ -507,7 +514,7 @@ class Transaction extends BaseController
         try {
             $this->transactionModel->transStart();
             $subcon_name = str_replace('_', ' ', $importData['header']['vendor']);
-            $subcon = $this->subconModel->where('name',$subcon_name)->get()->getFirstRow();
+            $subcon = $this->subconModel->where('code',$subcon_name)->get()->getFirstRow();
                 
             $headerData = $importData['header'];
             $headerData['created_by'] = session()->get('user_id');
@@ -639,9 +646,18 @@ class Transaction extends BaseController
             addLogHistory(session()->get('user_id'), 'CREATE', 'Transaction');
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
-        } catch (\Exception $e) {
-            log_message('error', 'Transaction save error: ' . $e->getMessage());
-            return redirect()->route('dashboard.transactions')->with('error', 'Error saving transaction: ' . $e->getMessage());
+        }catch (\Exception $e) {
+            log_message('error', 
+                'Error: ' . $e->getMessage() . 
+                ' in ' . $e->getFile() . 
+                ' on line ' . $e->getLine()
+            );
+
+            return redirect()->route('dashboard.transactions')
+                ->with('error', 
+                    'Error: ' . $e->getMessage() . 
+                    ' Line: ' . $e->getLine()
+                );
         }
     } 
 

@@ -302,11 +302,17 @@ foreach ($transaction['details'] as $detail) {
                                                             }
 
                                                             $globalStock[$index_bom] = $available_after;
+                                                            $ratio = 0;
+                                                            if($material['uc_ratio2'] != null){
+                                                                $ratio = $material['uc_ratio2'];
+                                                            }elseif ($material['uc_ratio'] != null){
+                                                                $ratio = $material['uc_ratio'];
+                                                            }
                                                         ?>
                                                         <tr>
                                                             <td><?= esc($material['material_name']) ?></td>
                                                             <td class="text-center"><?= number_format($needed, 2).' '.$material['unit_name'] ?></td>
-                                                            <td class="text-center"><?= number_format($available_before, 2).' '.$material['unit_name'] ?></td>
+                                                            <td class="text-center"><?= number_format($available_before/$ratio, 2).' '.$material['unit_name'] ?></td>
                                                             <td class="text-center">
                                                                 <?php if ($shortage > 0): ?>
                                                                     <strong class="text-danger"><?= number_format($shortage, 2).' '.$material['unit_name'] ?></strong>

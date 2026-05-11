@@ -51,6 +51,7 @@
                             <button type="submit" class="btn btn-dark col-sm-2">Filter</button>
                         </form>
                 </div>
+                <?php $nono = 0 ?>
                 <div class="card-body">
                     <div class="table-responsive">
                         <table id="previewTable" class="display table table-striped table-hover">
@@ -134,7 +135,7 @@
                                         $balance = 0;
                                     ?>
                                     <?php foreach ($transaction_details as $index2 => $value2): ?>
-                                        <?php if ($value['id'] == $value2['transaction_details_product_id']): ?>
+                                        <?php if ($value['code'] == $value2['product_code']): ?>
                                             <?php  
                                                 $qty += $value2['qty'];
                                                 $parts = explode('--', $value2['detail']);
@@ -150,7 +151,7 @@
                                     <?php endforeach; ?>
                                     <?php if ($qty == 0){ continue; } ?>
                                     <tr>
-                                        <td><?= $index + 1 ?></td>
+                                        <td><?= $nono + 1 ?></td>
                                         <td><strong><?= esc($value['code']) ?></strong></td>
                                         <td><strong><?= esc($value['name']) ?></strong></td>
                                         <td><strong><?= number_format($qty, 0) ?></strong></td>

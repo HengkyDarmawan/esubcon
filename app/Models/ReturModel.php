@@ -104,22 +104,22 @@ class ReturModel extends Model
         if ($retur['retur_type'] === 'transaction') {
             $details = $db->table('retur_details')
                 ->select('retur_details.*, 
-                    materials.code as material_code,
-                    materials.name as material_name,
+                    main_products.code as material_code,
+                    main_products.name as material_name,
                     units.name as unit_name')
-                ->join('materials', 'materials.id = retur_details.material_id', 'left')
-                ->join('units', 'units.id = materials.unit_id', 'left')
+                ->join('main_products', 'main_products.id = retur_details.material_id', 'left')
+                ->join('units', 'units.id = main_products.unit_id', 'left')
                 ->where('retur_id', $id)
                 ->get()
                 ->getResultArray();
         } else {
             $details = $db->table('retur_details')
                 ->select('retur_details.*, 
-                    products.code as product_code,
-                    products.name as product_name,
+                    main_products.code as product_code,
+                    main_products.name as product_name,
                     units.name as unit_name')
-                ->join('products', 'products.id = retur_details.product_id', 'left')
-                ->join('units', 'units.id = products.unit_id', 'left')
+                ->join('main_products', 'main_products.id = retur_details.product_id', 'left')
+                ->join('units', 'units.id = main_products.unit_id', 'left')
                 ->where('retur_id', $id)
                 ->get()
                 ->getResultArray();
@@ -206,7 +206,7 @@ class ReturModel extends Model
             ]);
 
             if ($retur['retur_type'] === 'transaction') {
-                $materialModel = new MaterialModel();
+                $materialModel = new MainProductModel();
                 foreach ($retur['details'] as $detail) {
                     if ($detail['material_id']) {
                         $material = $materialModel->find($detail['material_id']);
@@ -219,22 +219,36 @@ class ReturModel extends Model
                     }
                 }
             } else {
-                $productModel = new ProductModel();
+                $mainProductModel = new MainProductModel();
                 $subconModel = new SubconModel();
                 
                 $mainSubcon = $subconModel->where('main', 1)->first();
                 
                 foreach ($retur['details'] as $detail) {
                     if ($detail['product_id']) {
-                        $product = $productModel->find($detail['product_id']);
+                        $product = $mainProductModel
+                        ->select("
+                            main_products.*,
+                            main_product_details.quantity
+                        ")
+                        ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
+                        ->where('main_product_details.id',$detail['product_id'])
+                        ->where('main_product_details.subcon_id', $mainSubcon['id'])
+                        ->first();
+
                         if ($product) {
                             $newQty = $product['quantity'] + $detail['qty'];
-                            $productModel->update($detail['product_id'], [
+                            $mainProductModel->update($detail['product_id'], [
                                 'quantity' => max(0, $newQty)
                             ]);
                             
                             if ($mainSubcon) {
-                                $mainProduct = $productModel
+                                $mainProduct = $mainProductModel
+                                    ->select("
+                                        main_products.*,
+                                        main_product_details.quantity
+                                    ")
+                                    ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
                                     ->where('code', $product['code'])
                                     ->where('subcon_id', $mainSubcon['id'])
                                     ->where('unit_id', $detail['unit_id'])
@@ -242,11 +256,11 @@ class ReturModel extends Model
                                 
                                 if ($mainProduct) {
                                     $newMainQty = $mainProduct['quantity'] - $detail['qty'];
-                                    $productModel->update($mainProduct['id'], [
+                                    $mainProductModel->update($mainProduct['id'], [
                                         'quantity' => $newMainQty
                                     ]);
                                 } else {
-                                    $productModel->insert([
+                                    $mainProductModel->insert([
                                         'subcon_id' => $mainSubcon['id'],
                                         'code' => $product['code'],
                                         'name' => $product['name'],

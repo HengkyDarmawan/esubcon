@@ -93,6 +93,7 @@ class Transactions extends Model
                 main_products.*, 
                 main_product_details.quantity as products_quantity,
                 units.name as unit_name, 
+                units.id as unit_id, 
                 COALESCE(product_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                 COALESCE(product_transactions.quantity, main_product_details.quantity, 0) as quantity,
                 main_product_details.qty_temporary,
@@ -117,6 +118,7 @@ class Transactions extends Model
                         main_products.name as material_name, 
                         main_products.code as material_code, 
                         units.name as unit_name, 
+                        units.id as unit_id, 
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                         COALESCE(material_transactions.bom_quantity, main_bom_details.quantity, 0) AS material_quantity,
@@ -124,13 +126,21 @@ class Transactions extends Model
                         main_product_details.qty_temporary,
                         main_product_details.quantity as materials_quantity,
                         material_transactions.price2,
-                        mp2.code as product_code
+                        mp2.code as product_code,
+                        main_products.unit_id as main_products_unit_id,
+                        main_bom_details.unit_id as main_bom_details_unit_id,
+                        uc1.unit_id as uc_unit_id,
+                        uc1.unit_id2 as uc_unit_id2,
+                        uc2.ratio as uc_ratio,
+                        uc2.ratio2 as uc_ratio2,
                     ")
                     ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id','left')
                     ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id','left')
                     ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                     ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = main_products.unit_id', 'left')
+                    ->join('unit_conversions uc1', 'uc1.unit_id = main_bom_details.unit_id and uc1.unit_id2 = main_products.unit_id', 'left')
+                    ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
                     ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_bom_details.main_product_id", 'left')
                     ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
                     // ->join('products', 'products.id = main_boms.main_product_id', 'left')

@@ -6,7 +6,8 @@ use App\Models\DeliveryProductModel;
 use App\Models\DeliveryProductDetailModel;
 use App\Models\Transactions;
 use App\Models\TransactionDetail;
-use App\Models\ProductModel;
+use App\Models\MainProductModel;
+use App\Models\MainProductDetailModel;
 use App\Models\SecondProductModel;
 use App\Models\UnitConversionModel;
 use App\Models\UnitModel;
@@ -30,7 +31,8 @@ class DeliveryProduct extends BaseController
         $this->deliveryProductDetailModel = new DeliveryProductDetailModel();
         $this->transactionModel = new Transactions();
         $this->transactionDetailModel = new TransactionDetail();
-        $this->productModel = new ProductModel();
+        $this->mainProductModel = new MainProductModel();
+        $this->mainProductDetailModel = new MainProductDetailModel();
         $this->secondProductModel = new SecondProductModel();
         $this->unitConversionModel = new UnitConversionModel();
         $this->unitModel = new UnitModel();
@@ -116,7 +118,18 @@ class DeliveryProduct extends BaseController
                 }
                 
                 $originalProductId = $detail['original_product_id'];
-                $originalProduct = $this->productModel->find($originalProductId);
+                $originalProduct = $this->mainProductModel
+                ->select("
+                    main_products.*,
+                    main_product_details.main_product_id,
+                    main_product_details.subcon_id,
+                    main_product_details.quantity,
+                    main_product_details.qty_temporary
+                ")
+                ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                ->where('main_product_details.subcon_id',$transaction['subcon_id'])
+                ->where('main_product_details.id', $originalProductId)
+                ->get()->getFirstRow();
                 
                 if (!$originalProduct) {
                     throw new \Exception("Original product with ID $originalProductId not found");
@@ -142,14 +155,26 @@ class DeliveryProduct extends BaseController
             
             foreach ($productQtyToReduce as $productId => $totalQty) {
                 if ($totalQty > 0) {
-                    $product = $this->productModel->find($productId);
+                    $product = $this->mainProductModel
+                    ->select("
+                        main_products.*,
+                        main_product_details.main_product_id,
+                        main_product_details.subcon_id,
+                        main_product_details.quantity,
+                        main_product_details.qty_temporary
+                    ")
+                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                    ->where('main_product_details.subcon_id',$transaction['subcon_id'])
+                    ->where('main_product_details.id', $productId)
+                    ->get()->getFirstRow();
+
                     if ($product) {
-                        if ($product['quantity'] < $totalQty) {
-                            throw new \Exception("Insufficient stock for product {$product['name']}. Available: {$product['quantity']}, Required: {$totalQty}");
+                        if ($product->quantity < $totalQty) {
+                            throw new \Exception("Insufficient stock for product {$product->name}. Available: {$product->quantity}, Required: {$totalQty}");
                         }
                         
-                        $newQty = $product['quantity'] - $totalQty;
-                        $this->productModel->update($productId, [
+                        $newQty = $product->quantity - $totalQty;
+                        $this->mainProductDetailModel->update($productId, [
                             'quantity' => max(0, $newQty)
                         ]);
                     }
@@ -162,26 +187,32 @@ class DeliveryProduct extends BaseController
                 }
                 
                 $today = date("Y-m-d");
-                $query = $this->productModel
+                $query = $this->mainProductModel
                 ->select("
-                    products.*,
-                    services.name as service_name,
-                    COALESCE(s.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
-                    COALESCE(s2.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs2
+                    main_products.*,
+                    'nama service' as service_name,
+                    COALESCE(sd.grand_total_price, 0) as grand_total_price_per_pcs,
+                    '0' as grand_total_price_per_pcs2
                 ")
-                ->join('services', 'services.id = products.service_id', 'left')
-                ->join('pricelists s', "products.id = s.product_id AND '$today' BETWEEN s.start_date AND s.end_date", 'left')
-                ->join('pricelists s2', "services.id = s2.service_id AND '$today' BETWEEN s2.start_date AND s2.end_date", 'left')
-                ->where('products.id',$detail['original_product_id'])
+                ->join('main_pricelist_details sd', "sd.main_product_id = main_products.id", 'left')
+                ->join('main_pricelists s', "sd.main_pricelist_id = s.id", 'left')
+                ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                // ->join('main_pricelists s2', "services.id = s2.service_id AND '$today' BETWEEN s2.start_date AND s2.end_date", 'left')
+                // ->join('main_pricelist_details sd2', "s2.id = sd2.main_pricelist_id", 'left')
+                ->where('main_product_details.id',$detail['original_product_id'])
+                ->where("DATE(s.start_date) <=", $today)
+                ->where("DATE(s.end_date) >=", $today)
                 ->get();
 
                 if ( $query == false) {
                     $originalProduct = [];
-                    return redirect()->back()->with('error', 'Pricelist product not found'.$detail['original_product_id']);
+                    return redirect()->back()->with('error', 'Pricelist product not found '.$detail['original_product_id']);
                 }else{
                     $originalProduct = $query->getRowArray();                
+                    if ($originalProduct == null) {
+                        return redirect()->back()->with('error', 'Pricelist product not found '.$detail['original_product_id']);
+                    }
                 }
-
                 
                 $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
                     ? $detail['target_unit_id'] 
@@ -273,7 +304,7 @@ class DeliveryProduct extends BaseController
             foreach ($oldDetails as $oldDetail) {
                 $secondProduct = $this->secondProductModel->find($oldDetail['product_id']);
                 if ($secondProduct) {
-                    $originalProduct = $this->productModel
+                    $originalProduct = $this->mainProductModel
                         ->where('code', $secondProduct['code'])
                         ->first();
                     
@@ -300,10 +331,22 @@ class DeliveryProduct extends BaseController
             
             foreach ($oldProductQty as $productId => $qty) {
                 if ($qty > 0) {
-                    $product = $this->productModel->find($productId);
+                    $product = $this->mainProductModel
+                    ->select("
+                        main_products.*,
+                        main_product_details.main_product_id,
+                        main_product_details.subcon_id,
+                        main_product_details.quantity,
+                        main_product_details.qty_temporary
+                    ")
+                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                    ->where('main_product_details.subcon_id',$transaction['subcon_id'])
+                    ->where('main_product_details.id', $productId)
+                    ->get()->getFirstRow();
+
                     if ($product) {
                         $newQty = $product['quantity'] + $qty;
-                        $this->productModel->update($productId, ['quantity' => $newQty]);
+                        $this->mainProductDetailModel->update($productId, ['quantity' => $newQty]);
                     }
                 }
             }
@@ -355,14 +398,26 @@ class DeliveryProduct extends BaseController
             
             foreach ($productQtyToReduce as $productId => $totalQty) {
                 if ($totalQty > 0) {
-                    $product = $this->productModel->find($productId);
+                    $product = $this->mainProductModel
+                    ->select("
+                        main_products.*,
+                        main_product_details.main_product_id,
+                        main_product_details.subcon_id,
+                        main_product_details.quantity,
+                        main_product_details.qty_temporary
+                    ")
+                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                    ->where('main_product_details.subcon_id',$transaction['subcon_id'])
+                    ->where('main_product_details.id', $productId)
+                    ->get()->getFirstRow();
+
                     if ($product) {
                         if ($product['quantity'] < $totalQty) {
                             throw new \Exception("Insufficient stock for product {$product['name']}. Available: {$product['quantity']}, Required: {$totalQty}");
                         }
                         
                         $newQty = $product['quantity'] - $totalQty;
-                        $this->productModel->update($productId, ['quantity' => max(0, $newQty)]);
+                        $this->mainProductDetailDetailModel->update($productId, ['quantity' => max(0, $newQty)]);
                     }
                 }
             }
@@ -372,17 +427,19 @@ class DeliveryProduct extends BaseController
                     continue;
                 }
 
-                $originalProduct = $this->productModel
+                $originalProduct = $this->mainProductModel
                 ->select("
-                    products.*,
-                    services.name as service_name,
+                    main_products.*,
+                    'nama service' as service_name,
                     COALESCE(s.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs,
-                    COALESCE(s2.grand_total_price_per_pcs, 0) as grand_total_price_per_pcs2
+                    '0' as grand_total_price_per_pcs2
                 ")
-                ->join('services', 'services.id = products.service_id', 'left')
-                ->join('pricelists s', 'products.product_id = s.id', 'left')
-                ->join('pricelists s2', 'services.service_id = s2.id', 'left')
-                ->where('products.id',$detail['original_product_id'])
+                ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                ->join('main_pricelists s', "main_products.id = s.product_id AND '$today' BETWEEN s.start_date AND s.end_date", 'left')
+                ->join('main_pricelist_details sd', "s.id = sd.main_pricelist_id", 'left')
+                // ->join('main_pricelists s2', "services.id = s2.service_id AND '$today' BETWEEN s2.start_date AND s2.end_date", 'left')
+                // ->join('main_pricelist_details sd2', "s2.id = sd2.main_pricelist_id", 'left')
+                ->where('main_product_details.id',$detail['original_product_id'])
                 ->get()->getRowArray();
                 
                 $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
@@ -439,6 +496,7 @@ class DeliveryProduct extends BaseController
         if (!$delivery) {
             return redirect()->back()->with('error', 'Delivery product not found');
         }
+        $data_transaction = $this->transactionModel->where('id', $delivery['transaction_id'])->get()->getFirstRow();
 
         if ($delivery['status'] === 'confirm') {
             return redirect()->back()
@@ -456,9 +514,18 @@ class DeliveryProduct extends BaseController
             foreach ($oldDetails as $oldDetail) {
                 $secondProduct = $this->secondProductModel->find($oldDetail['product_id']);
                 if ($secondProduct) {
-                    $originalProduct = $this->productModel
-                        ->where('code', $secondProduct['code'])
-                        ->first();
+                    $originalProduct = $this->mainProductModel
+                    ->select("
+                        main_products.*,
+                        main_product_details.main_product_id,
+                        main_product_details.subcon_id,
+                        main_product_details.quantity,
+                        main_product_details.qty_temporary
+                    ")
+                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                    ->where('main_product_details.subcon_id',$data_transaction['subcon_id'])
+                    ->where('main_products.code', $secondProduct['code'])
+                    ->get()->getFirstRow();
                     
                     if ($originalProduct) {
                         $qtyInBaseUnit = $this->convertToBaseUnit(
@@ -466,12 +533,8 @@ class DeliveryProduct extends BaseController
                             $originalProduct['unit_id'],
                             $oldDetail['qty']
                         );
-                        
-                        $product = $this->productModel->find($originalProduct['id']);
-                        if ($product) {
-                            $newQty = $product['quantity'] + $qtyInBaseUnit;
-                            $this->productModel->update($originalProduct['id'], ['quantity' => $newQty]);
-                        }
+                        $newQty = $originalProduct['quantity'] + $qtyInBaseUnit;
+                        $this->mainProductDetailModel->update($originalProduct['id'], ['quantity' => $newQty]);
                     }
                     
                     $this->secondProductModel->updateQuantity(
@@ -564,7 +627,7 @@ class DeliveryProduct extends BaseController
                 foreach ($details as $detail) {
                     $secondProduct = $this->secondProductModel->find($detail['product_id']);
                     if ($secondProduct) {
-                        $originalProduct = $this->productModel
+                        $originalProduct = $this->mainProductModel
                             ->where('code', $secondProduct['code'])
                             ->first();
                         

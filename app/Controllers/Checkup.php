@@ -6,9 +6,10 @@ use App\Models\CheckupModel;
 use App\Models\EmployeeModel;
 use App\Models\MachineModel;
 use App\Models\Transactions;
-use App\Models\ProductModel;
-use App\Models\MaterialModel;
-use App\Models\BomModel;
+use App\Models\MainProductModel;
+use App\Models\MainProductDetailModel;
+use App\Models\MainBomModel;
+use App\Models\MainBomDetailModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -18,9 +19,9 @@ class Checkup extends BaseController
     protected $employeeModel;
     protected $machineModel;
     protected $transactionModel;
-    protected $productModel;
-    protected $materialModel;
-    protected $bomModel;
+    protected $mainProductModel;
+    protected $mainBomModel;
+    protected $mainBomDetailModel;
     
     public function __construct()
     {
@@ -28,9 +29,10 @@ class Checkup extends BaseController
         $this->employeeModel = new EmployeeModel();
         $this->machineModel = new MachineModel();
         $this->transactionModel = new Transactions();
-        $this->productModel = new ProductModel();
-        $this->materialModel = new MaterialModel();
-        $this->bomModel = new BomModel();
+        $this->mainProductModel = new MainProductModel();
+        $this->mainProductDetailModel = new MainProductDetailModel();
+        $this->mainBomModel = new MainBomModel();
+        $this->mainBomDetailModel = new MainBomDetailModel();
     }
     
     public function create()
@@ -51,9 +53,13 @@ class Checkup extends BaseController
         }
 
 
-        $boms = $this->bomModel->where('product_id', $this->request->getPost('product_id'))->get()->getResultArray();
+        $boms = $this->mainBomModel
+            ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id','left')
+            ->where('main_boms.main_product_id', $this->request->getPost('product_id'))
+            ->get()->getResultArray();
+
         foreach ($boms as $value) {
-            $material_quantity = $this->materialModel->where('id',$value['material_id'])->get()->getRowArray()['quantity'] - ($value['material_quantity'] * $this->request->getPost('total_production'));
+            $material_quantity = $this->mainProductModel->where('id',$value['main_product_id'])->get()->getRowArray()['quantity'] - ($value['quantity'] * $this->request->getPost('total_production'));
             if ($material_quantity < 0) {
                 return redirect()->back()->withInput()->with('error', 'The required quantity materials do not meet the requirements');
             }
@@ -77,9 +83,12 @@ class Checkup extends BaseController
         
         if ($this->checkupModel->insert($data)) {
             foreach ($boms as $value) {
-                $material_quantity = $this->materialModel->where('id',$value['material_id'])->get()->getRowArray()['quantity'] - ($value['material_quantity'] * $this->request->getPost('total_production'));
+                $material_quantity = $this->mainProductDetailModel
+                    ->where('main_product_id',$value['main_product_id'])
+                    ->where('subcon_id',$value['subcon_id'])
+                    ->get()->getRowArray()['quantity'] - ($value['quantity'] * $this->request->getPost('total_production'));
                 if ($material_quantity >= 0) {
-                    $this->materialModel->update($value['material_id'], [
+                    $this->mainProductDetailModel->update($value['main_product_id'], [
                         'quantity' => $material_quantity
                     ]);
                 }
@@ -103,6 +112,7 @@ class Checkup extends BaseController
             'total_production' => $this->request->getPost('total_production'),
         ];
         $data_get = $this->checkupModel->where('id', $id)->get()->getFirstRow();
+        $data_transaction = $this->transactionModel->where('id', $data_get->transaction_id)->get()->getFirstRow();
 
         if ($this->request->getPost('status') == 1) {
             $data = array_merge($data, [
@@ -123,10 +133,16 @@ class Checkup extends BaseController
                 'status' => 3,
             ]);
 
-            $product_qty = $this->productModel->where('id', $this->request->getPost('product_id'))->get()->getFirstRow()->quantity+$this->request->getPost('total_ok3');
-            $this->productModel->update($this->request->getPost('product_id'), [
-                'quantity' => $product_qty
-            ]);
+            $product_qty = $this->mainProductDetailModel
+                ->where('id', $this->request->getPost('product_id'))
+                ->where('subcon_id', $data_transaction->subcon_id)
+                ->get()->getFirstRow()->quantity+$this->request->getPost('total_ok3');
+            $this->mainProductDetailModel
+                ->where('id', $this->request->getPost('product_id'))
+                ->where('subcon_id', $data_transaction->subcon_id)
+                ->update(null,[
+                    'quantity' => $product_qty
+                ]);
         }
         
         // elseif ($this->request->getPost('status') == 3) {
@@ -146,6 +162,8 @@ class Checkup extends BaseController
     public function delete($id)
     {
         $checkup = $this->checkupModel->where('id',$id)->get()->getFirstRow();
+        $data_transaction = $this->transactionModel->where('id', $checkup->transaction_id)->get()->getFirstRow();
+        
         $product_id = $checkup->product_id;
         $total_production = $checkup->total_production;
 
@@ -154,12 +172,23 @@ class Checkup extends BaseController
         }
         
         if ($this->checkupModel->delete($id)) {
-            $boms = $this->bomModel->where('product_id', $product_id)->get()->getResultArray();
+            $boms = $this->mainBomModel
+                ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id','left')
+                ->where('main_product_id', $product_id)
+                ->get()->getResultArray();
+
             foreach ($boms as $value) {
-                $material_quantity = $this->materialModel->where('id',$value['material_id'])->get()->getRowArray()['quantity'] + ($value['material_quantity'] * $total_production);
-                $this->materialModel->update($value['material_id'], [
-                    'quantity' => $material_quantity
-                ]);
+                $material_quantity = $this->mainProductDetailModel
+                    ->where('main_product_id', $value['main_product_id'])
+                    ->where('subcon_id', $data_transaction['subcon_id'])
+                    ->get()->getRowArray()['quantity'] + ($value['quantity'] * $total_production);
+
+                $this->mainProductDetailModel
+                    ->where('main_product_id', $value['main_product_id'])
+                    ->where('subcon_id', $data_transaction['subcon_id'])
+                    ->update(null,[
+                        'quantity' => $material_quantity
+                    ]);
             }
 
             addLogHistory(session()->get('user_id'), 'DELETE', 'checkups');
