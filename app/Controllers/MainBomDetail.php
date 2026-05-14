@@ -83,7 +83,7 @@ class MainBomDetail extends BaseController
             'main_product_id'         => $this->request->getPost('main_product_id'),
             'name'         => $this->request->getPost('name'),
             'quantity'         => $this->request->getPost('quantity'),
-            'unit_id '         => $this->request->getPost('unit_id'),
+            'unit_id'         => $this->request->getPost('unit_id'),
             'price'         => 0,
             'status'         => $this->request->getPost('status'),
             'updated_by'      => session()->get('user_id'),
