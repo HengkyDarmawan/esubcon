@@ -83,7 +83,7 @@ class MainBomDetail extends BaseController
             'main_product_id'         => $this->request->getPost('main_product_id'),
             'name'         => $this->request->getPost('name'),
             'quantity'         => $this->request->getPost('quantity'),
-            'unit_id '         => $this->request->getPost('unit_id '),
+            'unit_id '         => $this->request->getPost('unit_id'),
             'price'         => 0,
             'status'         => $this->request->getPost('status'),
             'updated_by'      => session()->get('user_id'),
@@ -164,7 +164,7 @@ class MainBomDetail extends BaseController
 
                 $main_bom_id = (int) filter_var(trim($row[0]), FILTER_SANITIZE_NUMBER_INT);
                 $main_product_id = (int) filter_var(trim($row[1]), FILTER_SANITIZE_NUMBER_INT);
-                $unit_id = (int) filter_var(trim($row[2]), FILTER_SANITIZE_NUMBER_INT);
+                $unit_id= (int) filter_var(trim($row[2]), FILTER_SANITIZE_NUMBER_INT);
                 $name = $row[3];
                 $quantity = $row[4];
 
