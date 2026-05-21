@@ -104,7 +104,9 @@ $routes->group('dashboard', [
 
 
     $routes->get('checkups', 'Dashboard::checkups', ['as' => 'dashboard.checkups', 'filter' => 'permission:checkups.view']);
+    $routes->get('master_checkups', 'Dashboard::master_checkups', ['as' => 'dashboard.master_checkups', 'filter' => 'permission:master_checkups.view']);
     $routes->get('delivery-product', 'Dashboard::deliveryProducts', ['as' => 'dashboard.deliveryproducts', 'filter' => 'permission:deliveryproducts.view']);
+    $routes->get('delivery-material', 'Dashboard::deliveryMaterials', ['as' => 'dashboard.deliverymaterials', 'filter' => 'permission:deliverymaterials.view']);
 
 
     $routes->get('profile', 'Dashboard::profile', ['as' => 'dashboard.profile']);
@@ -346,6 +348,18 @@ $routes->group('delivery-product', ['filter' => 'auth'], function($routes) {
     $routes->get('get-unit-conversions', 'DeliveryProduct::getUnitConversions', ['filter' => 'permission:deliveryproducts.create']);
 });
 
+// Delivery Materials
+$routes->group('delivery-material', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'deliveryMaterial::create', ['as' => 'deliverymaterials.create', 'filter' => 'permission:deliverymaterials.create']);
+    $routes->post('update/(:num)', 'deliveryMaterial::update/$1', ['as' => 'deliverymaterials.update', 'filter' => 'permission:deliverymaterials.edit']);
+    $routes->get('delete/(:num)', 'deliveryMaterial::delete/$1', ['as' => 'deliverymaterials.delete', 'filter' => 'permission:deliverymaterials.delete']);
+    $routes->post('status/(:num)', 'deliveryMaterial::updateStatus/$1', ['as' => 'deliverymaterials.status', 'filter' => 'permission:deliverymaterials.process']);
+   
+    $routes->get('get-transaction-details', 'deliveryMaterial::getTransactionDetails', ['filter' => 'permission:deliverymaterials.create']);
+    $routes->get('get-delivery-details', 'deliveryMaterial::getDeliveryDetails', ['filter' => 'permission:deliverymaterials.view']);
+    $routes->get('get-unit-conversions', 'deliveryMaterial::getUnitConversions', ['filter' => 'permission:deliverymaterials.create']);
+});
+
 // Transactions
 $routes->group('transactions', ['filter' => 'auth'], function($routes) {
     
@@ -527,6 +541,13 @@ $routes->group('checkup', ['filter' => 'auth'], function($routes) {
     $routes->get('delete/(:num)', 'Checkup::delete/$1', ['as' => 'checkups.delete', 'filter' => 'permission:checkups.process']);
 });
 
+// Master Checkup
+$routes->group('master_checkup', ['filter' => 'auth'], function($routes) {
+    $routes->post('', 'MasterCheckup::create', ['as' => 'master_checkups.create', 'filter' => 'permission:master_checkups.create']);
+    $routes->post('update/(:num)', 'MasterCheckup::update/$1', ['as' => 'master_checkups.update', 'filter' => 'permission:master_checkups.edit']);
+    $routes->get('delete/(:num)', 'MasterCheckup::delete/$1', ['as' => 'master_checkups.delete', 'filter' => 'permission:master_checkups.delete']);
+});
+
 // Retur CRUD Routes
 $routes->group('retur', [
     'filter' => 'auth'
@@ -540,6 +561,7 @@ $routes->group('retur', [
     // API
     $routes->get('getTransactionMaterials', 'Retur::getTransactionMaterials');
     $routes->get('getDeliveryProducts', 'Retur::getDeliveryProducts');
+    $routes->get('getDeliveryMaterials', 'Retur::getDeliveryMaterials');
     $routes->get('getReturDetails', 'Retur::getReturDetails');
 });
 

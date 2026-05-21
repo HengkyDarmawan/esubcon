@@ -169,19 +169,25 @@ class MainProduct extends BaseController
                     continue;
                 }
 
-                $code = trim($row[0]);
-                $name = trim($row[1]);
-                $category = trim($row[2]);
+                $category = trim($row[0]);
+                $code = trim($row[1]);
+                $name = trim($row[2]);
                 $unitId = (int) filter_var(trim($row[3]), FILTER_SANITIZE_NUMBER_INT);
-                $quantity = isset($row[4]) ? (is_numeric(trim($row[4])) ? (float)trim($row[4]) : 0) : 0;
+                $status = $row[4] == 'active' ? '1' : '0';
                 $note = trim($row[5]);
+                $quantity = isset($row[6]) ? (is_numeric(trim($row[6])) ? (float)trim($row[6]) : 0) : 0;
+                $subcon_code = trim($row[6]);
 
                 if (empty($code) && empty($name) && empty($category)) {
                     continue;
                 }
 
+                if (empty($unitId)) {
+                    $unitId = null;
+                }
+
                 if (empty($code)) {
-                    $errors[] = "Row {$rowNumber}: Code is empty";
+                    $errors[] = "Row {$rowNumber}: Code is required";
                     $errorCount++;
                     continue;
                 } else {
@@ -194,19 +200,26 @@ class MainProduct extends BaseController
                 }
 
                 if (empty($name)) {
-                    $errors[] = "Row {$rowNumber}: Product Name is required";
+                    $errors[] = "Row {$rowNumber}: Name is required";
                     $errorCount++;
                     continue;
                 }
 
                 if (empty($category)) {
-                    $errors[] = "Row {$rowNumber}: Product Category is required";
+                    $errors[] = "Row {$rowNumber}: Category is required";
                     $errorCount++;
                     continue;
                 }
 
-                if (empty($unitId)) {
-                    $unitId = null;
+                if (empty($subcon_code)) {
+                    $errors[] = "Row {$rowNumber}: Subcon Code is required";
+                    $errorCount++;
+                    continue;
+                } else {
+                    $subcon_code = $this->subconModel->where('code', $subcon_code)->first();
+                    if ($subcon_code) {
+                        $subcon_code = $subcon_code->id;
+                    }
                 }
 
                 $data = [
@@ -214,13 +227,21 @@ class MainProduct extends BaseController
                     'name' => $name,
                     'category' => $category,
                     'unit_id' => $unitId,
-                    'quantity' => $quantity,
-                    'status' => 1,
+                    'status' => $status,
                     'note' => $note,
                     'created_by' => session()->get('user_id')
                 ];
 
-                if ($this->mainProductModel->insert($data)) {
+                $newProductId = $this->mainProductModel->insert($data);
+
+                if ($newProductId) {
+                    $this->mainProductDetailModel->insert([
+                        'main_product_id' => $newProductId,
+                        'subcon_id' => $subcon_id,
+                        'quantity' => $quantity,
+                        'created_by' => session()->get('user_id'),
+                        'qty_temporary' => 0
+                    ]);
                     $successCount++;
                 } else {
                     $errors[] = "Row {$rowNumber}: Failed to import main product '{$name}'";
@@ -256,7 +277,16 @@ class MainProduct extends BaseController
             ->setTitle("Product Import Template")
             ->setDescription("Template for importing products");
 
-        $headers = ['Code', 'Name', 'Category', 'Unit ID (Optional)', 'Quantity (Optional)', 'Note'];
+        $headers = [
+            "Category", 
+            "Code", 
+            "Name", 
+            "Unit (untuk FG & Material)", 
+            "Status", 
+            "Note", 
+            "Quantity (Optional)", 
+            "Subcon Code" 
+        ];
         $sheet->fromArray($headers, null, 'A1');
 
         $headerStyle = [
@@ -264,7 +294,7 @@ class MainProduct extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:H1')->applyFromArray($headerStyle);
 
         $units = $this->unitModel->findAll();
         $unitList = array_map(function($unit) {
@@ -277,7 +307,7 @@ class MainProduct extends BaseController
         $categoryList = ['FG','Material','Service'];
         $row = 1;
         foreach ($categoryList as $status) {
-            $hiddenSheet->setCellValue('C' . $row, $status);
+            $hiddenSheet->setCellValue('A' . $row, $status);
             $row++;
         }
         
@@ -289,7 +319,7 @@ class MainProduct extends BaseController
 
         $hiddenSheet->setSheetState(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet::SHEETSTATE_HIDDEN);
 
-        $categoryValidation = $sheet->getCell('C2')->getDataValidation();
+        $categoryValidation = $sheet->getCell('A2')->getDataValidation();
         $categoryValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
         $categoryValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
         $categoryValidation->setAllowBlank(false);
@@ -300,10 +330,10 @@ class MainProduct extends BaseController
         $categoryValidation->setError('Please select a Category from the list');
         $categoryValidation->setPromptTitle('Select Category');
         $categoryValidation->setPrompt('Choose a Category from the dropdown list');
-        $categoryValidation->setFormula1('Data!$C$1:$C$' . count($categoryList));
+        $categoryValidation->setFormula1('Data!$A$1:$A$' . count($categoryList));
 
         for ($i = 2; $i <= 1000; $i++) {
-            $sheet->getCell('C' . $i)->setDataValidation(clone $categoryValidation);
+            $sheet->getCell('A' . $i)->setDataValidation(clone $categoryValidation);
         }
 
         $unitValidation = $sheet->getCell('D2')->getDataValidation();
@@ -324,17 +354,27 @@ class MainProduct extends BaseController
         }
 
         $exampleData = [
-            ['PD-Kemeja', 'Product Example Kemeja', 'FG', $units[0]['id'].' - '.$units[0]['name'], '10', 'Note 1'],
-            ['PD-Rok', 'Product Example Rok', 'FG', $units[0]['id'].' - '.$units[0]['name'], '20', 'Note 2'],
+            [
+                'FG',
+                'PD-Kemeja', 
+                'Product Example Kemeja', 
+                $units[0]['id'].' - '.$units[0]['name'], 
+                'active',
+                'Note 1',
+                '10',
+                'SB001'
+            ],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
         $sheet->getColumnDimension('A')->setWidth(20);
         $sheet->getColumnDimension('B')->setWidth(30);
         $sheet->getColumnDimension('C')->setWidth(20);
-        $sheet->getColumnDimension('D')->setWidth(20);
+        $sheet->getColumnDimension('D')->setWidth(30);
         $sheet->getColumnDimension('E')->setWidth(20);
         $sheet->getColumnDimension('F')->setWidth(20);
+        $sheet->getColumnDimension('G')->setWidth(20);
+        $sheet->getColumnDimension('H')->setWidth(20);
 
         $spreadsheet->setActiveSheetIndex(0);
 

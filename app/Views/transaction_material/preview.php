@@ -156,7 +156,7 @@ foreach ($transaction['details'] as $detail) {
                                                 }
 
                                                 $globalStock[$index_bom] = $available_after;
-                                                $ratio = 0;
+                                                $ratio = 1;
                                                 if($material['uc_ratio2'] != null){
                                                     $ratio = $material['uc_ratio2'];
                                                 }elseif ($material['uc_ratio'] != null){

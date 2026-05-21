@@ -34,7 +34,7 @@ class Transactions extends Model
         'confirm_po_material_subcon_at',
         'confirm_po_material_irc_at',
         'finished_irc_at',
-        'transaction_material',
+        'transaction_material'
     ];
 
     // Dates
@@ -121,7 +121,7 @@ class Transactions extends Model
                         units.id as unit_id, 
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
-                        COALESCE(material_transactions.bom_quantity, main_bom_details.quantity, 0) AS material_quantity,
+                        COALESCE(main_bom_details.quantity, 0) AS material_quantity,
                         main_pricelists.number as pricelists_code,
                         main_product_details.qty_temporary,
                         main_product_details.quantity as materials_quantity,
@@ -135,6 +135,7 @@ class Transactions extends Model
                         uc2.ratio2 as uc_ratio2,
                     ")
                     ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id','left')
+                    // ->join('main_boms', 'main_boms.id = '.$value['fix_main_bom_id'],'left')
                     ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id','left')
                     ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                     ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')

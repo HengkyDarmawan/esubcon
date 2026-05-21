@@ -119,6 +119,15 @@ class MainBom extends BaseController
         ];
         
         if ($this->mainBomModel->update($id, $data)) {
+            if ($this->request->getPost('status') == '1') {
+                $this->mainBomDetailModel->builder()
+                ->where('main_bom_id', $id)
+                ->update(['status' => '1']);
+            }else{
+                $this->mainBomDetailModel->builder()
+                ->where('main_bom_id', $id)
+                ->update(['status' => '0']);
+            }
             addLogHistory(session()->get('user_id'), 'UPDATE', 'main_bom');
             return redirect()->to('/dashboard/main_bom')->with('success', 'Main bom updated successfully!');
         } else {

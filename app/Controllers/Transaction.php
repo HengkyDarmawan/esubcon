@@ -371,7 +371,7 @@ class Transaction extends BaseController
                 $boms = [];
                 $main_bom = [];
                 if($product){
-                    $main_bom = $this->mainBomModel->where('main_boms.main_product_id', $product['id'])->first();
+                    $main_bom = $this->mainBomModel->where('main_boms.main_product_id', $product['id'])->where('main_boms.status', '1')->first();
                     // if ($main_bom) {
                         $boms = $this->mainBomDetailModel->select("
                                 main_bom_details.*, 
@@ -402,6 +402,7 @@ class Transaction extends BaseController
                     $detail = [
                         // 'main_bom'          => $main_bom,
                         'boms'              => $boms,
+                        'fix_main_bom_id'   => $main_bom['id'],
                         'product'           => $product,
                         'product_id'        => $product ? $product['main_product_detail_id'] : '',
                         'product_code'      => $row[1],
@@ -549,6 +550,7 @@ class Transaction extends BaseController
                     'product_code'   => $value['product_code'],
                     'product_name'   => $value['product_name'],
                     'detail'         => $value['detail'],
+                    'fix_main_bom_id'=> $value['fix_main_bom_id'],
                     'qty_available'  => $value['product']['quantity'] - $value['product']['qty_temporary'],
                 ];
             }
@@ -582,12 +584,12 @@ class Transaction extends BaseController
                     throw new \Exception("Product ".$detail['product']['code']." - ".$detail['product']['name']." Pricelist Expired");
                 }
             
-                $product = $this->mainProductDetailModel->where('id',$detail['product']['main_product_details_id'])->get()->getFirstRow();
-                $quantity = $product->qty_temporary + $shortage;
+                // $product = $this->mainProductDetailModel->where('id',$detail['product']['main_product_details_id'])->get()->getFirstRow();
+                // $quantity = $product->qty_temporary + $shortage;
                 
-                $this->mainProductDetailModel->update($detail['product']['main_product_details_id'],[
-                    'qty_temporary' => $quantity
-                ]);
+                // $this->mainProductDetailModel->update($detail['product']['main_product_details_id'],[
+                //     'qty_temporary' => $quantity
+                // ]);
                 // echo json_encode();die;
                 $this->productTransactionModel->insert([
                     'transaction_id' => $poId,
@@ -614,7 +616,7 @@ class Transaction extends BaseController
                     }
                     $globalStock[$index_bom] = $available_after;
 
-                    $material2 = $this->mainProductDetailModel->where('id',(int)$material['main_product_details_id'])->first();
+                    // $material2 = $this->mainProductDetailModel->where('id',(int)$material['main_product_details_id'])->first();
                     
                     $qty_temporary = 0;
                     if ($shortage > 0) {
@@ -623,11 +625,13 @@ class Transaction extends BaseController
                         $qty_temporary = $needed;
                     }
 
-                    $quantity = $material2['qty_temporary'] + $qty_temporary;
+                    // if ($material2) {
+                    //     $quantity = $material2['qty_temporary'] + $qty_temporary;
+                    //     $this->mainProductDetailModel->update($material['main_product_details_id'],[
+                    //         'qty_temporary' => $quantity
+                    //     ]);
+                    // }
                     
-                    $this->mainProductDetailModel->update($material['main_product_details_id'],[
-                        'qty_temporary' => $quantity
-                    ]);
                     $this->materialTransactionModel->insert([
                         'transaction_id' => $poId,
                         'material_id' =>  $material['main_product_details_id'],
@@ -635,6 +639,7 @@ class Transaction extends BaseController
                         'bom_quantity' => $material['material_quantity'],
                         'price' => $material['grand_total_price_per_pcs'],
                     ]);
+                    
                 endforeach;
             endforeach;
 

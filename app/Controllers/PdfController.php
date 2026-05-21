@@ -355,7 +355,7 @@ class PdfController extends BaseController
             'company_name' => 'PT Subcon',
             'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat' => $transaction['code'],
-            'tanggal' => explode(' - ',$transaction['date']) ? explode(' - ',$transaction['date'])[1] : '',
+            'tanggal' => $transaction['date'],
             'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
             'transaction' => $transaction,

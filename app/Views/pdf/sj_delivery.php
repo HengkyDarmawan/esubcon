@@ -3,118 +3,360 @@
 <head>
   <meta charset="utf-8">
   <title>Surat Jalan</title>
+
   <style>
-    body {
+    body{
       font-family: Arial, Helvetica, sans-serif;
       font-size: 12px;
-      color: #111;
-      margin: 0;
-      padding: 20px;
+      color:#000;
+      margin:0;
+      padding:25px 35px;
     }
-    h2 { margin: 0; }
-    table { border-collapse: collapse; }
-    th, td { font-size: 12px; }
-    .bordered td, .bordered th { border: 1px solid #000; }
-    .center { text-align: center; }
-    .right { text-align: right; }
-    .bold { font-weight: bold; }
+
+    table{
+      border-collapse: collapse;
+      width:100%;
+    }
+
+    .top-header td{
+      vertical-align: top;
+    }
+
+    .company-name{
+      font-size: 22px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .company-address{
+      line-height: 18px;
+      font-size: 12px;
+    }
+
+    .sj-title{
+      font-size: 20px;
+      font-weight: bold;
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .sj-number{
+      text-align:center;
+      font-size: 18px;
+      font-weight: bold;
+      margin-top: 2px;
+    }
+
+    .header-right{
+      font-size: 12px;
+      line-height: 20px;
+      margin-top: 10px;
+    }
+
+    .header-right td{
+      padding: 1px 0;
+    }
+
+    .customer{
+      margin-top: 18px;
+      margin-bottom: 10px;
+      line-height: 18px;
+      font-size: 12px;
+    }
+
+    .customer b{
+      font-size: 13px;
+    }
+
+    .items{
+      margin-top: 10px;
+    }
+
+    .items th,
+    .items td{
+      border:1px solid #000;
+      padding:8px 6px;
+      font-size:12px;
+    }
+
+    .items th{
+      text-align:center;
+      font-weight:bold;
+    }
+
+    .items td{
+      vertical-align: top;
+    }
+
+    .center{
+      text-align:center;
+    }
+
+    .footer{
+      margin-top: 25px;
+      font-size:12px;
+      line-height: 22px;
+    }
+
+    .signature{
+      margin-top: 40px;
+      width:100%;
+    }
+
+    .signature td{
+      width:50%;
+      vertical-align: top;
+    }
+
+    .sign-space{
+      height:70px;
+    }
+
+    .sign-name{
+      margin-top: 5px;
+      display:inline-block;
+      min-width:200px;
+      border-top:1px dotted #000;
+      text-align:center;
+      padding-top:3px;
+    }
+
+    .small{
+      font-size:11px;
+    }
   </style>
 </head>
+
 <body>
 
-  <!-- HEADER -->
-  <table width="100%" style="margin-bottom:10px;">
-    <tr>
-      <td width="60%">
-        <h2><?= esc($irc['name']) ?></h2>
-        <p style="margin:2px 0; font-size:11px;">
-          <?= esc($transaction['subcons_address']) ?>
-        </p>
-        <p style="margin:2px 0; font-size:11px;">
-          Telp: <?= esc($transaction['subcons_phone']) ?> | Email: <?= esc($transaction['subcons_email']) ?>
-        </p>
-      </td>
-      <td width="40%" align="right" valign="top">
-        <div style="font-size:16px; font-weight:bold;">SURAT JALAN</div>
-        <div style="font-size:12px;">No : <b>D<?= $transaction_no['sj'] ?></b></div>
-        <div style="font-size:12px;">Tanggal: <?= esc($tanggal ?? date('Y-m-d')) ?></div>
-        <div style="font-size:12px;">Ref: <?= esc($ref ?? '-') ?></div>
-      </td>
-    </tr>
-  </table>
+<!-- HEADER -->
+<table class="top-header">
+  <tr>
 
-  <!-- INFO PENGIRIM / PENERIMA -->
-  <table width="100%" border="1" cellspacing="0" cellpadding="4" style="margin-bottom:10px;">
-    <tr>
-      <td width="50%" valign="top">
-        <b>Pengirim</b><br>
-        <?= esc($transaction['subcons_name'] ?? '-') ?><br>
-        Alamat: <?= esc($transaction['subcons_address'] ?? '-') ?><br>
-        Telp: <?= esc($transaction['subcons_phone'] ?? '-') ?>
-      </td>
-      <td width="50%" valign="top">
-        <b>Penerima</b><br>
-        <?= esc($irc['name'] ?? '-') ?><br>
-        Alamat: <?= esc($irc['address'] ?? '-') ?><br>
-        Telp: <?= esc($irc['phone'] ?? '-') ?>
-      </td>
-    </tr>
-  </table>
+    <!-- KIRI -->
+    <td width="65%">
+      <div class="company-name">
+        PT. IRC INOAC INDONESIA
+      </div>
 
-  <!-- TABEL BARANG -->
-  <table width="100%" border="1" cellspacing="0" cellpadding="6" class="bordered">
-    <thead style="background:#f3f3f3;">
-      <tr>
-        <th>No</th>
-        <th>Order Number</th>
-        <th>Nama Barang Material</th>
-        <th>Kode</th>
-        <th>Qty</th>
-        <th>Satuan</th>
-        <th>Keterangan</th>
-      </tr>
-    </thead>
-    <tbody>
-      <?php if (!empty($deliveryProduct['details']) && is_array($deliveryProduct['details'])): ?>
-        <?php foreach ($deliveryProduct['details'] as $i => $row): ?>
-          <tr>
-            <td class="center"><?= $i+1 ?></td>
-            <td><?= esc($deliveryProduct['code'] ?? '-') ?></td>
-            <td><?= esc($row['product_name'] ?? '-') ?></td>
-            <td><?= esc($row['product_code'] ?? '-') ?></td>
-            <td><?= esc($row['qty'] ?? '-') ?></td>
-            <td><?= esc($row['unit_name'] ?? '-') ?></td>
-            <td><?= esc('-') ?></td>
-          </tr>
-        <?php endforeach; ?>
-      <?php else: ?>
+      <div class="company-address">
+        JL. HAYAM WURUK NO. 8 WISMA HAYAM WURUK LT. 7<br>
+        KEBON KELAPA GAMBIR JAKARTA PUSAT<br>
+        DKI JAKARTA 10120<br>
+        PHONE : (021) 3500909 (25 LINES)<br>
+        FAX : (021) 3500861-3<br>
+        N.P.W.P : 0010002434052000<br>
+        S.K. Pengukuhan : PKP 0010002434052000
+      </div>
+    </td>
+
+    <!-- KANAN -->
+    <td width="35%" valign="top">
+
+      <table class="header-right">
         <tr>
-          <td class="center">1</td>
-          <td colspan="5">Tidak ada barang</td>
+          <td width="90">Tanggal</td>
+          <td width="10">:</td>
+          <td><?= date("d/m/Y", strtotime($deliveryProduct['created_at'])) ?></td>
         </tr>
-      <?php endif; ?>
-    </tbody>
-  </table>
 
-  <!-- CATATAN -->
-  <p style="font-size:11px; margin-top:8px;">
-    <b>Catatan:</b> <?= esc($catatan ?? 'Pastikan barang sesuai dengan surat jalan ini saat diterima.') ?>
-  </p>
+        <tr>
+          <td>PO No.</td>
+          <td>:</td>
+          <td><?= esc($po_no ?? '28050003') ?></td>
+        </tr>
 
-  <!-- TANDA TANGAN -->
-  <table width="100%" style="margin-top:40px; font-size:12px; text-align:center;">
+        <tr>
+          <td>SO No.</td>
+          <td>:</td>
+          <td><?= esc($so_no ?? 'ARSO26282006483') ?></td>
+        </tr>
+
+        <tr>
+          <td>Langganan No.</td>
+          <td>:</td>
+          <td><?= esc($langganan_no ?? 'C-AD157') ?></td>
+        </tr>
+      </table>
+
+    </td>
+
+  </tr>
+</table>
+
+<!-- JUDUL -->
+<div class="sj-title">
+  SURAT JALAN
+</div>
+
+<div class="sj-number">
+  NO. <?= esc($transaction_no['sj'] ?? '260027579') ?>
+</div>
+
+<!-- CUSTOMER -->
+<div class="customer">
+  Kepada Yth<br>
+
+  <b>
+    <?= esc($customer_name ?? 'PT. ASTHA GUNA POLYGOMU') ?>
+  </b><br>
+
+  <?= esc($customer_address ?? 'JALAN MILLENIUM, KAWASAN INDUSTRI MILLENIUM') ?><br>
+  <?= esc($customer_address2 ?? 'BLOK E2 NO.17 PEUSAR, PANONGAN KAB.') ?><br>
+  <?= esc($customer_city ?? 'TANGERANG BANTEN') ?>
+</div>
+
+<!-- TABEL -->
+<table class="items">
+
+  <thead>
     <tr>
-      <td width="33%">
-        Pengirim<br><br><br><br>( <?= esc($sign_pengirim ?? '_________________') ?> )
-      </td>
-      <td width="33%">
-        Kurir<br><br><br><br>( <?= esc($sign_kurir ?? '_________________') ?> )
-      </td>
-      <td width="33%">
-        Penerima<br><br><br><br>( <?= esc($sign_penerima ?? '_________________') ?> )
-      </td>
+      <th width="5%">No.</th>
+      <th width="16%">Kode Barang</th>
+      <th width="16%">Kode Barang (Langganan)</th>
+      <th width="28%">Nama Barang</th>
+      <th width="12%">Kuantitas</th>
+      <th width="23%">Keterangan</th>
     </tr>
-  </table>
+  </thead>
+
+  <tbody>
+
+    <?php if (!empty($deliveryProduct['details']) && is_array($deliveryProduct['details'])): ?>
+
+      <?php foreach ($deliveryProduct['details'] as $i => $row): ?>
+
+        <tr>
+
+          <td class="center">
+            <?= $i + 1 ?>
+          </td>
+
+          <td>
+            <?= esc($row['product_code']) ?>
+          </td>
+
+          <td>
+            <?= esc($row['product_code']) ?>
+          </td>
+
+          <td>
+            <?= esc($row['product_name']) ?>
+          </td>
+
+          <td class="center">
+            <?= esc($row['qty']) ?>
+            <?= esc($row['unit_name']) ?>
+          </td>
+
+          <td>
+            -
+          </td>
+
+        </tr>
+
+      <?php endforeach; ?>
+
+    <?php else: ?>
+
+      <!-- DATA STATIS -->
+      <tr>
+
+        <td class="center">1</td>
+
+        <td>
+          AG-4615FMT-029.0
+        </td>
+
+        <td>
+          AG-4615FMT-029.0
+        </td>
+
+        <td>
+          COMPOUND
+        </td>
+
+        <td class="center">
+          72.00 KILOGR.
+        </td>
+
+        <td>
+          -
+        </td>
+
+      </tr>
+
+    <?php endif; ?>
+
+    <!-- ROW KOSONG BIAR MIRIP TEMPLATE -->
+    <?php for($x = 0; $x < 3; $x++): ?>
+      <tr>
+        <td style="height:45px;"></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td></td>
+      </tr>
+    <?php endfor; ?>
+
+  </tbody>
+
+</table>
+
+<!-- FOOTER -->
+<div class="footer">
+
+  Dikirim dengan kendaraan No. :
+  <?= esc($vehicle_no ?? '-') ?>
+  <br>
+
+  Barang tsb. diatas diterima dengan baik.
+
+  <br><br>
+
+  <div class="small">
+    Kirim Ke :
+    <?= esc($ship_to ?? 'KOMPLEK IPI PASAR KEMIS') ?>
+    <br>
+
+    <?= esc($ship_to_address ?? 'JL. AGARINDO RAYA, SUKAMANTRI, PASAR KEMIS TANGERANG') ?>
+  </div>
+
+</div>
+
+<!-- SIGNATURE -->
+<table class="signature">
+
+  <tr>
+
+    <td align="center">
+      Tanda tangan penerima
+
+      <div class="sign-space"></div>
+
+      <div class="sign-name">
+        <?= esc($receiver_name ?? '') ?>
+      </div>
+    </td>
+
+    <td align="center">
+
+      Hormat kami,<br>
+      <b>PT. IRC INOAC INDONESIA</b>
+
+      <div class="sign-space"></div>
+
+      <div class="sign-name">
+        <?= esc($sender_name ?? 'NURYADI') ?>
+      </div>
+
+    </td>
+
+  </tr>
+
+</table>
 
 </body>
 </html>

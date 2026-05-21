@@ -154,6 +154,9 @@ class DeliveryProductModel extends Model
                 if ($qtyDelivered < $qtyReceived) {
                     throw new \Exception("Qty received ($qtyReceived) tidak boleh lebih besar dari qty delivery ($qtyDelivered)");
                 }
+                if ($qtyReceived < $qtyDelivered) {
+                    $qtyReceived = $qtyDelivered-$qtyReceived;
+                }
 
                 $db->table('delivery_product_details')
                     ->where('id', $detail['id'])
@@ -183,64 +186,65 @@ class DeliveryProductModel extends Model
                         break;
                     }
                     
-                    if ($qtyDifference > 0) {
-                        if ($originalProduct) {
-                            $qtyDiffInBaseUnit = $this->convertToBaseUnit(
-                                $secondProduct['unit_id'],
-                                $originalProduct['unit_id'],
-                                $qtyDifference
-                            );
+                    // if ($qtyDifference > 0) {
+                    //     if ($originalProduct) {
+                    //         $qtyDiffInBaseUnit = $this->convertToBaseUnit(
+                    //             $secondProduct['unit_id'],
+                    //             $originalProduct['unit_id'],
+                    //             $qtyDifference
+                    //         );
 
-                            $productOrigin = $mainProductModel
-                                ->select("
-                                    main_products.id,
-                                    main_product_details.quantity
-                                ")
-                                ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
-                                ->where('code', $secondProduct['code'])
-                                ->where('unit_id', $originalProduct['unit_id'])
-                                ->where('subcon_id', $secondProduct['subcon_id'])
-                                ->first();
+                    //         $productOrigin = $mainProductModel
+                    //             ->select("
+                    //                 main_products.id,
+                    //                 main_products.quantity
+                    //             ")
+                    //             ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
+                    //             ->where('code', $originalProduct['code'])
+                    //             ->where('unit_id', $originalProduct['unit_id'])
+                    //             ->where('subcon_id', $secondProduct['subcon_id'])
+                    //             ->first();
 
-                            if ($productOrigin) {
-                                $newQty = $productOrigin['quantity'] + $qtyDiffInBaseUnit;
-                                $mainProductModel->update($productOrigin['id'], [
-                                    'quantity' => $newQty
-                                ]);
-                            }
-                        }
-                    }
+                    //             echo json_encode($originalProduct);die;
+                    //         if ($productOrigin) {
+                    //             $newQty = $productOrigin['quantity'] + $qtyDiffInBaseUnit;
+                    //             $mainProductModel->update($productOrigin['id'], [
+                    //                 'quantity' => $newQty
+                    //             ]);
+                    //         }
+                    //     }
+                    // }
 
-                    $mainSubconProduct = $mainProductModel
-                        ->select("
-                            main_products.id,
-                            main_product_details.quantity
-                        ")
-                        ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
-                        ->where('code', $secondProduct['code'])
-                        ->where('unit_id', $secondProduct['unit_id'])
-                        ->where('subcon_id', $mainSubcon['id'])
-                        ->first();
+                    // $mainSubconProduct = $mainProductModel
+                    //     ->select("
+                    //         main_products.id,
+                    //         main_product_details.quantity
+                    //     ")
+                    //     ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
+                    //     ->where('code', $secondProduct['code'])
+                    //     ->where('unit_id', $secondProduct['unit_id'])
+                    //     ->where('subcon_id', $mainSubcon['id'])
+                    //     ->first();
 
-                    if ($mainSubconProduct) {
-                        $newQtyMain = $mainSubconProduct['quantity'] + $qtyReceived;
-                        $mainProductModel->update($mainSubconProduct['id'], [
-                            'quantity' => $newQtyMain
-                        ]);
-                    } else {
-                        $main_product_data = $mainProductModel
-                        ->where('code', $secondProduct['code'])
-                        ->first();
+                    // if ($mainSubconProduct) {
+                    //     $newQtyMain = $mainSubconProduct['quantity'] + $qtyReceived;
+                    //     $mainProductModel->update($mainSubconProduct['id'], [
+                    //         'quantity' => $newQtyMain
+                    //     ]);
+                    // } else {
+                    //     $main_product_data = $mainProductModel
+                    //     ->where('code', $secondProduct['code'])
+                    //     ->first();
 
-                        $newProductData = [
-                            'main_product_id' => $main_product_data['id'],
-                            'subcon_id' => $mainSubcon['id'],
-                            'quantity' => $qtyReceived,
-                            'created_by' => session()->get('user_id'),
-                            'updated_by' => session()->get('user_id'),
-                        ];
-                        $mainProductDetailModel->insert($newProductData);
-                    }
+                    //     $newProductData = [
+                    //         'main_product_id' => $main_product_data['id'],
+                    //         'subcon_id' => $mainSubcon['id'],
+                    //         'quantity' => $qtyReceived,
+                    //         'created_by' => session()->get('user_id'),
+                    //         'updated_by' => session()->get('user_id'),
+                    //     ];
+                    //     $mainProductDetailModel->insert($newProductData);
+                    // }
                 }
             }
 
@@ -292,9 +296,17 @@ echo json_encode($dbError);die;
         $mainProductDetailModel = new MainProductDetailModel();
         
         $details = $detailModel
-            ->select('delivery_product_details.*, second_products.code as product_code, second_products.name as product_name, second_products.unit_id, units.name as unit_name, transactions.code as transaction_code')
-            ->join('second_products', 'second_products.id = delivery_product_details.product_id','left')
-            ->join('units', 'units.id = second_products.unit_id', 'left')
+            ->select("
+                delivery_product_details.*, 
+                main_products.code as product_code, 
+                main_products.name as product_name, 
+                main_products.unit_id, 
+                units.name as unit_name, 
+                transactions.code as transaction_code
+            ")
+            ->join('main_product_details', 'main_product_details.id = delivery_product_details.product_id','left')
+            ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
+            ->join('units', 'units.id = main_products.unit_id', 'left')
             ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
             ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
             ->where('delivery_product_id', $id)

@@ -121,6 +121,7 @@ class DeliveryProduct extends BaseController
                 $originalProduct = $this->mainProductModel
                 ->select("
                     main_products.*,
+                    main_product_details.id as main_product_detail_id,
                     main_product_details.main_product_id,
                     main_product_details.subcon_id,
                     main_product_details.quantity,
@@ -190,6 +191,7 @@ class DeliveryProduct extends BaseController
                 $query = $this->mainProductModel
                 ->select("
                     main_products.*,
+                    main_product_details.id as main_product_detail_id,
                     'nama service' as service_name,
                     COALESCE(sd.grand_total_price, 0) as grand_total_price_per_pcs,
                     '0' as grand_total_price_per_pcs2
@@ -231,7 +233,7 @@ class DeliveryProduct extends BaseController
                 
                 $detailData = [
                     'delivery_product_id' => $deliveryId,
-                    'product_id' => $secondProductId,
+                    'product_id' => $originalProduct['main_product_detail_id'],
                     'qty' => $detail['qty'],
                     'price' => (int)$originalProduct['grand_total_price_per_pcs'],
                     'price_service' => (int)$originalProduct['grand_total_price_per_pcs2']
@@ -625,25 +627,30 @@ class DeliveryProduct extends BaseController
                     ->findAll();
                 
                 foreach ($details as $detail) {
-                    $secondProduct = $this->secondProductModel->find($detail['product_id']);
-                    if ($secondProduct) {
-                        $originalProduct = $this->mainProductModel
-                            ->where('code', $secondProduct['code'])
-                            ->first();
+                    // $secondProduct = $this->secondProductModel->find($detail['product_id']);
+                    // if ($secondProduct) {
+                        // $originalProduct = $this->mainProductModel
+                        //     ->where('code', $detail['code'])
+                        //     ->first();
                         
-                        if ($originalProduct) {
-                            if (!isset($deliveredQty[$originalProduct['id']])) {
-                                $deliveredQty[$originalProduct['id']] = 0;
-                            }
+                        // if ($originalProduct) {
+                        //     if (!isset($deliveredQty[$originalProduct['id']])) {
+                        //         $deliveredQty[$originalProduct['id']] = 0;
+                        //     }
                             
-                            $qtyInBaseUnit = $this->convertToBaseUnit(
-                                $secondProduct['unit_id'],
-                                $originalProduct['unit_id'],
-                                $detail['qty']
-                            );
-                            $deliveredQty[$originalProduct['id']] += $qtyInBaseUnit;
-                        }
-                    }
+                            $deliveredQty[$detail['product_id']] = 0;
+                            $result = $this->deliveryProductModel
+                            ->selectSum('delivery_product_details.qty_received', 'total_qty')
+                            ->join('delivery_product_details', 'delivery_product_details.delivery_product_id = delivery_products.id')
+                            ->where('delivery_products.status', 'confirm')
+                            ->where('delivery_product_details.product_id', $detail['product_id'])
+                            ->get()
+                            ->getRow();
+                            $qtyInBaseUnit = $result->total_qty ?? 0;
+
+                            $deliveredQty[$detail['product_id']] += $qtyInBaseUnit;
+                        // }
+                    // }
                 }
             }
             
@@ -662,7 +669,9 @@ class DeliveryProduct extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'Error: ' => $e->getMessage(),
+                'in' => $e->getFile(),
+                'on_line' => $e->getLine(),
             ]);
         }
     }

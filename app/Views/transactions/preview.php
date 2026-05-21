@@ -344,7 +344,7 @@ foreach ($data['details'] as $detail) {
 
                                                             $needed = (($material['quantity'] - $material['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
 
-                                                            $needed = $material['quantity'] * $detail['qty']-$material['material_quantity_real'];
+                                                            $needed = $material['quantity'] * $detail['qty'];
 
                                                             $shortage = 0;
                                                             $available_after = $available_before;

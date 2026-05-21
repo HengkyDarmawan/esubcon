@@ -101,9 +101,12 @@
                                         <div class="form-button-action">
                                             <button type="button" class="btn m-1 btn-info btn-sm" 
                                                     onclick="detailCheckup(
+                                                    '<?= $value['id'] ?>',
                                                     '<?= $value['date_fix'] ?>',
                                                     '<?= $value['date_use'] ?>',
                                                     '<?= $value['employee_id'] ?>',
+                                                    '<?= $value['employee_id2'] ?>',
+                                                    '<?= $value['employee_id3'] ?>',
                                                     '<?= $value['machine_id'] ?>',
                                                     '<?= $value['transaction_id'] ?>',
                                                     '<?= $value['product_id'] ?>',
@@ -125,19 +128,23 @@
                                                     '<?= $value['confirm3_at'] ?>',
                                                     '<?= $value['created_at'] ?>',
                                                     '<?= $value['updated_at'] ?>',
-                                                    '<?= $value['status'] ?>'
+                                                    '<?= $value['status'] ?>',
+                                                    '<?= $value['lot_produksi'] ?>',
+                                                    '<?= $value['lot_compound'] ?>'
                                                     )" 
                                                     data-original-title="Detail checkup">
                                                 Detail
                                             </button>
                                             <?php if ($value['status'] < 3): ?>
                                                 <?php if (user_permission('checkups.edit')) { ?>
-                                                <button type="button" class="btn m-1 btn-primary btn-sm" 
+                                                <!-- <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                         onclick="editCheckup(
                                                         '<?= $value['id'] ?>',
                                                         '<?= $value['date_fix'] ?>',
                                                         '<?= $value['date_use'] ?>',
                                                         '<?= $value['employee_id'] ?>',
+                                                        '<?= $value['employee_id2'] ?>',
+                                                        '<?= $value['employee_id3'] ?>',
                                                         '<?= $value['machine_id'] ?>',
                                                         '<?= $value['transaction_id'] ?>',
                                                         '<?= $value['product_id'] ?>',
@@ -159,19 +166,23 @@
                                                         '<?= $value['confirm3_at'] ?>',
                                                         '<?= $value['created_at'] ?>',
                                                         '<?= $value['created_at'] ?>',
-                                                        '<?= $value['status'] ?>'
+                                                        '<?= $value['status'] ?>',
+                                                        '<?= $value['lot_produksi'] ?>',
+                                                        '<?= $value['lot_compound'] ?>'
                                                         )" 
                                                         data-original-title="Edit Data">
                                                     Edit
-                                                </button>
+                                                </button> -->
                                                 <?php } ?>
-                                                <?php if ($value['status'] == 1 && session()->get('role') == "admin_checkup2" && user_permission('checkups.process')): ?>
+                                                <?php if ($value['status'] == 1 && user_permission('checkups.process')): ?>
                                                     <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                             onclick="processCheckup(
                                                             '<?= $value['id'] ?>',
                                                             '<?= $value['date_fix'] ?>',
                                                             '<?= $value['date_use'] ?>',
                                                             '<?= $value['employee_id'] ?>',
+                                                            '<?= $value['employee_id2'] ?>',
+                                                            '<?= $value['employee_id3'] ?>',
                                                             '<?= $value['machine_id'] ?>',
                                                             '<?= $value['transaction_id'] ?>',
                                                             '<?= $value['product_id'] ?>',
@@ -193,19 +204,23 @@
                                                             '<?= $value['confirm3_at'] ?>',
                                                             '<?= $value['created_at'] ?>',
                                                             '<?= $value['updated_at'] ?>',
-                                                            '<?= $value['status'] ?>'
+                                                            '<?= $value['status'] ?>',
+                                                            '<?= $value['lot_produksi'] ?>',
+                                                            '<?= $value['lot_compound'] ?>'
                                                             )" 
                                                             data-original-title="Process Data">
                                                         Process
                                                     </button>
                                                 <?php endif ?>
-                                                <?php if ($value['status'] == 2 && session()->get('role') == "admin_checkup3" && user_permission('checkups.process')): ?>
+                                                <?php if ($value['status'] == 2 && user_permission('checkups.process')): ?>
                                                     <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                             onclick="processCheckup(
                                                             '<?= $value['id'] ?>',
                                                             '<?= $value['date_fix'] ?>',
                                                             '<?= $value['date_use'] ?>',
                                                             '<?= $value['employee_id'] ?>',
+                                                            '<?= $value['employee_id2'] ?>',
+                                                            '<?= $value['employee_id3'] ?>',
                                                             '<?= $value['machine_id'] ?>',
                                                             '<?= $value['transaction_id'] ?>',
                                                             '<?= $value['product_id'] ?>',
@@ -227,7 +242,9 @@
                                                             '<?= $value['confirm3_at'] ?>',
                                                             '<?= $value['created_at'] ?>',
                                                             '<?= $value['updated_at'] ?>',
-                                                            '<?= $value['status'] ?>'
+                                                            '<?= $value['status'] ?>',
+                                                            '<?= $value['lot_produksi'] ?>',
+                                                            '<?= $value['lot_compound'] ?>'
                                                             )" 
                                                             data-original-title="Process Data">
                                                         Process
@@ -254,11 +271,80 @@
     </div>
 </div>
 
+<?php foreach ($checkup as $no => $value): ?>
+    <template class="checkup_process_details-<?= $value['id'] ?> d-none">
+        <?php if (!empty($value['details'])): ?>
+            <?php foreach ($value['details'] as $value2): ?>
+                <tr>
+                    <td>
+                        <select class="form-control selectpicker master_checkup_id" data-live-search="true" name="master_checkup_id[]" >
+                            <option value="">Select Master</option>
+                            <?php foreach ($master_checkup as $value): ?>
+                                <option <?= $value2['master_checkup_id'] == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= esc($value['name']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </td>
+                    <td>
+                        <textarea class="form-control" name="note_ng[]"><?= $value2['note'] ?></textarea>
+                    </td>
+                    <td>
+                        <button class="btn btn-danger btn-delete-row" type="button">
+                            <i class="fa fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            <?php endforeach ?>
+        <?php else: ?>
+            <tr>
+                <td>
+                    <select class="form-control selectpicker master_checkup_id" data-live-search="true" name="master_checkup_id[]" >
+                        <option value="">Select Master</option>
+                        <?php foreach ($master_checkup as $value): ?>
+                            <option value="<?= $value['id'] ?>"><?= esc($value['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </td>
+                <td>
+                    <textarea class="form-control" name="note_ng[]"></textarea>
+                </td>
+                <td>
+                    <button class="btn btn-danger btn-delete-row" type="button">
+                        <i class="fa fa-trash"></i>
+                    </button>
+                </td>
+            </tr>
+        <?php endif ?>
+    </template>
+<?php endforeach ?>
+
+<?php foreach ($checkup as $value): ?>
+    <template class="checkup_detail_details-<?= $value['id'] ?>">
+        <?php if (!empty($value['details'])): ?>
+            <?php foreach ($value['details'] as $value2): ?>
+                <tr>
+                    <td>
+                        <input type="text" class="form-control" readonly value="<?= $value2['name'] ?>">
+                    </td>
+                    <td>
+                        <textarea class="form-control" readonly><?= $value2['note'] ?></textarea>
+                    </td>
+                </tr>
+            <?php endforeach ?>
+        <?php else: ?>
+            <tr>
+                <td colspan="2" align="center">
+                    Tidak ada NG
+                </td>
+            </tr>
+        <?php endif ?>
+    </template>
+<?php endforeach ?>
+
 <div class="modal fade" id="addCheckupModal" role="dialog" aria-labelledby="addCheckupModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="addCheckupModalLabel">Add Checkup Product</h5>
+                <h5 class="modal-title" id="addCheckupModalLabel">Proses Curing</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -334,6 +420,56 @@
                             <input type="text" class="form-control" id="confirm1_at" name="confirm1_at" value="<?= date("Y-m-d") ?>">
                         </div>
                     </div>
+                    <div class="col-sm-12" style="border-bottom: 2px solid black;">
+                        <div class="form-group d-flex justify-content-end p-0 mt-2">
+                            <button class="btn btn-primary btn-add-row-ng" type="button">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                        <table class="table table-add-ng">
+                            <tr>
+                                <td>Master NG</td>
+                                <td>Note</td>
+                                <td>Opsi</td>
+                            </tr>
+                            <tr class="html-ng-add d-none">
+                                <td>
+                                    <select class="form-control master_checkup_id" data-live-search="true" name="master_checkup_id[]" >
+                                        <option value="">Select Master</option>
+                                        <?php foreach ($master_checkup as $value): ?>
+                                            <option value="<?= $value['id'] ?>"><?= esc($value['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </td>
+                                <td>
+                                    <textarea class="form-control" name="note_ng[]" ></textarea>
+                                </td>
+                                <td>
+                                    <button class="btn btn-danger btn-delete-row" type="button">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <select class="form-control selectpicker master_checkup_id" data-live-search="true" name="master_checkup_id[]" >
+                                        <option value="">Select Master</option>
+                                        <?php foreach ($master_checkup as $value): ?>
+                                            <option value="<?= $value['id'] ?>"><?= esc($value['name']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </td>
+                                <td>
+                                    <textarea class="form-control" name="note_ng[]" ></textarea>
+                                </td>
+                                <td>
+                                    <button class="btn btn-danger btn-delete-row" type="button">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
@@ -403,7 +539,6 @@
                             <label for="total_production" class="mb-0">Total Production</label><br>
                             <!-- <small class="text-danger">Changes total production also affect total ng</small> -->
                             <input type="number" class="form-control" id="total_production" name="total_production" readonly>
-                            <input type="hidden" class="form-control" id="status" name="status">
                         </div>
                 </div>
                 <div class="modal-footer">
@@ -431,7 +566,15 @@
                         <input type="date" class="form-control" id="date_use" name="date_use"readonly>
                     </div>
                     <div class="form-group">
-                        <label for="employee_id">Employee</label>
+                        <label for="date_use">Lot Produksi</label>
+                        <input type="text" class="form-control" id="lot_produksi" name="lot_produksi"readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="date_use">Lot Compound</label>
+                        <input type="text" class="form-control" id="lot_compound" name="lot_compound"readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="employee_id">Employee 1</label>
                         <select class="form-control selectpicker" id="employee_id" name="employee_id" readonly data-live-search="true" >
                             <option value="">Choose Employee</option>
                             <?php foreach($employee as $value): ?>
@@ -495,6 +638,15 @@
                 </div>
                 <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
                     <div class="form-group">
+                        <label for="employee_id2">Employee 2</label>
+                        <select class="form-control selectpicker" id="employee_id2" name="employee_id2" readonly data-live-search="true" >
+                            <option value="">Choose Employee</option>
+                            <?php foreach($employee as $value): ?>
+                                <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label for="total_ok2">Total OK 2</label>
                         <input type="number" class="form-control" id="total_ok2" name="total_ok2"readonly>
                     </div>
@@ -517,6 +669,15 @@
                 </div>
                 <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
                     <div class="form-group">
+                        <label for="employee_id3">Employee 3</label>
+                        <select class="form-control selectpicker" id="employee_id3" name="employee_id3" readonly data-live-search="true" >
+                            <option value="">Choose Employee</option>
+                            <?php foreach($employee as $value): ?>
+                                <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
                         <label for="total_ok3">Total OK 3</label>
                         <input type="number" class="form-control" id="total_ok3" name="total_ok3"readonly>
                     </div>
@@ -536,6 +697,10 @@
                         <label for="confirm3_at">Confirm 3 At</label>
                         <input type="text" class="form-control" id="confirm3_at" name="confirm3_at"readonly>
                     </div>
+                </div>
+                <div class="col-sm-12" style="border-bottom: 2px solid black;">
+                    <table class="table table-detail-ng">
+                    </table>
                 </div>
             </div>
             <div class="modal-footer">
@@ -563,6 +728,12 @@
                             <input type="hidden" class="form-control" id="status" name="status">
                         </div>
                         <div class="form-group">
+                            <label for="total_production">Total Production</label>
+                            <input type="text" class="form-control" id="total_production" name="total_production" readonly>
+                            <input type="number" class="d-none" id="note_ok1">
+                            <input type="number" class="d-none" id="note_ok2">
+                        </div>
+                        <div class="form-group">
                             <label for="employee_id">Employee</label>
                             <select class="form-control selectpicker" id="employee_id" name="employee_id" data-live-search="true"  readonly>
                                 <option value="">Choose Employee</option>
@@ -570,39 +741,6 @@
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
                                 <?php endforeach ?>
                             </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="machine_id">Machine</label>
-                            <select class="form-control selectpicker" id="machine_id" name="machine_id" data-live-search="true"  readonly>
-                                <option value="">Choose Machine</option>
-                                <?php foreach($machine as $value): ?>
-                                    <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
-                                <?php endforeach ?>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="transaction_id">Transaction</label>
-                            <select class="form-control selectpicker" id="transaction_id" data-live-search="true"  name="transaction_id" readonly>
-                                <option value="">Choose Transaction</option>
-                                <?php foreach($transaction as $value): ?>
-                                    <option value="<?= $value['id'] ?>"><?= $value['code'] ?></option>
-                                <?php endforeach ?>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="product_id">Product</label>
-                            <select class="form-control selectpicker" id="product_id" data-live-search="true"  name="product_id" readonly>
-                                <option value="">Choose Product</option>
-                                <?php foreach($product as $value): ?>
-                                    <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
-                                <?php endforeach ?>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="total_production">Total Production</label>
-                            <input type="text" class="form-control" id="total_production" name="total_production" readonly>
-                            <input type="number" class="d-none" id="note_ok1">
-                            <input type="number" class="d-none" id="note_ok2">
                         </div>
                     </div>
                     <div class="col-sm-6 pb-1 group_status1" style="border-bottom: 2px solid black;">
@@ -671,10 +809,24 @@
                             <input type="date" class="form-control" id="confirm3_at" name="confirm3_at"value="<?= date("Y-m-d") ?>">
                         </div>
                     </div>
+                    <div class="col-sm-12" style="border-bottom: 2px solid black;">
+                        <div class="form-group d-flex justify-content-end p-0 mt-2">
+                            <button class="btn btn-primary btn-add-row" type="button">
+                                <i class="fa fa-plus"></i>
+                            </button>
+                        </div>
+                        <table class="table table-process-ng">
+                            <tr>
+                                <td>Master NG</td>
+                                <td>Note</td>
+                                <td>Opsi</td>
+                            </tr>
+                        </table>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update Data</button>
+                    <button type="submit" class="btn btn-primary">Proses Data</button>
                 </div>
             </form>
         </div>
@@ -799,13 +951,18 @@ $('#processCheckupModal #total_ok3').keyup(function(){
     $('#processCheckupModal #total_ng3').val(val_ng)
 });
 
-function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
+function detailCheckup(id, date_fix, date_use, employee_id, employee_id2, employee_id3, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status, lot_produksi, lot_compound) {
 
     $('#detailCheckupModal #date_use').val(date_use);
     $('#detailCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+    $('#detailCheckupModal #employee_id2').val(employee_id2).selectpicker('refresh');
+    $('#detailCheckupModal #employee_id3').val(employee_id3).selectpicker('refresh');
     $('#detailCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
     $('#detailCheckupModal #product_id').val(product_id).selectpicker('refresh');
-    $('#detailCheckupModal #transaction_id').val(transaction_id);
+    $('#detailCheckupModal #transaction_id').val(transaction_id).selectpicker('refresh');
+
+    $('#detailCheckupModal #lot_produksi').val(lot_produksi);
+    $('#detailCheckupModal #lot_compound').val(lot_compound);
     $('#detailCheckupModal #total_production').val(total_production);
     $('#detailCheckupModal #total_ok1').val(total_ok1);
     $('#detailCheckupModal #total_ok2').val(total_ok2);
@@ -825,6 +982,14 @@ function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_
     $('#detailCheckupModal #created_at').val(created_at);
     $('#detailCheckupModal #updated_at').val(updated_at);
 
+    $('.table-detail-ng').html(`
+        <tr>
+            <td>Master NG</td>
+            <td>Note</td>
+        </tr>
+    `)
+    $('.table-detail-ng').append($(".checkup_detail_details-"+id).html())
+
     if (status == 1) {
         $('.status_detail').html(`<div class="badge badge-info">Check 1</div>`);
     }else if (status == 2) {
@@ -836,7 +1001,7 @@ function detailCheckup(date_fix, date_use, employee_id, machine_id, transaction_
     $('#detailCheckupModal').modal('show');
 }
 
-function editCheckup(id, date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
+function editCheckup(id, date_fix, date_use, employee_id, employee_id2, employee_id3, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status, lot_produksi, lot_compound) {
 
     $('#editCheckupModal #date_fix').val(date_fix);
     $('#editCheckupModal #date_use').val(date_use);
@@ -853,11 +1018,17 @@ function editCheckup(id, date_fix, date_use, employee_id, machine_id, transactio
 
     $('#editCheckupModal #date_use').attr('min', minStr);
     $('#editCheckupModal #date_use').attr('max', maxStr);
-    $('#editCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+
     $('#editCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
     $('#editCheckupModal #product_id').val(product_id).selectpicker('refresh');
-    $('#editCheckupModal #transaction_id').val(transaction_id).change();
+    $('#editCheckupModal #transaction_id').val(transaction_id).selectpicker('refresh');
+    $('#editCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+    $('#editCheckupModal #employee_id2').val(employee_id2).selectpicker('refresh');
+    $('#editCheckupModal #employee_id3').val(employee_id3).selectpicker('refresh');
+
     $('#editCheckupModal #total_production').val(total_production);
+    $('#editCheckupModal #lot_produksi').val(lot_produksi);
+    $('#editCheckupModal #lot_compound').val(lot_compound);
     $('#editCheckupModal #total_ok1').val(total_ok1);
     $('#editCheckupModal #total_ok2').val(total_ok2);
     $('#editCheckupModal #total_ok3').val(total_ok3);
@@ -890,14 +1061,15 @@ function editCheckup(id, date_fix, date_use, employee_id, machine_id, transactio
     $('#editCheckupModal').modal('show');
 }
 
-function processCheckup(id, date_fix, date_use, employee_id, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status) {
+function processCheckup(id, date_fix, date_use, employee_id, employee_id2, employee_id3, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status, lot_produksi, lot_compound) {
 
     $('#processCheckupModal #date_fix').val(date_fix);
     $('#processCheckupModal #date_use').val(date_use);
-    $('#processCheckupModal #employee_id').val(employee_id).selectpicker('refresh');
+    $('#processCheckupModal #lot_produksi').val(lot_produksi);
+    $('#processCheckupModal #lot_compound').val(lot_compound);
     $('#processCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
     $('#processCheckupModal #product_id').val(product_id).selectpicker('refresh');
-    $('#processCheckupModal #transaction_id').val(transaction_id);
+    $('#processCheckupModal #transaction_id').val(transaction_id).selectpicker('refresh');
     $('#processCheckupModal #total_production').val(total_production);
     $('#processCheckupModal #note_ok1').val(total_ok1);
     $('#processCheckupModal #note_ok2').val(total_ok2);
@@ -910,15 +1082,25 @@ function processCheckup(id, date_fix, date_use, employee_id, machine_id, transac
     $(".group_status3").addClass('d-none')
 
     if (status == 1) {
-        $('.status_process').html(`<div class="alert alert-info m-0">Process Checkup 2</div>`);
+        $('.status_process').html(`<div class="alert alert-info m-0">Proses Finishing</div>`);
         $(".group_status2").removeClass('d-none')
     }else if (status == 2) {
         $(".group_status3").removeClass('d-none')
-        $('.status_process').html(`<div class="alert alert-info m-0">Process Checkup 3</div>`);
+        $('.status_process').html(`<div class="alert alert-info m-0">Proses Checking</div>`);
     }else if (status == 3) {
         $('.status_process').html(`<div class="alert alert-info m-0">Save Data</div>`);
     }
 
+    $('.table-process-ng tbody').html(`
+        <tr>
+            <td>Master NG</td>
+            <td>Note</td>
+            <td>Opsi</td>
+        </tr>
+    `)
+    $('.table-process-ng tbody').append($(".checkup_process_details-"+id).html())
+
+    $('.table-process-ng').find('.master_checkup_id').addClass('selectpicker').selectpicker();
     $('#processCheckupForm').attr('action', '<?= route('checkups.update', 0) ?>/' + id);
     
     $('#processCheckupModal').modal('show');
@@ -928,6 +1110,30 @@ function deleteCheckup(id) {
     $('#confirmDeleteBtn').attr('href', '<?= route('checkups.delete', 0) ?>/' + id);
     $('#deleteCheckupModal').modal('show');
 }
+
+$(document).on('click', '.btn-add-row', function () {
+    let html_detail = $('.html-ng-add').first().clone();
+
+    html_detail.removeClass('d-none');
+
+    $('.table-process-ng tbody').append(html_detail);
+
+    html_detail.find('.master_checkup_id').addClass('selectpicker').selectpicker();
+});
+
+$(document).on('click', '.btn-add-row-ng', function () {
+    let html_detail = $('.html-ng-add').first().clone();
+
+    html_detail.removeClass('d-none');
+
+    $('.table-add-ng tbody').append(html_detail);
+
+    html_detail.find('.master_checkup_id').addClass('selectpicker').selectpicker();
+});
+
+$(document).on('click','.btn-delete-row', function() {
+    $(this).parent().parent().remove()
+});
 
 </script>
 <?= $this->endSection() ?>

@@ -149,7 +149,7 @@
                                     <?php else: ?>
                                         <td><?= esc($product['unit_name'] ?? '-') ?></td>
                                         <td>
-                                            <span class="badge badge-primary rounded-pill"><?= number_format($product['total_qty'], 2, ',', '.') ?></span>
+                                            <?= number_format($product['total_qty'], 2, ',', '.') ?>
                                         </td>
                                     <?php endif ?>
                                     <td>

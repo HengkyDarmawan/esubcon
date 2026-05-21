@@ -21,7 +21,7 @@
                     
                     <?php if (user_permission('mainbom.create')) { ?>
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
-                            <i class="fa fa-plus"></i> Add Product
+                            <i class="fa fa-plus"></i> Add Bom
                         </button>
                     <?php } ?>
                 </div>
@@ -273,7 +273,7 @@
                         <table class="table table-detail-bom">
                             <tr>
                                 <td>Material</td>
-                                <td>Name</td>
+                                <td>Code</td>
                                 <td>Quantity</td>
                                 <td>Unit</td>
                                 <td>Opsi</td>

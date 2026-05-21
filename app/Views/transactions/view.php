@@ -285,9 +285,11 @@ foreach ($transaction['details'] as $detail) {
                                                 <tbody>
                                                     <?php foreach ($detail['boms'] as $index_bom => $material): ?>
                                                         <?php
-                                                            $available_before = $globalStock[$index_bom];
+                                                            $available_before = $globalStock[$index_bom] - $material['qty_temporary'];
 
-                                                            $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
+                                                            $needed = (($material['quantity'] - $material['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
+
+                                                            $needed = $material['quantity'] * $detail['qty'];
 
                                                             $shortage = 0;
                                                             $available_after = $available_before;

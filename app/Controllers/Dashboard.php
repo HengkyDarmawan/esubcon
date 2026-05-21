@@ -25,6 +25,7 @@ use App\Models\TransactionDetail;
 use App\Models\RolePermissionModel;
 use App\Models\UnitConversionModel;
 use App\Models\DeliveryProductModel;
+use App\Models\DeliveryMaterialModel;
 use App\Models\MenuCategoryDetailModel;
 use App\Models\MainProductModel;
 use App\Models\MainProductDetailModel;
@@ -37,6 +38,9 @@ use App\Models\MainPricelistServiceDetailModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\DeliveryProductDetailModel;
+use App\Models\DeliveryMaterialDetailModel;
+use App\Models\MasterCheckupModel;
+use App\Models\NgCheckupModel;
 
 class Dashboard extends BaseController
 {
@@ -63,6 +67,8 @@ class Dashboard extends BaseController
     protected $checkupModel;
     protected $deliveryProductModel;
     protected $deliveryProductDetailModel;
+    protected $deliveryMaterialModel;
+    protected $deliveryMaterialDetailModel;
     protected $returModel;
     protected $mainProductModel;
     protected $mainProductDetailModel;
@@ -72,6 +78,8 @@ class Dashboard extends BaseController
     protected $mainPricelistDetailModel;
     protected $mainPricelistServiceModel;
     protected $mainPricelistServiceDetailModel;
+    protected $masterCheckupModel;
+    protected $ngCheckupModel;
 
     public function __construct()
     {
@@ -98,6 +106,8 @@ class Dashboard extends BaseController
         $this->checkupModel = new CheckupModel();
         $this->deliveryProductModel = new DeliveryProductModel();
         $this->deliveryProductDetailModel = new DeliveryProductDetailModel();
+        $this->deliveryMaterialModel = new DeliveryMaterialModel();
+        $this->deliveryMaterialDetailModel = new DeliveryMaterialDetailModel();
         $this->returModel = new ReturModel();
         $this->mainProductModel = new MainProductModel();
         $this->mainProductDetailModel = new MainProductDetailModel();
@@ -107,6 +117,8 @@ class Dashboard extends BaseController
         $this->mainPricelistDetailModel = new MainPricelistDetailModel();
         $this->mainPricelistServiceModel = new MainPricelistServiceModel();
         $this->mainPricelistServiceDetailModel = new MainPricelistServiceDetailModel();
+        $this->masterCheckupModel = new MasterCheckupModel();
+        $this->ngCheckupModel = new NgCheckupModel();
     }
 
     public function profile()
@@ -769,8 +781,15 @@ class Dashboard extends BaseController
         }
 
         if ($month_year) {
-            $filter_month = $list_month[explode('-', $month_year)[1]-1];
-            $transaction_details = $transaction_details->where('transactions.date',$filter_month.' - '.explode('-', $month_year)[0]);
+
+            $explode = explode('-', $month_year);
+
+            $year  = $explode[0];
+            $month = ltrim($explode[1], '0');
+
+            $transaction_details = $transaction_details
+                ->where("split_part(split_part(transactions.code, '/', 1), '.', 1)", $month)
+                ->where("split_part(transactions.code, '/', 5)", $year);
         }
 
         $transaction_details = $transaction_details->orderBy('transaction_details.id', 'DESC')->findAll();
@@ -1457,9 +1476,25 @@ class Dashboard extends BaseController
         ->get()
         ->getResultArray();
 
+        foreach ($checkup as $i => $value) {
+            $data = $this->ngCheckupModel
+            ->select("
+                ng_checkups.*,
+                master_checkups.name
+            ")
+            ->join('master_checkups', 'master_checkups.id = ng_checkups.master_checkup_id', 'left')
+            ->where('ng_checkups.checkup_id', $value['id'])
+            ->get()
+            ->getResultArray();
+            $checkup[$i]['details'] = $data;
+        }
+
 
 
         $employee = $this->employeeModel->select('employees.*')
+        ->orderBy('id', 'DESC')->get()->getResultArray();
+
+        $master_checkup = $this->masterCheckupModel->select('master_checkups.*')
         ->orderBy('id', 'DESC')->get()->getResultArray();
 
         $machine = $this->machineModel->select('machines.*')
@@ -1482,7 +1517,22 @@ class Dashboard extends BaseController
         ->join('main_product_details', 'main_product_details.main_product_id = main_products.id', 'left')
         ->orderBy('main_products.id', 'DESC')->get()->getResultArray();
         
-        return view('dashboards/checkup', compact('title', 'checkup', 'employee', 'machine', 'transaction', 'product'));
+        return view('dashboards/checkup', compact('title', 'checkup', 'employee', 'machine', 'transaction', 'product','master_checkup'));
+    }
+
+    public function master_checkups()
+    {
+        $title = '- Master Checkup';
+        $checkup = $this->masterCheckupModel
+        ->select("
+            master_checkups.*
+        ");
+
+        $checkup = $checkup->orderBy('master_checkups.id', 'DESC')
+        ->get()
+        ->getResultArray();
+        
+        return view('dashboards/master_checkup', compact('title', 'checkup'));
     }
     
     public function deliveryProducts()
@@ -1524,6 +1574,47 @@ class Dashboard extends BaseController
         ];
         
         return view('dashboards/delivery_products', $data);
+    }
+    
+    public function deliveryMaterials()
+    {
+        $deliveryMaterialModel = $this->deliveryMaterialModel;
+        $transactionModel = $this->transactionModel;
+        
+        $filters = [
+            'status' => $this->request->getGet('status'),
+            'search' => $this->request->getGet('search')
+        ];
+
+        if ($this->request->getGet('date_to') != null) {
+            $filters['date_to'] = $this->request->getGet('date_to');
+        }
+
+        if ($this->request->getGet('date_from') != null) {
+            $filters['date_from'] = $this->request->getGet('date_from');
+        }
+        
+        $builder = $deliveryMaterialModel->orderBy('id', 'DESC')->getList($filters);
+        $deliveryMaterials = $builder->findAll();
+        
+        $transactions = $transactionModel
+            ->select('id, code, date,created_at')
+            ->where('transactions.status_sj',3);
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $transactions = $transactions->where('subcon_id', $subconId);
+        }
+        $transactions = $transactions->orderBy('id', 'DESC')
+            ->findAll();
+        
+        $data = [
+            'title' => 'Delivery Materials',
+            'deliveryMaterials' => $deliveryMaterials,
+            'transactions' => $transactions,
+            'filters' => $filters
+        ];
+        
+        return view('dashboards/delivery_materials', $data);
     }
 
     public function retur()

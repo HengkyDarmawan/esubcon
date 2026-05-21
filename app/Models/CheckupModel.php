@@ -38,6 +38,10 @@ class CheckupModel extends Model
         'created_at',
         'updated_at',
         'status',
+        'employee_id2',
+        'employee_id3',
+        'lot_produksi',
+        'lot_compound',
     ];
 
     protected bool $allowEmptyInserts = false;

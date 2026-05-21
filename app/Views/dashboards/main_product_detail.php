@@ -126,7 +126,7 @@
                                         <span class="product-code"><?= esc($product['subcon_name']) ?></span>
                                     </td>
                                     <td>
-                                        <span class="badge badge-primary rounded-pill"><?= number_format($product['quantity'], 2, ',', '.') ?></span>
+                                        <?= number_format($product['quantity'], 2, ',', '.') ?>
                                     </td>
                                     <td>
                                         <div class="form-button-action">

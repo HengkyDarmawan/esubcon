@@ -982,7 +982,7 @@ class TransactionMaterial extends BaseController
                     $material_quantity = $material_subcon['quantity'] + $quantity_received;
                     $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_needed;
                     $this->mainProductDetailModel->update($material_id, [
-                        // 'quantity' => $material_quantity,
+                        'quantity' => $material_quantity,
                         'qty_temporary' => $material_quantity_temp >= 0 ? $material_quantity_temp : 0
                     ]);
                 }
