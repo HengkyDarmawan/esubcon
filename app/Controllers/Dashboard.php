@@ -1558,9 +1558,10 @@ class Dashboard extends BaseController
         
         $transactions = $transactionModel
             ->select('id, code, date,created_at')
-            ->where('transactions.status_sj',3);
+            ->where('transactions.status_sj',2);
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');
+            // echo $subconId;die;
             $transactions = $transactions->where('subcon_id', $subconId);
         }
         $transactions = $transactions->orderBy('id', 'DESC')
@@ -1599,7 +1600,7 @@ class Dashboard extends BaseController
         
         $transactions = $transactionModel
             ->select('id, code, date,created_at')
-            ->where('transactions.status_sj',3);
+            ->where('transactions.status_sj',2);
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');
             $transactions = $transactions->where('subcon_id', $subconId);

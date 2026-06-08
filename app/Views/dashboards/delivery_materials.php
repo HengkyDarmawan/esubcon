@@ -5,14 +5,14 @@
     <div class="page-inner py-5">
         <div class="d-flex justify-content-between">
             <div>
-                <h2 class="text-white pb-2 fw-bold">Delivery Product Management</h2>
-                <h5 class="text-white op-7 mb-2">Manage delivery products to customers</h5>
+                <h2 class="text-white pb-2 fw-bold">Delivery Material Management</h2>
+                <h5 class="text-white op-7 mb-2">Manage delivery Materials to customers</h5>
             </div>
-            <?php if (user_permission('deliveryproducts.create')) { ?>
+            <?php if (user_permission('deliverymaterials.create')) { ?>
                 <div class="d-flex align-items-end">
                     <div class="ml-md-auto py-2 py-md-0">
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addDeliveryModal">
-                            <i class="fa fa-plus"></i> Create Delivery Product
+                            <i class="fa fa-plus"></i> Create Delivery Material
                         </button>
                     </div>
                 </div>
@@ -45,13 +45,13 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Delivery Products</h4>
+                        <h4 class="card-title">Delivery Material</h4>
                     </div>
                 </div>
                 <div class="card-body">
                     <div class="row mb-3">
                         <div class="col-md-12">
-                            <form method="get" action="<?= route('dashboard.deliveryproducts') ?>">
+                            <form method="get" action="<?= route('dashboard.deliverymaterials') ?>">
                                 <div class="row">
                                     <div class="col-md-3">
                                         <div class="form-group">
@@ -88,7 +88,7 @@
                                             <button type="submit" class="btn btn-primary btn-sm">
                                                 <i class="fa fa-search"></i> Filter
                                             </button>
-                                            <a href="<?= route('dashboard.deliveryproducts') ?>" class="btn btn-default btn-sm">
+                                            <a href="<?= route('dashboard.deliverymaterials') ?>" class="btn btn-default btn-sm">
                                                 <i class="fa fa-refresh"></i> Reset
                                             </a>
                                         </div>
@@ -112,7 +112,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($deliveryProducts as $no => $delivery): ?>
+                                <?php foreach ($deliveryMaterials as $no => $delivery): ?>
                                 <tr>
                                     <td><?= $no+1 ?></td>
                                     <td><strong><?= $delivery['code'] ?></strong></td>
@@ -141,23 +141,15 @@
                                                 </button>
                                             <?php endif; ?>
                                             
-                                            <?php if ($delivery['status'] === 'confirm' && user_permission('deliveryproducts.process')): ?>
+                                            <?php if ($delivery['status'] === 'confirm' && user_permission('deliverymaterials.process')): ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
                                                         onclick="window.open('<?= route_to('dashboard.transactions.delivery-po-gr', $delivery['id']) ?>')" 
                                                         data-toggle="tooltip" title="PO GR Delivery">
                                                     <i class="fas fa-file-download"></i>
                                                 </button>
                                             <?php endif; ?>
-                                            
-                                            <?php if ($delivery['status'] === 'pending' && user_permission('deliveryproducts.edit')): ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editDelivery(<?= $delivery['id'] ?>)" 
-                                                        data-toggle="tooltip" title="Edit">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php endif; ?>
 
-                                            <?php if ($delivery['status'] === 'pending' && user_permission('deliveryproducts.process')): ?>
+                                            <?php if ($delivery['status'] === 'pending' && user_permission('deliverymaterials.process')): ?>
                                                 <button type="button" class="btn btn-link btn-success btn-lg" 
                                                         onclick="confirmDelivery(<?= $delivery['id'] ?>)" 
                                                         data-toggle="tooltip" title="Confirm Delivery">
@@ -165,7 +157,7 @@
                                                 </button>
                                             <?php endif; ?>
 
-                                            <?php if ($delivery['status'] === 'pending' && user_permission('deliveryproducts.delete')): ?>
+                                            <?php if ($delivery['status'] === 'pending' && user_permission('deliverymaterials.delete')): ?>
                                                 <button type="button" class="btn btn-link btn-danger" 
                                                         onclick="deleteDelivery(<?= $delivery['id'] ?>)" 
                                                         data-toggle="tooltip" title="Delete">
@@ -185,17 +177,17 @@
     </div>
 </div>
 
-<?php if (user_permission('deliveryproducts.create')) { ?>
+<?php if (user_permission('deliverymaterials.create')) { ?>
     <div class="modal fade" id="addDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="addDeliveryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="addDeliveryModalLabel">Create Delivery Product</h5>
+                    <h5 class="modal-title" id="addDeliveryModalLabel">Create Delivery Material</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
-                <form id="addDeliveryForm" action="<?= route('deliveryproducts.create') ?>" method="post">
+                <form id="addDeliveryForm" action="<?= route('deliverymaterials.create') ?>" method="post">
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-6">
@@ -221,7 +213,7 @@
                             <hr>
                             <h5 class="mb-3">Transaction Details</h5>
                             <div class="alert alert-info">
-                                <strong>Info:</strong> Click <i class="fa fa-clone"></i> button to clone product with unit conversion. You can clone multiple times with different units. Enter delivery qty after cloning.
+                                <strong>Info:</strong> Click <i class="fa fa-clone"></i> button to clone Material with unit conversion. You can clone multiple times with different units. Enter delivery qty after cloning.
                             </div>
                             <div class="table-responsive">
                                 <table class="table table-bordered">
@@ -235,7 +227,6 @@
                                             <th width="10%" class="text-center">Delivered</th>
                                             <th width="10%" class="text-center">Remaining</th>
                                             <th width="10%" class="text-center">Delivery Qty</th>
-                                            <th width="12%" class="text-center">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody id="transactionDetailsBody">
@@ -262,7 +253,7 @@
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="cloneProductModalLabel">Clone Product with Unit Conversion</h5>
+                <h5 class="modal-title" id="cloneProductModalLabel">Clone Material with Unit Conversion</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -298,22 +289,16 @@
                     <div id="clone_result_info" class="alert alert-success" style="display: none;"></div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirmCloneBtn" disabled>
-                    <i class="fa fa-clone"></i> Clone Product
-                </button>
-            </div>
         </div>
     </div>
 </div>
 
-<?php if (user_permission('deliveryproducts.edit')) { ?>
+<?php if (user_permission('deliverymaterials.edit')) { ?>
     <div class="modal fade" id="editDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="editDeliveryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="editDeliveryModalLabel">Edit Delivery Product</h5>
+                    <h5 class="modal-title" id="editDeliveryModalLabel">Edit Delivery Material</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -372,7 +357,7 @@
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="viewDeliveryModalLabel">Delivery Product Details</h5>
+                <h5 class="modal-title" id="viewDeliveryModalLabel">Delivery Material Details</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
@@ -409,8 +394,8 @@
                                 <th width="20%">Product Code</th>
                                 <th width="25%">Product Name</th>
                                 <th width="15%">Unit</th>
-                                <th width="15%" class="text-right">Qty Delivered</th>
-                                <th width="15%" class="text-right" id="qtyReceivedHeader" style="display: none;">Qty Received</th>
+                                <th width="15%" class="text-right">Delivery Qty</th>
+                                <th width="15%" class="text-right" id="qtyReceivedHeader" style="display: none;">Received</th>
                                 <th width="5%" class="text-center" id="statusHeader" style="display: none;">Status</th>
                             </tr>
                         </thead>
@@ -426,12 +411,12 @@
     </div>
 </div>
 
-<?php if (user_permission('deliveryproducts.process')) { ?>
+<?php if (user_permission('deliverymaterials.process')) { ?>
     <div class="modal fade" id="confirmDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="confirmDeliveryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="confirmDeliveryModalLabel">Confirm Delivery Product</h5>
+                    <h5 class="modal-title" id="confirmDeliveryModalLabel">Confirm Delivery Material</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
@@ -439,7 +424,7 @@
                 <form id="confirmDeliveryForm" method="post">
                     <div class="modal-body">
                         <div class="alert alert-warning">
-                            <strong>Warning:</strong> Please verify the quantity received for each product. This action will reduce product stock and cannot be undone!
+                            <strong>Warning:</strong> Please verify the quantity received for each Material. This action will reduce Material stock and cannot be undone!
                         </div>
 
                         <div class="row mb-3">
@@ -491,18 +476,18 @@
     </div>
 <?php } ?>
 
-<?php if (user_permission('deliveryproducts.delete')) { ?>
+<?php if (user_permission('deliverymaterials.delete')) { ?>
     <div class="modal fade" id="deleteDeliveryModal" tabindex="-1" role="dialog" aria-labelledby="deleteDeliveryModalLabel" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteDeliveryModalLabel">Delete Delivery Product</h5>
+                    <h5 class="modal-title" id="deleteDeliveryModalLabel">Delete Delivery Material</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete this delivery product?</p>
+                    <p>Are you sure you want to delete this delivery Material?</p>
                     <p class="text-danger"><strong>Warning:</strong> This action cannot be undone!</p>
                 </div>
                 <div class="modal-footer">
@@ -674,7 +659,7 @@ function resetCloneModal() {
 
 function loadTransactionDetails(transactionId) {
     $.ajax({
-        url: '<?= base_url('delivery-product/get-transaction-details') ?>',
+        url: '<?= base_url('delivery-material/get-transaction-details') ?>',
         type: 'GET',
         data: { transaction_id: transactionId },
         dataType: 'json',
@@ -687,50 +672,47 @@ function loadTransactionDetails(transactionId) {
                 let html = '';
                 let hasRemaining = false;
                 
-                $.each(response.data.details, function(index, detail) {
-                    if (detail.remaining_qty > 0) {
-                        hasRemaining = true;
-                        productRowCounter++;
-                        let rowId = 'row-' + productRowCounter;
-                        
-                        originalRemainingQty[detail.product_id] = detail.remaining_qty;
-                        
-                        transactionProducts[detail.product_id] = {
-                            code: detail.product?.code || '-',
-                            name: detail.product?.name || '-',
-                            unit_name: detail.product?.unit_name || '-',
-                            unit_id: detail.product.unit_id,
-                            max_qty: detail.remaining_qty,
-                            ordered_qty: detail.qty,
-                            delivered_qty: detail.delivered_qty,
-                            remaining_qty: detail.remaining_qty
-                        };
-                        
-                        html += '<tr id="' + rowId + '" data-product-id="' + detail.product_id + '" data-is-original="true">';
-                        html += '<td>' + productRowCounter + '</td>';
-                        html += '<td>' + (detail.product?.code || '-') + '</td>';
-                        html += '<td>' + (detail.product?.name || '-') + '</td>';
-                        html += '<td>' + (detail.product?.unit_name || '-') + '</td>';
-                        html += '<td class="text-center">' + parseFloat(detail.qty).toFixed(2) + '</td>';
-                        html += '<td class="text-center">' + parseFloat(detail.delivered_qty).toFixed(2) + '</td>';
-                        html += '<td class="text-center remaining-qty" data-product-id="' + detail.product_id + '"><strong>' + parseFloat(detail.remaining_qty).toFixed(2) + '</strong></td>';
-                        html += '<td style="padding:0 !important;">';
-                        html += '<input type="number" class="form-control qty-input delivery-qty" ';
-                        html += 'data-product-id="' + detail.product_id + '" ';
-                        html += 'data-row-id="' + rowId + '" ';
-                        html += 'step="1" min="0" max="' + detail.remaining_qty + '" value="0" placeholder="0">';
-                        html += '</td>';
-                        html += '<td class="text-center">';
-                        html += '<button type="button" class="btn btn-sm btn-info" onclick="openCloneModal(\'' + rowId + '\', ' + detail.product_id + ')" title="Clone with conversion">';
-                        html += '<i class="fa fa-clone"></i>';
-                        html += '</button>';
-                        html += '</td>';
-                        html += '</tr>';
-                    }
+                $.each(response.data.details, function(i_main, val_main) {
+                    $.each(val_main.boms, function(index, detail) {
+                        if (detail.materials_quantity > 0) {
+                            hasRemaining = true;
+                            productRowCounter++;
+                            let rowId = 'row-' + productRowCounter;
+                            
+                            originalRemainingQty[detail.material_id] = detail.materials_quantity;
+                            
+                            transactionProducts[detail.material_id] = {
+                                code: detail.material_code,
+                                name: detail.material_name,
+                                unit_name: detail.unit_name || '-',
+                                unit_id: detail.unit_id,
+                                max_qty: detail.materials_quantity,
+                                ordered_qty: detail.quantity_received,
+                                delivered_qty: detail.delivered_qty,
+                                remaining_qty: detail.materials_quantity
+                            };
+                            
+                            html += '<tr id="' + rowId + '" data-product-id="' + detail.material_id + '" data-is-original="true">';
+                            html += '<td>' + productRowCounter + '</td>';
+                            html += '<td>' + (detail.material_code) + '</td>';
+                            html += '<td>' + (detail.material_name) + '</td>';
+                            html += '<td>' + (detail.unit_name || '-') + '</td>';
+                            html += '<td class="text-center">' + parseFloat(detail.quantity_received).toFixed(2) + '</td>';
+                            html += '<td class="text-center">' + parseFloat(detail.delivered_qty).toFixed(2) + '</td>';
+                            html += '<td class="text-center remaining-qty" data-product-id="' + detail.material_id + '"><strong>' + parseFloat(detail.materials_quantity).toFixed(2) + '</strong></td>';
+                            html += '<td style="padding:0 !important;">';
+                            html += '<input type="number" class="form-control qty-input delivery-qty" ';
+                            html += 'data-product-id="' + detail.material_id + '" ';
+                            html += 'data-row-id="' + rowId + '" ';
+                            html += 'step="1" min="0" max="' + detail.materials_quantity + '" value="0" placeholder="0">';
+                            html += '</td>';
+                            html += '</tr>';
+                        }
+                    });
                 });
                 
                 if (!hasRemaining) {
-                    html = '<tr><td colspan="9" class="text-center text-warning">All products have been fully delivered</td></tr>';
+                    html = '<tr><td colspan="9" class="text-center text-warning">All Material have been fully delivered</td></tr>';
                 }
                 
                 $('#transactionDetailsBody').html(html);
@@ -1098,7 +1080,7 @@ $('#addDeliveryForm').on('submit', function(e) {
 
 function viewDelivery(id) {
     $.ajax({
-        url: '<?= base_url('delivery-product/get-delivery-details') ?>',
+        url: '<?= base_url('delivery-material/get-delivery-details') ?>',
         type: 'GET',
         data: { delivery_id: id },
         dataType: 'json',
@@ -1119,11 +1101,12 @@ function viewDelivery(id) {
                 }
                 
                 let html = '';
+                let no = 1;
                 $.each(delivery.details, function(index, detail) {
                     html += '<tr>';
-                    html += '<td>' + (index + 1) + '</td>';
-                    html += '<td>' + (detail.product_code || '-') + '</td>';
-                    html += '<td>' + (detail.product_name || '-') + '</td>';
+                    html += '<td>' + no + '</td>';
+                    html += '<td>' + (detail.material_code || '-') + '</td>';
+                    html += '<td>' + (detail.material_name || '-') + '</td>';
                     html += '<td>' + (detail.unit_name || '-') + '</td>';
                     html += '<td class="text-right"><strong>' + parseFloat(detail.qty).toFixed(2) + '</strong></td>';
                     
@@ -1157,7 +1140,7 @@ function viewDelivery(id) {
 
 function editDelivery(id) {
     $.ajax({
-        url: '<?= base_url('delivery-product/get-delivery-details') ?>',
+        url: '<?= base_url('delivery-material/get-delivery-details') ?>',
         type: 'GET',
         data: { delivery_id: id },
         dataType: 'json',
@@ -1167,22 +1150,26 @@ function editDelivery(id) {
                 
                 $('#edit_code').val(delivery.code);
                 $('#edit_date').val(delivery.date);
-                $('#editDeliveryForm').attr('action', '<?= route('deliveryproducts.update', 0) ?>/' + id);
+                $('#editDeliveryForm').attr('action', '<?= route('deliverymaterials.update', 0) ?>/' + id);
                 
                 let html = '';
+                let no = 1;
                 $.each(delivery.details, function(index, detail) {
-                    html += '<tr>';
-                    html += '<td>' + (index + 1) + '</td>';
-                    html += '<td>' + (detail.product_code || '-') + '</td>';
-                    html += '<td>' + (detail.product_name || '-') + '</td>';
-                    html += '<td>' + (detail.unit_name || '-') + '</td>';
-                    html += '<td class="text-center">' + parseFloat(detail.qty).toFixed(2) + '</td>';
-                    html += '<td style="padding:0 !important;">';
-                    html += '<input type="number" class="form-control qty-input edit-delivery-qty" ';
-                    html += 'data-product-id="' + detail.product_id + '" ';
-                    html += 'step="1" min="0" value="' + detail.qty + '" required>';
-                    html += '</td>';
-                    html += '</tr>';
+                    $.each(detail.boms, function(index2, detail2) {
+                        html += '<tr>';
+                        html += '<td>' + no + '</td>';
+                        html += '<td>' + (detail2.material_code || '-') + '</td>';
+                        html += '<td>' + (detail2.material_name || '-') + '</td>';
+                        html += '<td>' + (detail2.unit_name || '-') + '</td>';
+                        html += '<td class="text-center">' + parseFloat(detail2.materials_quantity).toFixed(2) + '</td>';
+                        html += '<td style="padding:0 !important;">';
+                        html += '<input type="number" class="form-control qty-input edit-delivery-qty" ';
+                        html += 'data-product-id="' + detail2.material_id + '" ';
+                        html += 'step="1" min="0" value="' + detail2.materials_quantity + '" required>';
+                        html += '</td>';
+                        html += '</tr>';
+                        no += 1;
+                    });
                 });
                 
                 $('#editDetailsBody').html(html);
@@ -1225,7 +1212,7 @@ $('#editDeliveryForm').on('submit', function(e) {
 
 function confirmDelivery(id) {
     $.ajax({
-        url: '<?= base_url('delivery-product/get-delivery-details') ?>',
+        url: '<?= base_url('delivery-material/get-delivery-details') ?>',
         type: 'GET',
         data: { delivery_id: id },
         dataType: 'json',
@@ -1235,23 +1222,24 @@ function confirmDelivery(id) {
                 
                 $('#confirm_code').val(delivery.code);
                 $('#confirm_date').val(formatDate(delivery.date));
-                $('#confirmDeliveryForm').attr('action', '<?= route('deliveryproducts.status', 0) ?>/' + id);
+                $('#confirmDeliveryForm').attr('action', '<?= route('deliverymaterials.status', 0) ?>/' + id);
                 
                 let html = '';
                 $.each(delivery.details, function(index, detail) {
                     html += '<tr>';
                     html += '<td>' + (index + 1) + '</td>';
-                    html += '<td>' + (detail.product_code || '-') + '</td>';
-                    html += '<td>' + (detail.product_name || '-') + '</td>';
+                    html += '<td>' + (detail.material_code || '-') + '</td>';
+                    html += '<td>' + (detail.material_name || '-') + '</td>';
                     html += '<td>' + (detail.unit_name || '-') + '</td>';
                     html += '<td class="text-center"><strong>' + parseFloat(detail.qty).toFixed(2) + '</strong></td>';
                     html += '<td style="padding:0 !important;">';
                     html += '<input type="number" class="form-control qty-input confirm-qty-received" ';
-                    html += 'data-product-id="' + detail.product_id + '" ';
+                    html += 'data-detail-id="' + detail.id + '" ';
+                    html += 'data-product-id="' + detail.material_id + '" ';
                     html += 'data-qty-delivered="' + detail.qty + '" ';
                     html += 'step="1" min="0" value="' + detail.qty + '" required>';
                     html += '</td>';
-                    html += '<td class="text-center status-indicator-' + detail.product_id + '">';
+                    html += '<td class="text-center status-indicator-' + detail.material_id + '">';
                     html += '<span class="badge badge-match">Match</span>';
                     html += '</td>';
                     html += '</tr>';
@@ -1292,7 +1280,8 @@ $('#confirmDeliveryForm').on('submit', function(e) {
     $('.confirm-qty-received').each(function() {
         let qtyReceived = parseFloat($(this).val()) || 0;
         details.push({
-            product_id: $(this).data('product-id'),
+            id: $(this).data('detail-id'),
+            material_id: $(this).data('product-id'),
             qty_received: qtyReceived
         });
     });
@@ -1302,7 +1291,7 @@ $('#confirmDeliveryForm').on('submit', function(e) {
 });
 
 function deleteDelivery(id) {
-    $('#confirmDeleteBtn').attr('href', '<?= route('deliveryproducts.delete', 0) ?>/' + id);
+    $('#confirmDeleteBtn').attr('href', '<?= route('deliverymaterials.delete', 0) ?>/' + id);
     $('#deleteDeliveryModal').modal('show');
 }
 

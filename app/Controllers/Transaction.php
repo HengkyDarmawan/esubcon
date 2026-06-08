@@ -594,7 +594,8 @@ class Transaction extends BaseController
                 $this->productTransactionModel->insert([
                     'transaction_id' => $poId,
                     'product_id' =>  $detail['product']['id'],
-                    'quantity' => $product->quantity ? $product->quantity : 0,
+                    // 'quantity' => $product->quantity ? $product->quantity : 0,
+                    'quantity' => 0,
                     'price' => $detail['product']['grand_total_price_per_pcs'],
                 ]);
                 foreach ($detail['boms'] as $index_bom => $material):

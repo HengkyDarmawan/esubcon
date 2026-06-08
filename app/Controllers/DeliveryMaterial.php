@@ -2,8 +2,8 @@
 
 namespace App\Controllers;
 
-use App\Models\DeliveryProductModel;
-use App\Models\DeliveryProductDetailModel;
+use App\Models\DeliveryMaterialModel;
+use App\Models\DeliveryMaterialDetailModel;
 use App\Models\Transactions;
 use App\Models\TransactionDetail;
 use App\Models\MainProductModel;
@@ -13,10 +13,10 @@ use App\Models\UnitConversionModel;
 use App\Models\UnitModel;
 use App\Models\SubconModel;
 
-class DeliveryProduct extends BaseController
+class DeliveryMaterial extends BaseController
 {
-    protected $deliveryProductModel;
-    protected $deliveryProductDetailModel;
+    protected $deliveryMaterialModel;
+    protected $deliveryMaterialDetailModel;
     protected $transactionModel;
     protected $transactionDetailModel;
     protected $productModel;
@@ -27,8 +27,8 @@ class DeliveryProduct extends BaseController
 
     public function __construct()
     {
-        $this->deliveryProductModel = new DeliveryProductModel();
-        $this->deliveryProductDetailModel = new DeliveryProductDetailModel();
+        $this->deliveryMaterialModel = new DeliveryMaterialModel();
+        $this->deliveryMaterialDetailModel = new DeliveryMaterialDetailModel();
         $this->transactionModel = new Transactions();
         $this->transactionDetailModel = new TransactionDetail();
         $this->mainProductModel = new MainProductModel();
@@ -93,10 +93,10 @@ class DeliveryProduct extends BaseController
                 'status' => 'pending'
             ];
             
-            $deliveryId = $this->deliveryProductModel->insert($deliveryData);
+            $deliveryId = $this->deliveryMaterialModel->insert($deliveryData);
             
             if (!$deliveryId) {
-                throw new \Exception('Failed to create delivery product');
+                throw new \Exception('Failed to create delivery material');
             }
             
             $details = json_decode($this->request->getPost('details'), true);
@@ -104,7 +104,7 @@ class DeliveryProduct extends BaseController
             if (empty($details)) {
                 throw new \Exception('Details cannot be empty');
             }
-            
+
             $transaction = $this->transactionModel->find($this->request->getPost('transaction_id'));
             if (!$transaction) {
                 throw new \Exception('Transaction not found');
@@ -118,7 +118,7 @@ class DeliveryProduct extends BaseController
                 }
                 
                 $originalProductId = $detail['original_product_id'];
-                $originalProduct = $this->mainProductModel
+                $originalProduct = $this->mainProductDetailModel
                 ->select("
                     main_products.*,
                     main_product_details.main_product_id,
@@ -126,150 +126,67 @@ class DeliveryProduct extends BaseController
                     main_product_details.quantity,
                     main_product_details.qty_temporary
                 ")
-                ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                 ->where('main_product_details.subcon_id',$transaction['subcon_id'])
                 ->where('main_product_details.id', $originalProductId)
                 ->get()->getFirstRow();
-                
-                if (!$originalProduct) {
-                    throw new \Exception("Original product with ID $originalProductId not found");
-                }
-                
-                $qtyInBaseUnit = 0;
-                
-                if (isset($detail['is_clone']) && $detail['is_clone'] === true) {
-                    $qtyInBaseUnit = $this->convertToBaseUnit(
-                        $detail['target_unit_id'],
-                        $originalProduct['unit_id'],
-                        $detail['qty']
-                    );
-                } else {
-                    $qtyInBaseUnit = $detail['qty'];
-                }
-                
-                if (!isset($productQtyToReduce[$originalProductId])) {
-                    $productQtyToReduce[$originalProductId] = 0;
-                }
-                $productQtyToReduce[$originalProductId] += $qtyInBaseUnit;
-            }
-            
-            foreach ($productQtyToReduce as $productId => $totalQty) {
-                if ($totalQty > 0) {
-                    $product = $this->mainProductModel
-                    ->select("
-                        main_products.*,
-                        main_product_details.main_product_id,
-                        main_product_details.subcon_id,
-                        main_product_details.quantity,
-                        main_product_details.qty_temporary
-                    ")
-                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
-                    ->where('main_product_details.subcon_id',$transaction['subcon_id'])
-                    ->where('main_product_details.id', $productId)
-                    ->get()->getFirstRow();
 
-                    if ($product) {
-                        if ($product->quantity < $totalQty) {
-                            throw new \Exception("Insufficient stock for product {$product->name}. Available: {$product->quantity}, Required: {$totalQty}");
-                        }
-                        
-                        $newQty = $product->quantity - $totalQty;
-                        $this->mainProductDetailModel->update($productId, [
-                            'quantity' => max(0, $newQty)
-                        ]);
-                    }
-                }
-            }
-            
-            foreach ($details as $detail) {
-                if ($detail['qty'] <= 0) {
-                    continue;
-                }
-                
-                $today = date("Y-m-d");
-                $query = $this->mainProductModel
-                ->select("
-                    main_products.*,
-                    'nama service' as service_name,
-                    COALESCE(sd.grand_total_price, 0) as grand_total_price_per_pcs,
-                    '0' as grand_total_price_per_pcs2
-                ")
-                ->join('main_pricelist_details sd', "sd.main_product_id = main_products.id", 'left')
-                ->join('main_pricelists s', "sd.main_pricelist_id = s.id", 'left')
-                ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
-                // ->join('main_pricelists s2', "services.id = s2.service_id AND '$today' BETWEEN s2.start_date AND s2.end_date", 'left')
-                // ->join('main_pricelist_details sd2', "s2.id = sd2.main_pricelist_id", 'left')
-                ->where('main_product_details.id',$detail['original_product_id'])
-                ->where("DATE(s.start_date) <=", $today)
-                ->where("DATE(s.end_date) >=", $today)
-                ->get();
-
-                if ( $query == false) {
-                    $originalProduct = [];
-                    return redirect()->back()->with('error', 'Pricelist product not found '.$detail['original_product_id']);
-                }else{
-                    $originalProduct = $query->getRowArray();                
-                    if ($originalProduct == null) {
-                        return redirect()->back()->with('error', 'Pricelist product not found '.$detail['original_product_id']);
-                    }
-                }
-                
-                $targetUnitId = isset($detail['is_clone']) && $detail['is_clone'] === true 
-                    ? $detail['target_unit_id'] 
-                    : $originalProduct['unit_id'];
-                
-                $subconId = $transaction['subcon_id'] ?? $originalProduct['subcon_id'];
-                
-                $secondProductId = $this->secondProductModel->findOrCreate(
-                    $originalProduct['code'],
-                    $originalProduct['name'],
-                    $targetUnitId,
-                    $subconId,
-                    $detail['qty'],
-                    isset($detail['is_clone']) && $detail['is_clone'] === true ? 0 : 1
-                );
+                $newQty = $originalProduct->quantity - $detail['qty'];
+                $this->mainProductDetailModel->update($originalProductId, [
+                    'quantity' => max(0, $newQty)
+                ]);
                 
                 $detailData = [
-                    'delivery_product_id' => $deliveryId,
-                    'product_id' => $secondProductId,
+                    'delivery_material_id' => $deliveryId,
+                    'material_id' => $originalProductId,
                     'qty' => $detail['qty'],
-                    'price' => (int)$originalProduct['grand_total_price_per_pcs'],
-                    'price_service' => (int)$originalProduct['grand_total_price_per_pcs2']
+                    'price' => 0,
+                    'price_service' => 0
                 ];
                 
-                $this->deliveryProductDetailModel->insert($detailData);
+                $this->deliveryMaterialDetailModel->insert($detailData);
             }
             
             $db->transComplete();
             
             if ($db->transStatus() === false) {
-                return redirect()->back()->with('error', 'Failed to create delivery product');
+                return redirect()->back()->with('error', 'Failed to create delivery material');
             }
             
-            addLogHistory(session()->get('user_id'), 'CREATE', 'Delivery Product');
-            return redirect()->to(route_to('dashboard.deliveryproducts'))
-                ->with('success', 'Delivery product created successfully');
+            addLogHistory(session()->get('user_id'), 'CREATE', 'Delivery material');
+            return redirect()->to(route_to('dashboard.deliverymaterials'))
+                ->with('success', 'Delivery material created successfully');
                 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+
             $db->transRollback();
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
+
+            $errorMessage = [
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+                'db_error' => $db->error()
+            ];
+
+            echo '<pre>';
+            print_r($errorMessage);
+            die;
         }
     }
 
     public function update($id)
     {
-        $delivery = $this->deliveryProductModel->find($id);
+        $delivery = $this->deliveryMaterialModel->find($id);
         
         if (!$delivery) {
             return redirect()->back()
-                ->with('error', 'Delivery product not found');
+                ->with('error', 'Delivery material not found');
         }
 
         if ($delivery['status'] === 'confirm') {
             return redirect()->back()
-                ->with('error', 'Cannot update confirmed delivery product');
+                ->with('error', 'Cannot update confirmed delivery material');
         }
 
         $validation = \Config\Services::validation();
@@ -295,8 +212,8 @@ class DeliveryProduct extends BaseController
                 throw new \Exception('Transaction not found');
             }
             
-            $oldDetails = $this->deliveryProductDetailModel
-                ->where('delivery_product_id', $id)
+            $oldDetails = $this->deliveryMaterialDetailModel
+                ->where('delivery_material_id', $id)
                 ->findAll();
             
             $oldProductQty = [];
@@ -354,9 +271,9 @@ class DeliveryProduct extends BaseController
             $deliveryData = [
                 'date' => $this->request->getPost('date')
             ];
-            $this->deliveryProductModel->update($id, $deliveryData);
+            $this->deliveryMaterialModel->update($id, $deliveryData);
 
-            $this->deliveryProductDetailModel->deleteByDeliveryId($id);
+            $this->deliveryMaterialDetailModel->deleteByDeliveryId($id);
 
             $details = json_decode($this->request->getPost('details'), true);
             
@@ -375,7 +292,7 @@ class DeliveryProduct extends BaseController
                 $originalProduct = $this->secondProductModel->find($originalProductId);
                 
                 if (!$originalProduct) {
-                    throw new \Exception("Original product with ID $originalProductId not found");
+                    throw new \Exception("Original material with ID $originalProductId not found");
                 }
                 
                 $qtyInBaseUnit = 0;
@@ -413,7 +330,7 @@ class DeliveryProduct extends BaseController
 
                     if ($product) {
                         if ($product['quantity'] < $totalQty) {
-                            throw new \Exception("Insufficient stock for product {$product['name']}. Available: {$product['quantity']}, Required: {$totalQty}");
+                            throw new \Exception("Insufficient stock for material {$product['name']}. Available: {$product['quantity']}, Required: {$totalQty}");
                         }
                         
                         $newQty = $product['quantity'] - $totalQty;
@@ -457,26 +374,26 @@ class DeliveryProduct extends BaseController
                 );
                 
                 $detailData = [
-                    'delivery_product_id' => $id,
+                    'delivery_material_id' => $id,
                     'product_id' => $secondProductId,
                     'qty' => $detail['qty'],
                     'price' => $originalProduct['grand_total_price_per_pcs'],
                     'price_service' => $originalProduct['grand_total_price_per_pcs2']
                 ];
                 
-                $this->deliveryProductDetailModel->insert($detailData);
+                $this->deliveryMaterialDetailModel->insert($detailData);
             }
 
             $db->transComplete();
 
             if ($db->transStatus() === false) {
                 return redirect()->back()
-                    ->with('error', 'Failed to update delivery product');
+                    ->with('error', 'Failed to update delivery material');
             }
 
-            addLogHistory(session()->get('user_id'), 'UPDATE', 'Delivery Product');
-            return redirect()->to(route_to('dashboard.deliveryproducts'))
-                ->with('success', 'Delivery product updated successfully');
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'Delivery material');
+            return redirect()->to(route_to('dashboard.deliverymaterials'))
+                ->with('success', 'Delivery material updated successfully');
 
         } catch (\Exception $e) {
             $db->transRollback();
@@ -491,73 +408,58 @@ class DeliveryProduct extends BaseController
 
     public function delete($id)
     {
-        $delivery = $this->deliveryProductModel->find($id);
+        $delivery = $this->deliveryMaterialModel->find($id);
         
         if (!$delivery) {
-            return redirect()->back()->with('error', 'Delivery product not found');
+            return redirect()->back()->with('error', 'Delivery material not found');
         }
         $data_transaction = $this->transactionModel->where('id', $delivery['transaction_id'])->get()->getFirstRow();
 
         if ($delivery['status'] === 'confirm') {
             return redirect()->back()
-                ->with('error', 'Cannot delete confirmed delivery product');
+                ->with('error', 'Cannot delete confirmed delivery material');
         }
 
         $db = \Config\Database::connect();
         $db->transStart();
 
         try {
-            $oldDetails = $this->deliveryProductDetailModel
-                ->where('delivery_product_id', $id)
+            $oldDetails = $this->deliveryMaterialDetailModel
+                ->where('delivery_material_id', $id)
                 ->findAll();
             
             foreach ($oldDetails as $oldDetail) {
-                $secondProduct = $this->secondProductModel->find($oldDetail['product_id']);
-                if ($secondProduct) {
-                    $originalProduct = $this->mainProductModel
-                    ->select("
-                        main_products.*,
-                        main_product_details.main_product_id,
-                        main_product_details.subcon_id,
-                        main_product_details.quantity,
-                        main_product_details.qty_temporary
-                    ")
-                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
-                    ->where('main_product_details.subcon_id',$data_transaction['subcon_id'])
-                    ->where('main_products.code', $secondProduct['code'])
-                    ->get()->getFirstRow();
-                    
-                    if ($originalProduct) {
-                        $qtyInBaseUnit = $this->convertToBaseUnit(
-                            $secondProduct['unit_id'],
-                            $originalProduct['unit_id'],
-                            $oldDetail['qty']
-                        );
-                        $newQty = $originalProduct['quantity'] + $qtyInBaseUnit;
-                        $this->mainProductDetailModel->update($originalProduct['id'], ['quantity' => $newQty]);
-                    }
-                    
-                    $this->secondProductModel->updateQuantity(
-                        $oldDetail['product_id'], 
-                        $oldDetail['qty'], 
-                        'subtract'
-                    );
-                }
+                $originalProduct = $this->mainProductModel
+                ->select("
+                    main_products.*,
+                    main_product_details.main_product_id,
+                    main_product_details.subcon_id,
+                    main_product_details.quantity,
+                    main_product_details.qty_temporary
+                ")
+                ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
+                ->where('main_product_details.id',$oldDetail['material_id'])
+                ->get()->getFirstRow();
+
+                $newQty = $originalProduct->quantity + $oldDetail['qty'];
+                $this->mainProductDetailModel->update($oldDetail['material_id'], [
+                    'quantity' => $newQty
+                ]);
             }
             
-            $this->deliveryProductDetailModel->deleteByDeliveryId($id);
-            $this->deliveryProductModel->delete($id);
+            $this->deliveryMaterialDetailModel->deleteByDeliveryId($id);
+            $this->deliveryMaterialModel->delete($id);
 
             $db->transComplete();
 
             if ($db->transStatus() === false) {
                 return redirect()->back()
-                    ->with('error', 'Failed to delete delivery product');
+                    ->with('error', 'Failed to delete delivery material');
             }
 
-            addLogHistory(session()->get('user_id'), 'DELETE', 'Delivery Product');
-            return redirect()->to(route_to('dashboard.deliveryproducts'))
-                ->with('success', 'Delivery product deleted successfully');
+            addLogHistory(session()->get('user_id'), 'DELETE', 'Delivery material');
+            return redirect()->to(route_to('dashboard.deliverymaterials'))
+                ->with('success', 'Delivery material deleted successfully');
 
         } catch (\Exception $e) {
             $db->transRollback();
@@ -568,27 +470,88 @@ class DeliveryProduct extends BaseController
 
     public function updateStatus($id)
     {
-        $detailsJson = $this->request->getPost('details');
+        $delivery = $this->deliveryMaterialModel->find($id);
         
-        if (!$detailsJson) {
-            return redirect()->back()->with('error', 'Received quantities are required');
+        if (!$delivery) {
+            return redirect()->back()->with('error', 'Delivery material not found');
         }
 
-        $receivedDetails = json_decode($detailsJson, true);
-        
-        if (!is_array($receivedDetails) || empty($receivedDetails)) {
-            return redirect()->back()->with('error', 'Invalid received quantities data');
-        }
-
-        $result = $this->deliveryProductModel->approveDelivery($id, $receivedDetails);
-        
-        if ($result['success']) {
-            addLogHistory(session()->get('user_id'), 'APPROVE', 'Delivery Product');
-            return redirect()->to(route_to('dashboard.deliveryproducts'))
-                ->with('success', $result['message']);
-        } else {
+        if ($delivery['status'] === 'confirm') {
             return redirect()->back()
-                ->with('error', $result['message']);
+                ->with('error', 'Cannot approve confirmed delivery material');
+        }
+
+        $db = \Config\Database::connect();
+        $db->transStart();
+
+        try {
+            $this->deliveryMaterialModel->update($id,[
+                'status' => 'confirm'
+            ]);
+            
+            $materials = json_decode($this->request->getPost('details'),true);
+            foreach ($materials as $i => $value) {
+                $detail = $this->deliveryMaterialDetailModel->where('id', $value['id'])->get()->getFirstRow();
+                if ($detail) {
+                    $qty_received = $materials[$i]['qty_received'];
+                    $qty = $detail->qty;
+
+                    if ($qty_received > $qty) {
+                        throw new \Exception("Qty received ($qty_received) tidak boleh lebih besar dari qty delivery ($qty)");
+                    }elseif ($qty_received < $qty) {
+                        $main_detail = $this->mainProductDetailModel->where('id',$value['material_id'])->get()->getFirstRow();
+                        $qty_update = $main_detail->quantity + ($qty-$qty_received);
+                        if ($main_detail) {
+                            $this->mainProductDetailModel->update($value['material_id'], [
+                                'quantity' => $qty_update
+                            ]);
+                        }
+                    }
+
+                    $main_detail = $this->mainProductDetailModel->where('id',$value['material_id'])->get()->getFirstRow();
+                    if ($main_detail) {
+                        $mainSubcon = $this->subconModel->where('main', 1)->get()->getFirstRow();
+                        $get_material_subcon = $this->mainProductDetailModel->where('subcon_id', $mainSubcon->id)->where('main_product_id', $main_detail->main_product_id)->get()->getFirstRow();
+                        if ($get_material_subcon == null) {
+                            $this->mainProductDetailModel->insert([
+                                'main_product_id' => $main_detail->main_product_id,
+                                'subcon_id' => $mainSubcon->id,
+                                'quantity' => $qty_received,
+                                'created_by' => session()->get('user_id'),
+                                'updated_by' => session()->get('user_id'),
+                                'qty_temporary' => 0,
+                            ]);
+                        }else{
+                            $qty_main_subcon = $get_material_subcon->quantity + $qty_received;
+                            $this->mainProductDetailModel->where([
+                                'subcon_id' => $mainSubcon->id,
+                                'main_product_id' => $main_detail->main_product_id,
+                            ])->update(null,[
+                                'quantity' => $qty_main_subcon
+                            ]);
+                        }
+                    }
+                    $this->deliveryMaterialDetailModel->update($value['id'], [
+                        'qty_received' => $qty_received
+                    ]);
+                    
+                }
+            }
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return redirect()->back()->with('error', 'Failed to approve delivery material');
+            }
+
+            addLogHistory(session()->get('user_id'), 'APPROVE', 'Delivery material');
+            return redirect()->to(route_to('dashboard.deliverymaterials'))
+                ->with('success', 'Delivery material approved successfully');
+
+        } catch (\Exception $e) {
+            $db->transRollback();
+            return redirect()->back()
+                ->with('error', 'Error: ' . $e->getMessage());
         }
     }
 
@@ -604,7 +567,7 @@ class DeliveryProduct extends BaseController
         }
 
         try {
-            $transaction = $this->transactionModel->getWithDetails($transactionId);
+            $transaction = $this->transactionModel->getWithDetailDelivery($transactionId);
             
             if (!$transaction) {
                 return $this->response->setJSON([
@@ -613,19 +576,19 @@ class DeliveryProduct extends BaseController
                 ]);
             }
             
-            $existingDeliveries = $this->deliveryProductModel
+            $existingDeliveries = $this->deliveryMaterialModel
                 ->where('transaction_id', $transactionId)
                 ->findAll();
 
             $deliveredQty = [];
             
             foreach ($existingDeliveries as $delivery) {
-                $details = $this->deliveryProductDetailModel
-                    ->where('delivery_product_id', $delivery['id'])
+                $details = $this->deliveryMaterialDetailModel
+                    ->where('delivery_material_id', $delivery['id'])
                     ->findAll();
                 
                 foreach ($details as $detail) {
-                    $secondProduct = $this->secondProductModel->find($detail['product_id']);
+                    $secondProduct = $this->secondProductModel->find($detail['material_id']);
                     if ($secondProduct) {
                         $originalProduct = $this->mainProductModel
                             ->where('code', $secondProduct['code'])
@@ -647,11 +610,11 @@ class DeliveryProduct extends BaseController
                 }
             }
             
-            foreach ($transaction['details'] as &$detail) {
-                $productId = $detail['product_id'];
-                $delivered = $deliveredQty[$productId] ?? 0;
-                $detail['delivered_qty'] = $delivered;
-                $detail['remaining_qty'] = $detail['product']['products_quantity'];
+            foreach ($transaction['details'] as $no => $detail) {
+                foreach ($detail['boms'] as $no_d => $detail_d) {
+                    $detail[$no]['boms'][$no_d]['delivered_qty'] = $detail_d['delivered_qty'];
+                    $detail[$no]['boms'][$no_d]['remaining_qty'] = $detail_d['materials_quantity'];
+                }
             }
 
             return $this->response->setJSON([
@@ -679,7 +642,7 @@ class DeliveryProduct extends BaseController
         }
 
         try {
-            $delivery = $this->deliveryProductModel->getWithDetails($deliveryId);
+            $delivery = $this->deliveryMaterialModel->getWithDetails($deliveryId);
             
             if (!$delivery) {
                 return $this->response->setJSON([

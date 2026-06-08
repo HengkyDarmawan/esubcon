@@ -8,6 +8,7 @@ use App\Models\Transactions;
 use App\Models\MaterialOrderModel;
 use App\Models\DeliveryProductModel;
 use App\Models\MaterialOrderDetailModel;
+use App\Models\DeliveryMaterialModel;
 
 class PdfController extends BaseController
 {
@@ -16,6 +17,7 @@ class PdfController extends BaseController
     protected $materialOrderDetailModel;
     protected $subconModel;
     protected $deliveryProductModel;
+    protected $deliveryMaterialModel;
     protected $returModel;
 
     public function __construct(){
@@ -24,6 +26,7 @@ class PdfController extends BaseController
         $this->materialOrderDetailModel = new MaterialOrderDetailModel();
         $this->subconModel = new SubconModel();
         $this->deliveryProductModel = new DeliveryProductModel();
+        $this->deliveryMaterialModel = new DeliveryMaterialModel();
         $this->returModel = new ReturModel();
     }
 
@@ -469,6 +472,9 @@ class PdfController extends BaseController
     public function deliverySj($id)
     {
         $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
+        if ($deliveryProduct == null) {
+            $deliveryProduct = $this->deliveryMaterialModel->getWithDetails($id);
+        }
         $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
         $transaction_no = $this->getNumberDelivery($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();
@@ -499,6 +505,9 @@ class PdfController extends BaseController
     public function deliveryPoGr($id)
     {
         $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
+        if ($deliveryProduct == null) {
+            $deliveryProduct = $this->deliveryMaterialModel->getWithDetails($id);
+        }
         $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
         $transaction_no = $this->getNumberDelivery($id,'created_at');
         $irc = $this->subconModel->where('main',1)->first();

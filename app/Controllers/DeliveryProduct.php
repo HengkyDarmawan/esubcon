@@ -191,6 +191,7 @@ class DeliveryProduct extends BaseController
                 $query = $this->mainProductModel
                 ->select("
                     main_products.*,
+                    main_product_details.*,
                     main_product_details.id as main_product_detail_id,
                     'nama service' as service_name,
                     COALESCE(sd.grand_total_price, 0) as grand_total_price_per_pcs,

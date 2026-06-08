@@ -113,6 +113,7 @@ class Transactions extends Model
                 $boms = $this->db->table('main_bom_details')
                     ->select("
                         main_bom_details.*, 
+                        main_product_details.id,
                         main_product_details.id as main_product_details_id, 
                         main_product_details.id as material_id, 
                         main_products.name as material_name, 
@@ -132,10 +133,9 @@ class Transactions extends Model
                         uc1.unit_id as uc_unit_id,
                         uc1.unit_id2 as uc_unit_id2,
                         uc2.ratio as uc_ratio,
-                        uc2.ratio2 as uc_ratio2,
+                        uc2.ratio2 as uc_ratio2
                     ")
                     ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id','left')
-                    // ->join('main_boms', 'main_boms.id = '.$value['fix_main_bom_id'],'left')
                     ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id','left')
                     ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                     ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
@@ -144,13 +144,143 @@ class Transactions extends Model
                     ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
                     ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_bom_details.main_product_id", 'left')
                     ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
+                    ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id','left')
+                    ->join('main_products mp2', 'mp2.id = mpd2.main_product_id','left')
+                    ->where('main_boms.main_product_id', $product['id'])
+                    ->where('main_bom_details.status', '1')
+                    ->orderBy('main_bom_details.id', 'ASC')
+                    ->get()
+                    ->getResultArray();
+
+                    $no_get = '';
+                    foreach ($boms as $i_bom => $value_bom) {
+                        if($value_bom['material_code'] == $no_get){
+                            unset($boms[$i_bom]);
+                        }
+                        $no_get = $value_bom['material_code'];
+                    }
+            }
+            $data['details'][$no]['boms'] = $boms;
+            $data['details'][$no]['product'] = $product;
+        }
+
+        return $data;
+    }
+
+    public function getWithDetailDelivery($id)
+    {
+        $deliveryMD = new DeliveryMaterialDetailModel();
+        $data = $this->db->table('transactions')->select("
+            transactions.*,
+            subcons.address as subcons_address,
+            subcons.name as subcons_name,
+            subcons.phone as subcons_phone,
+            subcons.email as subcons_email,
+            users1.username as users1_username,
+            users2.username as users2_username,
+            users3.username as users3_username,
+            users4.username as users4_username,
+            subcons.phone as subcons_phone
+        ")
+        ->join('subcons', 'subcons.id = transactions.subcon_id', 'left')
+        ->join('users users1', 'users1.id = transactions.generate_po_material_subcon_by', 'left')
+        ->join('users users2', 'users2.id = transactions.confirm_po_material_subcon_by', 'left')
+        ->join('users users3', 'users3.id = transactions.confirm_po_material_irc_by', 'left')
+        ->join('users users4', 'users4.id = transactions.finished_irc_by', 'left')
+        ->where('transactions.id', $id)->get()->getFirstRow('array');
+
+        $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
+
+        foreach ($data['details'] as $no => $value) {
+            $today = date("Y-m-d");
+            $product = $this->db->table('main_product_details')->select("
+                main_product_details.*, 
+                main_product_details.id as main_product_details_id,
+                main_products.*, 
+                main_product_details.quantity as products_quantity,
+                units.name as unit_name, 
+                units.id as unit_id, 
+                COALESCE(product_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
+                COALESCE(product_transactions.quantity, main_product_details.quantity, 0) as quantity,
+                main_product_details.qty_temporary,
+                main_pricelists.number as pricelists_code,
+                main_pricelist_details.total_price
+            ")
+            ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
+            ->join('units', 'units.id = main_products.unit_id', 'left')
+            ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_product_details.main_product_id", 'left')
+            ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
+            ->join('product_transactions', 'main_product_details.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
+            ->where('main_product_details.id', $value['product_id'])
+            ->get()->getFirstRow('array');
+
+            $boms = [];
+            if ($product) {
+                $boms = $this->db->table('main_bom_details')
+                    ->select("
+                        main_bom_details.*, 
+                        main_product_details.id as main_product_details_id, 
+                        main_product_details.id as material_id, 
+                        main_products.name as material_name, 
+                        main_products.code as material_code, 
+                        units.name as unit_name, 
+                        units.id as unit_id, 
+                        COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
+                        COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
+                        COALESCE(main_bom_details.quantity, 0) AS material_quantity,
+                        main_pricelists.number as pricelists_code,
+                        main_product_details.qty_temporary,
+                        main_product_details.quantity as materials_quantity,
+                        material_transactions.price2,
+                        material_transactions.price2,
+                        mp2.code as product_code,
+                        main_products.unit_id as main_products_unit_id,
+                        main_bom_details.unit_id as main_bom_details_unit_id,
+                        uc1.unit_id as uc_unit_id,
+                        uc1.unit_id2 as uc_unit_id2,
+                        uc2.ratio as uc_ratio,
+                        uc2.ratio2 as uc_ratio2,
+                        COALESCE(material_order_details.quantity_received, 0) as quantity_received
+                    ")
+                    ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id','left')
+                    // ->join('main_boms', 'main_boms.id = '.$value['fix_main_bom_id'],'left')
+                    ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id and main_product_details.subcon_id = '. $data['subcon_id'],'left')
+                    ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
+                    ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
+                    ->join('units', 'units.id = main_products.unit_id', 'left')
+                    ->join('unit_conversions uc1', 'uc1.unit_id = main_bom_details.unit_id and uc1.unit_id2 = main_products.unit_id', 'left')
+                    ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
+                    ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_bom_details.main_product_id", 'left')
+                    ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
+                    ->join('material_orders', "material_orders.purchase_order_id = $id", 'inner')
+                    ->join('material_order_details', "material_order_details.material_order_id = material_orders.id and material_order_details.material_id = main_product_details.id", 'inner')
                     // ->join('products', 'products.id = main_boms.main_product_id', 'left')
                     ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id','left')
                     ->join('main_products mp2', 'mp2.id = mpd2.main_product_id','left')
                     ->where('main_boms.main_product_id', $product['id'])
+                    ->where('main_boms.status', '1')
                     ->orderBy('main_bom_details.id', 'ASC')
                     ->get()
                     ->getResultArray();
+
+                    foreach ($boms as $no_d => $value_d) {
+                        $delivered_qty = 0;
+                        $get_delivery = $deliveryMD->select("
+                            delivery_material_details.*,
+                            delivery_materials.status
+                        ")
+                        ->join('delivery_materials', 'delivery_material_details.delivery_material_id = delivery_materials.id','inner')
+                        ->where("delivery_material_details.material_id", $value_d['main_product_details_id'])
+                        ->where("delivery_materials.status", 'confirm')->get()->getResultArray();
+
+                        if ($get_delivery) {
+                            foreach ($get_delivery as $no_g => $value_g) {
+                                $delivered_qty += $value_g['qty_received'];
+                            }
+                        }
+                        $boms[$no_d]['delivered_qty'] = $delivered_qty;
+                        $boms[$no_d]['delivery_materials'] = $get_delivery;
+                    }
             }
             $data['details'][$no]['boms'] = $boms;
             $data['details'][$no]['product'] = $product;

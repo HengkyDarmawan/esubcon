@@ -112,8 +112,8 @@
                 foreach ($deliveryProduct['details'] as $i => $row): 
             ?>
               <tr>
-                <td><?= esc($row['product_code'] ?? '-') ?></td>
-                <td><?= esc($row['product_name'] ?? '-') ?></td>
+                <td><?= isset($row['product_code']) ? $row['product_code'] : $row['material_code'] ?></td>
+                <td><?= isset($row['product_name']) ? $row['product_name'] : $row['material_name'] ?></td>
                 <td><?= esc($row['unit_name'] ?? '-') ?></td>
                 <td class="left"><?= number_format($row['qty_received'], 2, ',', '.') ?></td>
                 <td><?= esc('-') ?></td>

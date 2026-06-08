@@ -234,15 +234,15 @@
           </td>
 
           <td>
-            <?= esc($row['product_code']) ?>
+            <?= isset($row['product_code']) ? $row['product_code'] : $row['material_code'] ?>
           </td>
 
           <td>
-            <?= esc($row['product_code']) ?>
+            <?= isset($row['product_code']) ? $row['product_code'] : $row['material_code'] ?>
           </td>
 
           <td>
-            <?= esc($row['product_name']) ?>
+            <?= isset($row['product_name']) ? $row['product_name'] : $row['material_name'] ?>
           </td>
 
           <td class="center">

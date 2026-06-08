@@ -124,6 +124,7 @@ class TransactionMaterial extends BaseController
     {
         $id = $this->request->getPost('transaction_id');
         $transaction = $this->transactionModel->getWithDetails($id);
+        // echo json_encode($transaction);die;
         
         if (empty($transaction)) {
             return redirect()->route('dashboard.transaction_material')->with('error', 'Transaction not found');
@@ -575,12 +576,12 @@ class TransactionMaterial extends BaseController
                     throw new \Exception("Product ".$detail['product']['code']." - ".$detail['product']['name']." Pricelist Expired");
                 }
             
-                $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
-                $quantity = $product->qty_temporary + $shortage;
+                // $product = $this->productModel->where('id',$detail['product']['id'])->get()->getFirstRow();
+                // $quantity = $product->qty_temporary + $shortage;
                 
-                $this->productModel->update($detail['product']['id'],[
-                    'qty_temporary' => $quantity
-                ]);
+                // $this->productModel->update($detail['product']['id'],[
+                //     'qty_temporary' => $quantity
+                // ]);
                 $this->productTransactionModel->insert([
                     'transaction_id' => $poId,
                     'product_id' =>  $detail['product']['id'],
@@ -621,11 +622,11 @@ class TransactionMaterial extends BaseController
                         $qty_temporary = $needed/$ratio;
                     }
 
-                    $quantity = $material2->qty_temporary + $qty_temporary;
+                    // $quantity = $material2->qty_temporary + $qty_temporary;
                     
-                    $this->materialModel->update($material['material_id'],[
-                        'qty_temporary' => $quantity
-                    ]);
+                    // $this->materialModel->update($material['material_id'],[
+                    //     'qty_temporary' => $quantity
+                    // ]);
                     $this->materialTransactionModel->insert([
                         'transaction_id' => $poId,
                         'material_id' =>  $material['material_id'],
@@ -983,7 +984,7 @@ class TransactionMaterial extends BaseController
                     $material_quantity_temp = $material_subcon['qty_temporary'] - $quantity_needed;
                     $this->mainProductDetailModel->update($material_id, [
                         'quantity' => $material_quantity,
-                        'qty_temporary' => $material_quantity_temp >= 0 ? $material_quantity_temp : 0
+                        // 'qty_temporary' => $material_quantity_temp >= 0 ? $material_quantity_temp : 0
                     ]);
                 }
                 // echo json_encode($materialOrders);die;
@@ -1008,9 +1009,9 @@ class TransactionMaterial extends BaseController
             ->get()->getRowArray();
 
             $product_quantity_temp = $data_transaction['qty_temporary'] - $data_transaction['qty_available'];
-            $this->mainProductDetailModel->update($data_transaction['product_id'], [
-                'qty_temporary' => $product_quantity_temp >= 0 ? $product_quantity_temp : 0
-            ]);
+            // $this->mainProductDetailModel->update($data_transaction['product_id'], [
+            //     'qty_temporary' => $product_quantity_temp >= 0 ? $product_quantity_temp : 0
+            // ]);
 
             return redirect()->back()->with('success', 'GR Generated!');
 

@@ -42,7 +42,7 @@
                             <input class="form-control col-sm-2" name="month_year" type="month" value="<?= service('request')->getGet('month_year') ? service('request')->getGet('month_year') : date("Y-m") ?>">
                             <?php if (session()->get('main') == 1): ?>
                             <select class="form-control col-sm-3 mx-3 selectpicker" data-live-search="true"  name="subcon_id">
-                                <option value="">Pilih Subcon</option>
+                                <option value="">Semua Subcon</option>
                                 <?php foreach ($subcons as $subcon): ?>
                                     <option <?= $subcon['id'] == service('request')->getGet('subcon_id') ? 'selected' : '' ?> value="<?= $subcon['id'] ?>"><?= esc($subcon['name']) ?></option>
                                 <?php endforeach; ?>
@@ -58,8 +58,8 @@
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>Product_code</th>
-                                    <th>Product_name</th>
+                                    <th>Product Code</th>
+                                    <th>Product Name</th>
                                     <th>Qty</th>
                                     <th>1</th>
                                     <th>2</th>
