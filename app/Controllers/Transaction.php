@@ -516,6 +516,9 @@ class Transaction extends BaseController
             $this->transactionModel->transStart();
             $subcon_name = str_replace('_', ' ', $importData['header']['vendor']);
             $subcon = $this->subconModel->where('code',$subcon_name)->get()->getFirstRow();
+            if (!$subcon) {
+                throw new \Exception("Subcon dengan kode '{$subcon_name}' tidak ditemukan");
+            }
                 
             $headerData = $importData['header'];
             $headerData['created_by'] = session()->get('user_id');
@@ -556,6 +559,9 @@ class Transaction extends BaseController
             }
 
             $resultInsert = $this->transactionDetailModel->insertBatch($importDetail);
+            if ($resultInsert === false) {
+                throw new \Exception('Gagal menyimpan detail transaksi');
+            }
             
             // save to another table
             $transaction = $this->transactionModel->getWithDetails($poId);
@@ -571,6 +577,7 @@ class Transaction extends BaseController
                 }
             }
 
+            // echo json_encode($transaction);die;
             foreach ($transaction['details'] as $index => $detail):
                 // $main_shortage = (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty']) * -1;
                 $shortage = (($detail['product'] ? ($detail['product']['quantity'] - $detail['product']['qty_temporary']) : 0) - $detail['qty']) * -1;
@@ -652,7 +659,7 @@ class Transaction extends BaseController
             addLogHistory(session()->get('user_id'), 'CREATE', 'Transaction');
             return redirect()->route('dashboard.transactions')->with('success', $message);
 
-        }catch (\Exception $e) {
+        } catch (\Throwable $e) {
             log_message('error', 
                 'Error: ' . $e->getMessage() . 
                 ' in ' . $e->getFile() . 

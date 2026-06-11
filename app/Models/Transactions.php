@@ -64,7 +64,7 @@ class Transactions extends Model
 
     public function getWithDetails($id)
     {
-        $data = $this->db->table('transactions')->select("
+        $query = $this->db->table('transactions')->select("
             transactions.*,
             subcons.address as subcons_address,
             subcons.name as subcons_name,
@@ -81,7 +81,16 @@ class Transactions extends Model
         ->join('users users2', 'users2.id = transactions.confirm_po_material_subcon_by', 'left')
         ->join('users users3', 'users3.id = transactions.confirm_po_material_irc_by', 'left')
         ->join('users users4', 'users4.id = transactions.finished_irc_by', 'left')
-        ->where('transactions.id', $id)->get()->getFirstRow('array');
+        ->where('transactions.id', $id)->get();
+
+        if ($query === false) {
+            throw new \RuntimeException('Query getWithDetails gagal: ' . json_encode($this->db->error()));
+        }
+        $data = $query->getFirstRow('array');
+
+        if (!$data) {
+            return null; // transaksi tidak ditemukan
+        }
 
         $data['details'] = $this->db->table('transaction_details')->where('transaction_id', $id)->get()->getResultArray();
 
