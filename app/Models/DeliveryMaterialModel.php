@@ -97,166 +97,109 @@ class DeliveryMaterialModel extends Model
         throw new \Exception("No conversion found between unit $fromUnitId and unit $toUnitId");
     }
 
-    public function approveDelivery($id, $receivedDetails = [])
-    {
-        $delivery = $this->find($id);
-       
-        if (!$delivery) {
-            return [
-                'success' => false,
-                'message' => 'Delivery material tidak ditemukan'
-            ];
-        }
-
-        if ($delivery['status'] === 'confirm') {
-            return [
-                'success' => false,
-                'message' => 'Delivery material sudah di-approve sebelumnya'
-            ];
-        }
-
-        $db = \Config\Database::connect();
-        $db->transStart();
-
-        try {
-            $this->update($id, [
-                'status' => 'confirm',
-                'updated_by' => session()->get('user_id')
-            ]);
-
-            $mainSubcon = $subconModel->where('main', 1)->first();
-            
-            foreach ($deliveryDetails as $detail) {
-                $secondProductId = $detail['product_id'];
-                $qtyDelivered = $detail['qty'];
-                $qtyReceived = $receivedMap[$secondProductId] ?? 0;
-
-                if ($qtyDelivered < $qtyReceived) {
-                    throw new \Exception("Qty received ($qtyReceived) tidak boleh lebih besar dari qty delivery ($qtyDelivered)");
-                }
-                if ($qtyReceived < $qtyDelivered) {
-                    $qtyReceived = $qtyDelivered-$qtyReceived;
-                }
-
-                $db->table('delivery_material_details')
-                    ->where('id', $detail['id'])
-                    ->set('qty_received', (float)$qtyReceived)
-                    ->set('updated_at', date('Y-m-d H:i:s'))
-                    ->update();
-
-                $secondProduct = $secondProductModel->find($secondProductId);
-                if ($secondProduct) {
-                    $qtyDifference = $qtyDelivered - $qtyReceived;
-
-                    $mainSubconProduct = $mainProductModel
-                        ->select("
-                            main_products.id,
-                            main_product_details.quantity
-                        ")
-                        ->join('main_product_details', 'main_product_details.main_product_id = main_products.id','left')
-                        ->where('code', $secondProduct['code'])
-                        ->where('unit_id', $secondProduct['unit_id'])
-                        ->where('subcon_id', $mainSubcon['id'])
-                        ->first();
-
-                    if ($mainSubconProduct) {
-                        $newQtyMain = $mainSubconProduct['quantity'] + $qtyReceived;
-                        $mainProductModel->update($mainSubconProduct['id'], [
-                            'quantity' => $newQtyMain
-                        ]);
-                    } else {
-                        $main_product_data = $mainProductModel
-                        ->where('code', $secondProduct['code'])
-                        ->first();
-
-                        $newProductData = [
-                            'main_product_id' => $main_product_data['id'],
-                            'subcon_id' => $mainSubcon['id'],
-                            'quantity' => $qtyReceived,
-                            'created_by' => session()->get('user_id'),
-                            'updated_by' => session()->get('user_id'),
-                        ];
-                        $mainProductDetailModel->insert($newProductData);
-                    }
-                }
-            }
-
-            $db->transComplete();
-
-            if ($db->transStatus() === false) {
-                $dbError = $db->error();
-                echo json_encode($dbError);die;
-                return [
-                    'success' => false,
-                    'message' => 'Gagal approve delivery material',
-                    'error' => $dbError
-                ];
-            }
-
-            return [
-                'success' => true,
-                'message' => 'Delivery material berhasil di-approve dan stok selisih dikembalikan ke subcon utama.'
-            ];
-
-        }catch (\Exception $e) {
-            $dbError = $db->error();
-            $db->transRollback();
-            return [
-                'success' => false,
-                'message' => $e->getMessage(),
-                'line' => $e->getLine(),
-                'file' => $e->getFile(),
-                'db_error' => $dbError
-            ];
-        }
-    }
-
     public function getWithDetails($id)
     {
         $delivery = $this->find($id);
-        
+
         if (!$delivery) {
             return null;
         }
 
         $detailModel = new DeliveryMaterialDetailModel();
-        $secondProductModel = new SecondProductModel();
-        $mainProductModel = new MainProductModel();
-        $mainProductDetailModel = new MainProductDetailModel();
-        
+        $transactionId = (int) $delivery['transaction_id'];
+
+        // qty/qty_received di DB disimpan dalam BASE UNIT (main_products.unit_id).
+        // Untuk UI ditambahkan display_qty / display_qty_received dalam satuan dari order
+        // (material_order_details.unit2 jika ada). Lookup order detail dilakukan terpisah
+        // agar tidak terjadi cross-join (1 transaksi bisa punya banyak material_orders).
         $details = $detailModel
-            ->select('delivery_material_details.*, main_products.code as material_code, main_products.name as material_name, main_products.unit_id, units.name as unit_name, transactions.code as transaction_code')
-            ->join('main_product_details', 'main_product_details.id = delivery_material_details.material_id','left')
-            ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
+            ->select("
+                delivery_material_details.*,
+                main_products.code as material_code,
+                main_products.name as material_name,
+                main_products.unit_id as base_unit_id,
+                units.name as base_unit_name,
+                transactions.code as transaction_code,
+                transactions.id as transaction_id
+            ")
+            ->join('main_product_details', 'main_product_details.id = delivery_material_details.material_id', 'left')
+            ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
             ->join('units', 'units.id = main_products.unit_id', 'left')
             ->join('delivery_materials', 'delivery_materials.id = delivery_material_details.delivery_material_id', 'left')
             ->join('transactions', 'transactions.id = delivery_materials.transaction_id', 'left')
             ->where('delivery_material_id', $id)
             ->findAll();
-        
+
+        $unitConversionModel = new UnitConversionModel();
+        $unitModel           = new UnitModel();
+
+        $convertViaTable = function (int $fromUnitId, int $toUnitId, float $qty) use ($unitConversionModel) {
+            if ($fromUnitId === $toUnitId) return $qty;
+
+            $conv = $unitConversionModel
+                ->where('unit_id', $fromUnitId)
+                ->where('unit_id2', $toUnitId)
+                ->first();
+            if ($conv) {
+                return $qty * ((float) $conv['ratio2'] / (float) $conv['ratio']);
+            }
+
+            $conv = $unitConversionModel
+                ->where('unit_id', $toUnitId)
+                ->where('unit_id2', $fromUnitId)
+                ->first();
+            if ($conv) {
+                return $qty * ((float) $conv['ratio'] / (float) $conv['ratio2']);
+            }
+
+            return $qty;
+        };
+
         foreach ($details as &$detail) {
-            $secondProduct = $secondProductModel->find($detail['material_id']);
-            
-            if ($secondProduct) {
-                $originalProduct = $mainProductModel
-                    ->where('code', $secondProduct['code'])
-                    ->first();
-                
-                if ($originalProduct) {
-                    $detail['original_product_id'] = $originalProduct['id'];
-                    $detail['original_product_code'] = $originalProduct['code'];
-                    $detail['original_product_name'] = $originalProduct['name'];
-                    $detail['original_unit_id'] = $originalProduct['unit_id'];
-                    
-                    $unitModel = new UnitModel();
-                    $originalUnit = $unitModel->find($originalProduct['unit_id']);
-                    $detail['original_unit_name'] = $originalUnit ? $originalUnit['name'] : '-';
-                    
-                    $detail['is_clone'] = ($secondProduct['unit_id'] != $originalProduct['unit_id']);
+            // Lookup order conversion untuk baris ini (per material_id) — bukan via join.
+            $orderRow = $this->db->table('material_order_details')
+                ->select('material_order_details.unit1, material_order_details.unit2,
+                          material_order_details.quantity_ordered, material_order_details.quantity_ordered2')
+                ->join('material_orders', 'material_orders.id = material_order_details.material_order_id')
+                ->where('material_orders.purchase_order_id', (int) ($detail['transaction_id'] ?? 0))
+                ->where('material_order_details.material_id', (int) $detail['material_id'])
+                ->get()->getFirstRow('array');
+
+            $detail['order_unit1'] = $orderRow['unit1'] ?? null;
+            $detail['order_unit2'] = $orderRow['unit2'] ?? null;
+            $detail['order_qty1']  = $orderRow['quantity_ordered'] ?? null;
+            $detail['order_qty2']  = $orderRow['quantity_ordered2'] ?? null;
+
+            $qtyBase         = (float) $detail['qty'];
+            $qtyReceivedBase = (float) ($detail['qty_received'] ?? 0);
+            $warehouseUnitId = (int) ($detail['base_unit_id'] ?? 0);
+
+            // Default: tampilkan dalam satuan gudang.
+            $detail['display_unit_name']    = $detail['base_unit_name'] ?? '-';
+            $detail['unit_name']            = $detail['base_unit_name'] ?? '-';
+            $detail['display_qty']          = $qtyBase;
+            $detail['display_qty_received'] = $qtyReceivedBase;
+
+            // Cari display unit dari order (unit2 jika ada qty, else unit1).
+            $displayUnitName = '';
+            if (!empty($detail['order_unit2']) && (float) ($detail['order_qty2'] ?? 0) > 0) {
+                $displayUnitName = $detail['order_unit2'];
+            } elseif (!empty($detail['order_unit1'])) {
+                $displayUnitName = $detail['order_unit1'];
+            }
+
+            if ($displayUnitName !== '' && $warehouseUnitId > 0) {
+                $displayUnit = $unitModel->where('name', $displayUnitName)->first();
+                if ($displayUnit) {
+                    $displayUnitId = (int) $displayUnit['id'];
+                    $detail['display_unit_name']    = $displayUnitName;
+                    $detail['unit_name']            = $displayUnitName;
+                    $detail['display_qty']          = $convertViaTable($warehouseUnitId, $displayUnitId, $qtyBase);
+                    $detail['display_qty_received'] = $convertViaTable($warehouseUnitId, $displayUnitId, $qtyReceivedBase);
                 }
             }
         }
-        
+
         $delivery['details'] = $details;
 
         return $delivery;

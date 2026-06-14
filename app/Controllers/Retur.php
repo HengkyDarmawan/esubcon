@@ -148,7 +148,6 @@ class Retur extends BaseController
                         main_product_details.main_product_id,
                         main_product_details.subcon_id,
                         main_product_details.quantity,
-                        main_product_details.qty_temporary
                     ")
                     ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
                     ->where('code', $secondProduct['code'])

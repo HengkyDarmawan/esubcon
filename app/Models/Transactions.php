@@ -105,7 +105,6 @@ class Transactions extends Model
                 units.id as unit_id, 
                 COALESCE(product_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                 COALESCE(product_transactions.quantity, main_product_details.quantity, 0) as quantity,
-                main_product_details.qty_temporary,
                 main_pricelists.number as pricelists_code,
                 main_pricelist_details.total_price
             ")
@@ -133,7 +132,6 @@ class Transactions extends Model
                         COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                         COALESCE(main_bom_details.quantity, 0) AS material_quantity,
                         main_pricelists.number as pricelists_code,
-                        main_product_details.qty_temporary,
                         main_product_details.quantity as materials_quantity,
                         material_transactions.price2,
                         mp2.code as product_code,
@@ -145,7 +143,7 @@ class Transactions extends Model
                         uc2.ratio2 as uc_ratio2
                     ")
                     ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id','left')
-                    ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id','left')
+                    ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id and main_product_details.subcon_id = '.$data['subcon_id'], 'left')
                     ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                     ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = main_products.unit_id', 'left')
@@ -211,7 +209,6 @@ class Transactions extends Model
                 units.id as unit_id, 
                 COALESCE(product_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                 COALESCE(product_transactions.quantity, main_product_details.quantity, 0) as quantity,
-                main_product_details.qty_temporary,
                 main_pricelists.number as pricelists_code,
                 main_pricelist_details.total_price
             ")
@@ -227,20 +224,22 @@ class Transactions extends Model
             if ($product) {
                 $boms = $this->db->table('main_bom_details')
                     ->select("
-                        main_bom_details.*, 
-                        main_product_details.id as main_product_details_id, 
-                        main_product_details.id as material_id, 
-                        main_products.name as material_name, 
-                        main_products.code as material_code, 
-                        units.name as unit_name, 
-                        units.id as unit_id, 
+                        main_bom_details.*,
+                        main_product_details.id as main_product_details_id,
+                        main_product_details.id as material_id,
+                        main_products.name as material_name,
+                        main_products.code as material_code,
+                        units.name as unit_name,
+                        units.id as unit_id,
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                         COALESCE(main_bom_details.quantity, 0) AS material_quantity,
                         main_pricelists.number as pricelists_code,
-                        main_product_details.qty_temporary,
-                        main_product_details.quantity as materials_quantity,
-                        material_transactions.price2,
+                        COALESCE(material_order_details.quantity_ordered, 0) as materials_quantity,
+                        COALESCE(material_order_details.quantity_ordered, 0) as quantity_ordered,
+                        COALESCE(material_order_details.quantity_ordered2, 0) as quantity_ordered2,
+                        material_order_details.unit1 as order_unit1,
+                        material_order_details.unit2 as order_unit2,
                         material_transactions.price2,
                         mp2.code as product_code,
                         main_products.unit_id as main_products_unit_id,
@@ -272,23 +271,58 @@ class Transactions extends Model
                     ->get()
                     ->getResultArray();
 
-                    foreach ($boms as $no_d => $value_d) {
-                        $delivered_qty = 0;
-                        $get_delivery = $deliveryMD->select("
-                            delivery_material_details.*,
-                            delivery_materials.status
-                        ")
-                        ->join('delivery_materials', 'delivery_material_details.delivery_material_id = delivery_materials.id','inner')
-                        ->where("delivery_material_details.material_id", $value_d['main_product_details_id'])
-                        ->where("delivery_materials.status", 'confirm')->get()->getResultArray();
+                    // Dedup baris hasil cross-join (mis. 2 pricelist aktif overlap untuk material yg sama)
+                    // Pakai main_bom_details.id (PK natural) — lebih robust dari material_code.
+                    $seen_bom_ids = [];
+                    foreach ($boms as $i_bom => $value_bom) {
+                        if (in_array($value_bom['id'], $seen_bom_ids, true)) {
+                            unset($boms[$i_bom]);
+                        } else {
+                            $seen_bom_ids[] = $value_bom['id'];
+                        }
+                    }
 
-                        if ($get_delivery) {
-                            foreach ($get_delivery as $no_g => $value_g) {
-                                $delivered_qty += $value_g['qty_received'];
+                    // Subcon MAIN (PT IRC) → kebutuhan stok delivery material diambil dari sini.
+                    $mainSubconRow = $this->db->table('subcons')->where('main', 1)->get()->getFirstRow('array');
+                    $mainSubconId  = $mainSubconRow ? (int) $mainSubconRow['id'] : 0;
+
+                    foreach ($boms as $no_d => $value_d) {
+                        // Ambil SEMUA delivery (pending + confirm) untuk material ini.
+                        // Pending dihitung pakai qty (yg dikirim), confirm pakai qty_received (yg diterima).
+                        // Ini supaya CREATE delivery langsung mengurangi remaining → cegah over-deliver.
+                        $get_delivery = $this->db->table('delivery_material_details')
+                            ->select('delivery_material_details.*, delivery_materials.status')
+                            ->join('delivery_materials', 'delivery_material_details.delivery_material_id = delivery_materials.id', 'inner')
+                            ->where('delivery_material_details.material_id', (int) $value_d['main_product_details_id'])
+                            ->whereIn('delivery_materials.status', ['pending', 'confirm'])
+                            ->get()->getResultArray();
+
+                        $delivered_qty = 0.0;
+                        foreach ($get_delivery as $value_g) {
+                            if (($value_g['status'] ?? '') === 'confirm') {
+                                $delivered_qty += (float) ($value_g['qty_received'] ?? 0);
+                            } else {
+                                $delivered_qty += (float) ($value_g['qty'] ?? 0);
                             }
                         }
-                        $boms[$no_d]['delivered_qty'] = $delivered_qty;
+
+                        $boms[$no_d]['delivered_qty']      = $delivered_qty;
                         $boms[$no_d]['delivery_materials'] = $get_delivery;
+                        // materials_quantity semantik utk halaman create-delivery = sisa yg masih harus dikirim
+                        // (quantity_ordered - delivered_qty pending+confirm).
+                        $ordered = (float) ($value_d['materials_quantity'] ?? 0);
+                        $boms[$no_d]['materials_quantity'] = max($ordered - $delivered_qty, 0);
+
+                        // Stok subcon MAIN (PT IRC) untuk material ini → dalam satuan gudang (main_products.unit_id).
+                        $mainStock = 0.0;
+                        if ($mainSubconId > 0 && !empty($value_d['main_product_id'])) {
+                            $mainStockRow = $this->db->table('main_product_details')
+                                ->where('main_product_id', (int) $value_d['main_product_id'])
+                                ->where('subcon_id', $mainSubconId)
+                                ->get()->getRow();
+                            $mainStock = (float) ($mainStockRow->quantity ?? 0);
+                        }
+                        $boms[$no_d]['main_subcon_stock'] = $mainStock;
                     }
             }
             $data['details'][$no]['boms'] = $boms;

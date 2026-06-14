@@ -87,7 +87,6 @@ class Product extends BaseController
             'is_active'    => $this->request->getPost('is_active'),
             'subcon_id'    => $subconId,
             'code'    => $this->request->getPost('code'),
-            'qty_temporary'    => 0,
             'created_by'      => session()->get('user_id'),
         ];
         
@@ -407,7 +406,6 @@ class Product extends BaseController
                     'is_active' => $isActive,
                     'subcon_id' => $subconId,
                     'quantity' => $quantity,
-                    'qty_temporary' => 0,
                     'parent_id' => null
                 ];
 

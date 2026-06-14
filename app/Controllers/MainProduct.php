@@ -240,7 +240,6 @@ class MainProduct extends BaseController
                         'subcon_id' => $subcon_id,
                         'quantity' => $quantity,
                         'created_by' => session()->get('user_id'),
-                        'qty_temporary' => 0
                     ]);
                     $successCount++;
                 } else {

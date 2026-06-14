@@ -56,9 +56,8 @@ class Material extends BaseController
             'name' => $this->request->getPost('name'),
             'unit_id' => $this->request->getPost('unit_id'),
             'subcon_id' => $subconId,
-            'qty_temporary' => 0,
         ];
-        
+
         if ($this->materialModel->insert($data)) {
             addLogHistory(session()->get('user_id'), 'CREATE', 'materials');
             return redirect()->to('/dashboard/materials')->with('success', 'Material created successfully!');
@@ -242,7 +241,6 @@ class Material extends BaseController
                     'unit_id' => $unitId,
                     'subcon_id' => $subconId,
                     'quantity' => $quantity,
-                    'qty_temporary' => 0
                 ];
 
                 if ($this->materialModel->insert($data)) {

@@ -259,14 +259,16 @@
 </div>
 
 <?php
+// globalStock keyed by material identity (main_product_detail_id / material_id),
+// so shared materials deplete from a single pool.
 $globalStock = [];
 foreach ($data['details'] as $detail) {
-    foreach ($detail['boms'] as $idx => $mat) {
-        if (!isset($globalStock[$idx])) {
-            $globalStock[$idx] = $mat['material_quantity_real'];
-        } else {
-            $globalStock[$idx] += $mat['material_quantity_real'];
+    foreach ($detail['boms'] as $mat) {
+        $key = $mat['main_product_detail_id'] ?? $mat['material_id'] ?? null;
+        if ($key === null) {
+            continue;
         }
+        $globalStock[$key] = $globalStock[$key] ?? (float) ($mat['material_quantity_real'] ?? 0);
     }
 }
 ?>
@@ -288,8 +290,8 @@ foreach ($data['details'] as $detail) {
                 
                 <div class="modal-body">
                     <div class="row">
-                        <?php  
-                            $shortage = (($detail['product'] ? ($detail['product']['quantity']) : 0) - ($detail['product'] ? ($detail['product']['qty_temporary']) : 0) - $detail['qty']) * -1;
+                        <?php
+                            $shortage = ((float) $detail['qty']) - ($detail['product'] ? (float) $detail['product']['quantity'] : 0);
                             if ($shortage < 0) {
                                 $shortage = 0;
                             }
@@ -304,7 +306,7 @@ foreach ($data['details'] as $detail) {
                                     <table class="table table-sm mb-0">
                                         <!-- <tr>
                                             <td>Available Stock:</td>
-                                            <td><strong><?= number_format(($detail['product'] ? ($detail['product']['quantity'] - $detail['product']['qty_temporary']) : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
+                                            <td><strong><?= number_format(($detail['product'] ? (float) $detail['product']['quantity'] : 0), 0).' '.$detail['product']['unit_name'] ?></strong></td>
                                         </tr> -->
                                         <tr>
                                             <td>Required Quantity:</td>
@@ -338,13 +340,12 @@ foreach ($data['details'] as $detail) {
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    <?php foreach ($detail['boms'] as $index_bom => $material): ?>
+                                                    <?php foreach ($detail['boms'] as $material): ?>
                                                         <?php
-                                                            $available_before = $globalStock[$index_bom] - $material['qty_temporary'];
+                                                            $materialKey = $material['main_product_detail_id'] ?? $material['material_id'] ?? null;
+                                                            $available_before = $materialKey !== null ? (float) ($globalStock[$materialKey] ?? 0) : 0.0;
 
-                                                            $needed = (($material['quantity'] - $material['qty_temporary']) - $detail['qty']) * $material['material_quantity'] * -1;
-
-                                                            $needed = $material['quantity'] * $detail['qty'];
+                                                            $needed = (float) $material['material_quantity'] * (float) $detail['qty'];
 
                                                             $shortage = 0;
                                                             $available_after = $available_before;
@@ -358,11 +359,13 @@ foreach ($data['details'] as $detail) {
                                                                 }
                                                             }
 
-                                                            $globalStock[$index_bom] = $available_after;
+                                                            if ($materialKey !== null) {
+                                                                $globalStock[$materialKey] = $available_after;
+                                                            }
                                                             $ratio = 1;
-                                                            if($material['uc_ratio2'] != null){
+                                                            if (!empty($material['uc_ratio2'])) {
                                                                 $ratio = $material['uc_ratio2'];
-                                                            }elseif ($material['uc_ratio'] != null){
+                                                            } elseif (!empty($material['uc_ratio'])) {
                                                                 $ratio = $material['uc_ratio'];
                                                             }
                                                         ?>

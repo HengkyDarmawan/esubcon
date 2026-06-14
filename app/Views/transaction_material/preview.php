@@ -61,14 +61,16 @@
 
 
 <?php
+// globalStock is keyed by material identity (main_product_detail_id / material_id), so the same
+// material shared across multiple FG BOMs depletes a single shared pool — not the array index.
 $globalStock = [];
 foreach ($transaction['details'] as $detail) {
-    foreach ($detail['boms'] as $idx => $mat) {
-        if (!isset($globalStock[$idx])) {
-            $globalStock[$idx] = $mat['material_quantity_real'];
-        } else {
-            $globalStock[$idx] += $mat['material_quantity_real'];
+    foreach ($detail['boms'] as $mat) {
+        $key = $mat['main_product_detail_id'] ?? $mat['material_id'] ?? null;
+        if ($key === null) {
+            continue;
         }
+        $globalStock[$key] = $globalStock[$key] ?? (float) ($mat['material_quantity_real'] ?? 0);
     }
 }
 ?>
@@ -137,39 +139,52 @@ foreach ($transaction['details'] as $detail) {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <?php foreach ($detail['boms'] as $index_bom => $material): ?>
+                                        <?php foreach ($detail['boms'] as $material): ?>
                                             <?php
-                                                $available_before = $globalStock[$index_bom];
+                                                $materialKey = $material['main_product_detail_id'] ?? $material['material_id'] ?? null;
+                                                // available_before is already in stock unit (e.g. kg, gram).
+                                                $available_before = $materialKey !== null ? (float) ($globalStock[$materialKey] ?? 0) : 0.0;
 
-                                                $needed = ($detail['product']['quantity'] - $detail['qty']) * $material['material_quantity'] * -1;
+                                                // Pick the BOM ↔ stock unit conversion ratio first, so all maths
+                                                // happens in stock unit. uc_ratio2 / uc_ratio come from the
+                                                // unit_conversions table joined on the material's stock unit.
+                                                $ratio = 1;
+                                                if (!empty($material['uc_ratio2'])) {
+                                                    $ratio = (float) $material['uc_ratio2'];
+                                                } elseif (!empty($material['uc_ratio'])) {
+                                                    $ratio = (float) $material['uc_ratio'];
+                                                }
+                                                if ($ratio == 0) { $ratio = 1; }
 
-                                                $shortage = 0;
+                                                // needed_in_stock_unit = FG_shortage * BOM_ratio / unit_ratio.
+                                                // Always reduced to stock unit so it can be compared directly
+                                                // with available_before (also stock unit).
+                                                $fgShortage = (float) $detail['qty'] - (float) $detail['qty_available'];
+                                                $needed_stock = ($fgShortage * (float) $material['material_quantity']) / $ratio;
+
+                                                $shortage_stock = 0.0;
                                                 $available_after = $available_before;
 
-                                                if ($needed > 0) {
-                                                    if ($needed <= $available_before) {
-                                                        $available_after = $available_before - $needed;
+                                                if ($needed_stock > 0) {
+                                                    if ($needed_stock <= $available_before) {
+                                                        $available_after = $available_before - $needed_stock;
                                                     } else {
-                                                        $shortage = $needed - $available_before;
+                                                        $shortage_stock = $needed_stock - $available_before;
                                                         $available_after = 0;
                                                     }
                                                 }
 
-                                                $globalStock[$index_bom] = $available_after;
-                                                $ratio = 1;
-                                                if($material['uc_ratio2'] != null){
-                                                    $ratio = $material['uc_ratio2'];
-                                                }elseif ($material['uc_ratio'] != null){
-                                                    $ratio = $material['uc_ratio'];
+                                                if ($materialKey !== null) {
+                                                    $globalStock[$materialKey] = $available_after;
                                                 }
                                             ?>
                                             <tr>
                                                 <td><?= esc($material['material_name']) ?></td>
-                                                <td class="text-center"><?= number_format($needed/$ratio, 2).' '.$material['unit_name'] ?></td>
+                                                <td class="text-center"><?= number_format($needed_stock, 2).' '.$material['unit_name'] ?></td>
                                                 <td class="text-center"><?= number_format($available_before, 2).' '.$material['unit_name'] ?></td>
                                                 <td class="text-center">
-                                                    <?php if ($shortage > 0): ?>
-                                                        <strong class="text-danger"><?= number_format($shortage/$ratio, 2).' '.$material['unit_name'] ?></strong>
+                                                    <?php if ($shortage_stock > 0): ?>
+                                                        <strong class="text-danger"><?= number_format($shortage_stock, 2).' '.$material['unit_name'] ?></strong>
                                                     <?php else: ?>
                                                         <span class="text-success">-</span>
                                                     <?php endif; ?>

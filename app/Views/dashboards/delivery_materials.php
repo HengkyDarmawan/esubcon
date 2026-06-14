@@ -674,40 +674,63 @@ function loadTransactionDetails(transactionId) {
                 
                 $.each(response.data.details, function(i_main, val_main) {
                     $.each(val_main.boms, function(index, detail) {
-                        if (detail.materials_quantity > 0) {
                             hasRemaining = true;
                             productRowCounter++;
                             let rowId = 'row-' + productRowCounter;
-                            
-                            originalRemainingQty[detail.material_id] = detail.materials_quantity;
-                            
+
+                            // Pilih display unit + qty:
+                            //   - kalau order_unit2 ada (mis. unit input 'kg' dari 'gram') → pakai unit2 + quantity_ordered2
+                            //   - kalau tidak, pakai unit1 + quantity_ordered (atau fallback ke unit stock)
+                            const hasUnit2 = !!(detail.order_unit2 && parseFloat(detail.quantity_ordered2) > 0);
+                            const unitDisplay = hasUnit2
+                                ? detail.order_unit2
+                                : (detail.order_unit1 || detail.unit_name || '-');
+                            const orderedDisplay = hasUnit2
+                                ? parseFloat(detail.quantity_ordered2)
+                                : parseFloat(detail.quantity_ordered || 0);
+                            // Konversi ratio stock-unit ↔ display-unit (mis. 8000gram ↔ 8kg → ratio 1000)
+                            const ratio = hasUnit2
+                                ? (parseFloat(detail.quantity_ordered) / parseFloat(detail.quantity_ordered2))
+                                : 1;
+                            const deliveredDisplay  = (parseFloat(detail.delivered_qty || 0)) / ratio;
+                            // Sisa pesanan (in display unit)
+                            const orderRemainDisplay = (parseFloat(detail.materials_quantity || 0)) / ratio;
+                            // Stok subcon MAIN (PT IRC) untuk material ini — diturunkan ke display unit
+                            const mainStockDisplay   = (parseFloat(detail.main_subcon_stock || 0)) / ratio;
+                            // Sisa real = min(sisa pesanan, stok di MAIN)
+                            const remainingDisplay   = Math.min(orderRemainDisplay, mainStockDisplay);
+
+                            originalRemainingQty[detail.material_id] = remainingDisplay;
+
                             transactionProducts[detail.material_id] = {
                                 code: detail.material_code,
                                 name: detail.material_name,
-                                unit_name: detail.unit_name || '-',
+                                unit_name: unitDisplay,
                                 unit_id: detail.unit_id,
-                                max_qty: detail.materials_quantity,
-                                ordered_qty: detail.quantity_received,
-                                delivered_qty: detail.delivered_qty,
-                                remaining_qty: detail.materials_quantity
+                                max_qty: remainingDisplay,
+                                ordered_qty: orderedDisplay,
+                                delivered_qty: deliveredDisplay,
+                                remaining_qty: remainingDisplay
                             };
-                            
+
                             html += '<tr id="' + rowId + '" data-product-id="' + detail.material_id + '" data-is-original="true">';
                             html += '<td>' + productRowCounter + '</td>';
                             html += '<td>' + (detail.material_code) + '</td>';
                             html += '<td>' + (detail.material_name) + '</td>';
-                            html += '<td>' + (detail.unit_name || '-') + '</td>';
-                            html += '<td class="text-center">' + parseFloat(detail.quantity_received).toFixed(2) + '</td>';
-                            html += '<td class="text-center">' + parseFloat(detail.delivered_qty).toFixed(2) + '</td>';
-                            html += '<td class="text-center remaining-qty" data-product-id="' + detail.material_id + '"><strong>' + parseFloat(detail.materials_quantity).toFixed(2) + '</strong></td>';
+                            html += '<td>' + unitDisplay + '</td>';
+                            html += '<td class="text-center">' + orderedDisplay.toFixed(3) + '</td>';
+                            html += '<td class="text-center">' + deliveredDisplay.toFixed(3) + '</td>';
+                            html += '<td class="text-center remaining-qty" data-product-id="' + detail.material_id + '" '
+                                  + 'title="Sisa pesanan: ' + orderRemainDisplay.toFixed(3) + ' ' + unitDisplay
+                                  + ' | Stok MAIN: ' + mainStockDisplay.toFixed(3) + ' ' + unitDisplay + '">'
+                                  + '<strong>' + remainingDisplay.toFixed(3) + '</strong></td>';
                             html += '<td style="padding:0 !important;">';
                             html += '<input type="number" class="form-control qty-input delivery-qty" ';
                             html += 'data-product-id="' + detail.material_id + '" ';
                             html += 'data-row-id="' + rowId + '" ';
-                            html += 'step="1" min="0" max="' + detail.materials_quantity + '" value="0" placeholder="0">';
+                            html += 'step="any" min="0" value="0" placeholder="0">';
                             html += '</td>';
                             html += '</tr>';
-                        }
                     });
                 });
                 
@@ -954,73 +977,21 @@ function updateRemainingQty() {
     
     $.each(productDeliveries, function(productId, data) {
         let remaining = data.remaining - data.totalDelivered;
-        
+
         $('.remaining-qty[data-product-id="' + productId + '"]').html(
-            '<strong>' + remaining.toFixed(2) + '</strong>'
+            '<strong>' + remaining.toFixed(3) + '</strong>'
         );
-        
+
+        // Indikator visual saja — user tetap boleh input lebih, server akan validasi
+        // sesuai stok aktual subcon MAIN.
+        let originalInput = $('#transactionDetailsBody tr[data-is-original="true"][data-product-id="' + productId + '"] .delivery-qty');
         if (remaining < 0) {
             $('.remaining-qty[data-product-id="' + productId + '"]').addClass('text-danger');
+            originalInput.addClass('is-invalid');
         } else {
             $('.remaining-qty[data-product-id="' + productId + '"]').removeClass('text-danger');
+            originalInput.removeClass('is-invalid');
         }
-        
-        let originalInput = $('#transactionDetailsBody tr[data-is-original="true"][data-product-id="' + productId + '"] .delivery-qty');
-        let currentVal = parseFloat(originalInput.val()) || 0;
-        let maxAllowed = originalRemainingQty[productId];
-        
-        let usedByClones = 0;
-        $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
-            let cloneInput = $(this).find('.delivery-qty');
-            if (cloneInput.data('original-product-id') == productId) {
-                let qtyInTargetUnit = parseFloat(cloneInput.val()) || 0;
-                let ratioFrom = parseFloat(cloneInput.data('ratio-from'));
-                let ratioTo = parseFloat(cloneInput.data('ratio-to'));
-                usedByClones += (qtyInTargetUnit * ratioFrom) / ratioTo;
-            }
-        });
-        
-        let availableForOriginal = maxAllowed - usedByClones;
-        if (currentVal > availableForOriginal) {
-            originalInput.val(Math.max(0, Math.floor(availableForOriginal)));
-        }
-        
-        $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
-            let cloneInput = $(this).find('.delivery-qty');
-            if (cloneInput.data('original-product-id') == productId) {
-                let currentCloneVal = parseFloat(cloneInput.val()) || 0;
-                let maxCloneVal = parseFloat(cloneInput.attr('max'));
-                
-                let otherClones = 0;
-                let thisClone = $(this);
-                $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
-                    if (!$(this).is(thisClone)) {
-                        let otherInput = $(this).find('.delivery-qty');
-                        if (otherInput.data('original-product-id') == productId) {
-                            let qtyInTargetUnit = parseFloat(otherInput.val()) || 0;
-                            let ratioFrom = parseFloat(otherInput.data('ratio-from'));
-                            let ratioTo = parseFloat(otherInput.data('ratio-to'));
-                            otherClones += (qtyInTargetUnit * ratioFrom) / ratioTo;
-                        }
-                    }
-                });
-                
-                let originalRowQty = parseFloat(originalInput.val()) || 0;
-                let totalOtherUsage = originalRowQty + otherClones;
-                
-                let ratioFrom = parseFloat(cloneInput.data('ratio-from'));
-                let ratioTo = parseFloat(cloneInput.data('ratio-to'));
-                
-                let availableInOriginal = maxAllowed - totalOtherUsage;
-                let maxAllowedInTarget = Math.floor((availableInOriginal * ratioTo) / ratioFrom);
-                
-                maxAllowedInTarget = Math.min(maxAllowedInTarget, maxCloneVal);
-                
-                if (currentCloneVal > maxAllowedInTarget) {
-                    cloneInput.val(Math.max(0, maxAllowedInTarget));
-                }
-            }
-        });
     });
 }
 
@@ -1103,29 +1074,31 @@ function viewDelivery(id) {
                 let html = '';
                 let no = 1;
                 $.each(delivery.details, function(index, detail) {
+                    const displayQty = parseFloat(detail.display_qty !== undefined ? detail.display_qty : detail.qty);
+                    const displayQtyRecv = parseFloat(detail.display_qty_received !== undefined ? detail.display_qty_received : (detail.qty_received || 0));
+                    const unitName = detail.display_unit_name || detail.unit_name || '-';
+
                     html += '<tr>';
                     html += '<td>' + no + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
                     html += '<td>' + (detail.material_name || '-') + '</td>';
-                    html += '<td>' + (detail.unit_name || '-') + '</td>';
-                    html += '<td class="text-right"><strong>' + parseFloat(detail.qty).toFixed(2) + '</strong></td>';
-                    
+                    html += '<td>' + unitName + '</td>';
+                    html += '<td class="text-right"><strong>' + displayQty.toFixed(3) + '</strong></td>';
+
                     if (delivery.status === 'confirm') {
-                        html += '<td class="text-right"><strong>' + parseFloat(detail.qty_received || 0).toFixed(2) + '</strong></td>';
-                        
-                        let qtyDelivered = parseFloat(detail.qty);
-                        let qtyReceived = parseFloat(detail.qty_received || 0);
-                        
-                        if (qtyReceived === qtyDelivered) {
+                        html += '<td class="text-right"><strong>' + displayQtyRecv.toFixed(3) + '</strong></td>';
+
+                        if (Math.abs(displayQtyRecv - displayQty) < 0.0001) {
                             html += '<td class="text-center"><span class="badge badge-match">Match</span></td>';
                         } else {
                             html += '<td class="text-center"><span class="badge badge-mismatch">Diff</span></td>';
                         }
                     }
-                    
+
                     html += '</tr>';
+                    no += 1;
                 });
-                
+
                 $('#viewDetailsBody').html(html);
                 $('#viewDeliveryModal').modal('show');
             } else {
@@ -1161,7 +1134,7 @@ function editDelivery(id) {
                         html += '<td>' + (detail2.material_code || '-') + '</td>';
                         html += '<td>' + (detail2.material_name || '-') + '</td>';
                         html += '<td>' + (detail2.unit_name || '-') + '</td>';
-                        html += '<td class="text-center">' + parseFloat(detail2.materials_quantity).toFixed(2) + '</td>';
+                        html += '<td class="text-center">' + parseFloat(detail2.materials_quantity).toFixed(3) + '</td>';
                         html += '<td style="padding:0 !important;">';
                         html += '<input type="number" class="form-control qty-input edit-delivery-qty" ';
                         html += 'data-product-id="' + detail2.material_id + '" ';
@@ -1226,35 +1199,43 @@ function confirmDelivery(id) {
                 
                 let html = '';
                 $.each(delivery.details, function(index, detail) {
+                    const displayQty = parseFloat(detail.display_qty !== undefined ? detail.display_qty : detail.qty);
+                    const unitName = detail.display_unit_name || detail.unit_name || '-';
+
                     html += '<tr>';
                     html += '<td>' + (index + 1) + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
                     html += '<td>' + (detail.material_name || '-') + '</td>';
-                    html += '<td>' + (detail.unit_name || '-') + '</td>';
-                    html += '<td class="text-center"><strong>' + parseFloat(detail.qty).toFixed(2) + '</strong></td>';
+                    html += '<td>' + unitName + '</td>';
+                    html += '<td class="text-center"><strong>' + displayQty.toFixed(3) + '</strong></td>';
                     html += '<td style="padding:0 !important;">';
                     html += '<input type="number" class="form-control qty-input confirm-qty-received" ';
                     html += 'data-detail-id="' + detail.id + '" ';
                     html += 'data-product-id="' + detail.material_id + '" ';
-                    html += 'data-qty-delivered="' + detail.qty + '" ';
-                    html += 'step="1" min="0" value="' + detail.qty + '" required>';
+                    html += 'data-qty-delivered="' + displayQty + '" ';
+                    html += 'step="any" min="0" max="' + displayQty + '" value="' + displayQty.toFixed(3) + '" required>';
                     html += '</td>';
                     html += '<td class="text-center status-indicator-' + detail.material_id + '">';
                     html += '<span class="badge badge-match">Match</span>';
                     html += '</td>';
                     html += '</tr>';
                 });
-                
+
                 $('#confirmDetailsBody').html(html);
-                
+
                 $('.confirm-qty-received').on('input', function() {
                     let productId = $(this).data('product-id');
                     let qtyDelivered = parseFloat($(this).data('qty-delivered'));
                     let qtyReceived = parseFloat($(this).val()) || 0;
-                    
+
+                    if (qtyReceived > qtyDelivered) {
+                        $(this).val(qtyDelivered);
+                        qtyReceived = qtyDelivered;
+                    }
+
                     let statusCell = $('.status-indicator-' + productId);
-                    
-                    if (qtyReceived === qtyDelivered) {
+
+                    if (Math.abs(qtyReceived - qtyDelivered) < 0.0001) {
                         statusCell.html('<span class="badge badge-match">Match</span>');
                     } else {
                         statusCell.html('<span class="badge badge-mismatch">Diff</span>');

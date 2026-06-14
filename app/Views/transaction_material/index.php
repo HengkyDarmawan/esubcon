@@ -10,9 +10,11 @@
             </div>
             <div class="ml-md-auto py-2 py-md-0">
                 <div class="btn-group ml-2" role="group">
+                    <?php if (user_permission('transaction_material.create')) { ?>
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addTransactionModal">
                         <i class="fa fa-plus"></i> Add Material Transaction
                     </button>
+                    <?php } ?>
                     <form action="" >
                         <input type="date" name="date_from" class="form-control" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
                         <input type="date" name="date_to" class="form-control" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
