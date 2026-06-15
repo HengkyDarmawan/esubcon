@@ -871,30 +871,7 @@ SQL_ee27af);
 ALTER SEQUENCE public.menus_id_seq OWNED BY public.menus.id;
 SQL_6afddf);
 
-        $db->query(<<<'SQL_4a006a'
-CREATE TABLE public.migrations (
-    id bigint NOT NULL,
-    version character varying(255) NOT NULL,
-    class character varying(255) NOT NULL,
-    "group" character varying(255) NOT NULL,
-    namespace character varying(255) NOT NULL,
-    "time" integer NOT NULL,
-    batch integer NOT NULL
-);
-SQL_4a006a);
-
-        $db->query(<<<'SQL_fba7bd'
-CREATE SEQUENCE public.migrations_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-SQL_fba7bd);
-
-        $db->query(<<<'SQL_a03dea'
-ALTER SEQUENCE public.migrations_id_seq OWNED BY public.migrations.id;
-SQL_a03dea);
+        // public.migrations dikelola otomatis oleh CodeIgniter migrate runner, skip di sini.
 
         $db->query(<<<'SQL_23c65b'
 CREATE TABLE public.ng_checkups (
@@ -1665,10 +1642,6 @@ SQL_500b16);
 ALTER TABLE ONLY public.menus ALTER COLUMN id SET DEFAULT nextval('public.menus_id_seq'::regclass);
 SQL_45237c);
 
-        $db->query(<<<'SQL_4b7f34'
-ALTER TABLE ONLY public.migrations ALTER COLUMN id SET DEFAULT nextval('public.migrations_id_seq'::regclass);
-SQL_4b7f34);
-
         $db->query(<<<'SQL_95d48a'
 ALTER TABLE ONLY public.ng_checkups ALTER COLUMN id SET DEFAULT nextval('public.ng_checkups_id_seq'::regclass);
 SQL_95d48a);
@@ -1921,11 +1894,6 @@ SQL_9b0f42);
 ALTER TABLE ONLY public.menus
     ADD CONSTRAINT pk_menus PRIMARY KEY (id);
 SQL_71222f);
-
-        $db->query(<<<'SQL_b63f7b'
-ALTER TABLE ONLY public.migrations
-    ADD CONSTRAINT pk_migrations PRIMARY KEY (id);
-SQL_b63f7b);
 
         $db->query(<<<'SQL_8ef666'
 ALTER TABLE ONLY public.ng_checkups
@@ -2389,7 +2357,6 @@ SQL_1a9a02);
             'pricelists',
             'permissions',
             'ng_checkups',
-            'migrations',
             'menus',
             'menu_category_details',
             'menu_categories',
