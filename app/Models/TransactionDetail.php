@@ -28,6 +28,7 @@ class TransactionDetail extends Model
         'qty_available',
         'straight_cut',
         'fix_main_bom_id',
+        'fix_main_pricelist_detail_id',
     ];
 
     // Dates

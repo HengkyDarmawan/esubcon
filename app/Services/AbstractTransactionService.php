@@ -154,6 +154,11 @@ abstract class AbstractTransactionService extends BaseService
                 'confirm_po_material_subcon_by' => $actorId,
                 'confirm_po_material_subcon_at' => date('Y-m-d H:i:s'),
             ]);
+            try {
+                \App\Support\ServiceFactory::poMaterialPdfService()->saveToFile($transactionId);
+            } catch (\Throwable $e) {
+                log_message('warning', 'PDF PO Material save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+            }
             $this->audit($actorId, LogAction::APPROVE, 'Transaction.SubconConfirm', ['transaction_id' => $transactionId]);
         });
     }
@@ -167,6 +172,16 @@ abstract class AbstractTransactionService extends BaseService
                 'confirm_po_material_irc_by' => $actorId,
                 'confirm_po_material_irc_at' => date('Y-m-d H:i:s'),
             ]);
+            try {
+                \App\Support\ServiceFactory::poMaterialPdfService()->saveToFile($transactionId);
+            } catch (\Throwable $e) {
+                log_message('warning', 'PDF PO Material save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+            }
+            try {
+                \App\Support\ServiceFactory::sjMoPdfService()->saveToFile($transactionId);
+            } catch (\Throwable $e) {
+                log_message('warning', 'PDF SJ Material Order save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+            }
             $this->audit($actorId, LogAction::APPROVE, 'Transaction.IrcApprove', ['transaction_id' => $transactionId]);
         });
     }
@@ -279,9 +294,10 @@ abstract class AbstractTransactionService extends BaseService
                 'product_id'      => $row->productId ?? 0,
                 'product_code'    => $row->productCode,
                 'product_name'    => $row->productName,
-                'detail'          => $row->detail,
-                'fix_main_bom_id' => $row->fixMainBomId,
-                'qty_available'   => (float) ($productSnapshot['quantity'] ?? 0),
+                'detail'                       => $row->detail,
+                'fix_main_bom_id'              => $row->fixMainBomId,
+                'fix_main_pricelist_detail_id' => $row->fixMainPricelistDetailId,
+                'qty_available'                => (float) ($productSnapshot['quantity'] ?? 0),
             ];
         }
 
@@ -363,37 +379,42 @@ abstract class AbstractTransactionService extends BaseService
             $availableAfter  = $availableBefore;
         }
 
-        if ($quantityOrdered <= 0) {
-            return $availableAfter;
+        // Pisahkan dua keputusan: buat PO (perlu shortage) vs tulis reservasi (cut dari stok).
+        // Reservasi harus tetap ditulis saat stok cukup penuh (full coverage) — kalau tidak,
+        // material akan tampak available lagi di preview transaksi lain.
+        $cutAmount = $cutStock ? max(0.0, (float) $quantityNeeded - (float) $quantityOrdered) : 0.0;
+        $createPo  = $quantityOrdered > 0;
+
+        $materialOrderDetailId = null;
+        if ($createPo) {
+            $materialOrderId = $this->materialOrderRepository->createPending(
+                purchaseOrderId: $transactionId,
+                createdBy: $actorId,
+                orderDate: date('Y-m-d'),
+            );
+
+            $materialOrderDetailId = $this->materialOrderDetailRepository->recordLine(
+                materialOrderId: $materialOrderId,
+                productId: (int) $detail['product']['id'],
+                materialId: (int) $material['material_id'],
+                quantityNeeded: $quantityNeeded,
+                quantityOrdered: $quantityOrdered,
+                totalPrice: $quantityOrdered,
+                unit: (string) ($material['unit_name'] ?? ''),
+            );
         }
 
-        $materialOrderId = $this->materialOrderRepository->createPending(
-            purchaseOrderId: $transactionId,
-            createdBy: $actorId,
-            orderDate: date('Y-m-d'),
-        );
+        if ($cutAmount > 0) {
+            $this->stockReservationRepository->reserve(
+                transactionId: $transactionId,
+                materialId: (int) $material['material_id'],
+                qty: $cutAmount,
+                materialOrderDetailId: $materialOrderDetailId,
+            );
+        }
 
-        $materialOrderDetailId = $this->materialOrderDetailRepository->recordLine(
-            materialOrderId: $materialOrderId,
-            productId: (int) $detail['product']['id'],
-            materialId: (int) $material['material_id'],
-            quantityNeeded: $quantityNeeded,
-            quantityOrdered: $quantityOrdered,
-            totalPrice: $quantityOrdered,
-            unit: (string) ($material['unit_name'] ?? ''),
-        );
-
-        // Reservasi stok yang baru saja di-cut. Hanya berlaku saat $cutStock=true & ada cut amount > 0.
-        if ($cutStock) {
-            $cutAmount = (float) $quantityNeeded - (float) $quantityOrdered;
-            if ($cutAmount > 0) {
-                $this->stockReservationRepository->reserve(
-                    transactionId: $transactionId,
-                    materialId: (int) $material['material_id'],
-                    qty: $cutAmount,
-                    materialOrderDetailId: $materialOrderDetailId,
-                );
-            }
+        if (! $createPo) {
+            return $availableAfter;
         }
 
         $pricelist = $this->pricelistRepository->findActiveForMaterial(

@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Database\Seeds;
+
+use CodeIgniter\Database\Seeder;
+
+class MenuCategoryDetailsSeeder extends Seeder
+{
+    public function run()
+    {
+        $data = [
+            [
+                'id' => '1',
+                'menu_category_id' => '2',
+                'menu_id' => '9',
+                'order' => '4',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '2',
+                'menu_category_id' => '2',
+                'menu_id' => '3',
+                'order' => '2',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '3',
+                'menu_category_id' => '2',
+                'menu_id' => '6',
+                'order' => '3',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '4',
+                'menu_category_id' => '3',
+                'menu_id' => '1',
+                'order' => '1',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '7',
+                'menu_category_id' => '4',
+                'menu_id' => '7',
+                'order' => '2',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '8',
+                'menu_category_id' => '4',
+                'menu_id' => '14',
+                'order' => '1',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '9',
+                'menu_category_id' => '2',
+                'menu_id' => '12',
+                'order' => '1',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '10',
+                'menu_category_id' => '3',
+                'menu_id' => '2',
+                'order' => '1',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '12',
+                'menu_category_id' => '3',
+                'menu_id' => '16',
+                'order' => '11',
+                'created_at' => null,
+                'updated_at' => null,
+            ],
+            [
+                'id' => '13',
+                'menu_category_id' => '3',
+                'menu_id' => '29',
+                'order' => '12',
+                'created_at' => '2025-10-11 21:35:57',
+                'updated_at' => '2025-10-11 21:35:57',
+            ],
+            [
+                'id' => '14',
+                'menu_category_id' => '2',
+                'menu_id' => '17',
+                'order' => '13',
+                'created_at' => '2025-10-11 21:36:28',
+                'updated_at' => '2025-10-11 21:36:28',
+            ],
+            [
+                'id' => '15',
+                'menu_category_id' => '2',
+                'menu_id' => '18',
+                'order' => '14',
+                'created_at' => '2025-10-11 21:36:33',
+                'updated_at' => '2025-10-11 21:36:33',
+            ],
+            [
+                'id' => '16',
+                'menu_category_id' => '2',
+                'menu_id' => '10',
+                'order' => '15',
+                'created_at' => '2025-10-11 21:36:47',
+                'updated_at' => '2025-10-11 21:36:47',
+            ],
+            [
+                'id' => '18',
+                'menu_category_id' => '4',
+                'menu_id' => '8',
+                'order' => '17',
+                'created_at' => '2025-10-11 21:37:09',
+                'updated_at' => '2025-10-11 21:37:09',
+            ],
+            [
+                'id' => '19',
+                'menu_category_id' => '3',
+                'menu_id' => '30',
+                'order' => '18',
+                'created_at' => '2025-10-17 21:26:24',
+                'updated_at' => '2025-10-17 21:26:24',
+            ],
+            [
+                'id' => '20',
+                'menu_category_id' => '3',
+                'menu_id' => '31',
+                'order' => '19',
+                'created_at' => '2025-10-31 20:33:25',
+                'updated_at' => '2025-10-31 20:33:25',
+            ],
+            [
+                'id' => '21',
+                'menu_category_id' => '3',
+                'menu_id' => '32',
+                'order' => '20',
+                'created_at' => '2025-10-31 20:33:29',
+                'updated_at' => '2025-10-31 20:33:29',
+            ],
+            [
+                'id' => '23',
+                'menu_category_id' => '2',
+                'menu_id' => '34',
+                'order' => '21',
+                'created_at' => '2026-01-03 02:03:43',
+                'updated_at' => '2026-01-03 02:03:43',
+            ],
+            [
+                'id' => '24',
+                'menu_category_id' => '2',
+                'menu_id' => '35',
+                'order' => '22',
+                'created_at' => '2026-01-03 02:03:48',
+                'updated_at' => '2026-01-03 02:03:48',
+            ],
+            [
+                'id' => '25',
+                'menu_category_id' => '2',
+                'menu_id' => '36',
+                'order' => '23',
+                'created_at' => '2026-01-20 09:05:03',
+                'updated_at' => '2026-01-20 09:05:03',
+            ],
+            [
+                'id' => '26',
+                'menu_category_id' => '3',
+                'menu_id' => '38',
+                'order' => '21',
+                'created_at' => '2026-02-10 10:18:41',
+                'updated_at' => '2026-02-10 10:18:41',
+            ],
+            [
+                'id' => '27',
+                'menu_category_id' => '2',
+                'menu_id' => '5',
+                'order' => '22',
+                'created_at' => '2026-02-10 10:19:08',
+                'updated_at' => '2026-02-10 10:19:08',
+            ],
+            [
+                'id' => '28',
+                'menu_category_id' => '2',
+                'menu_id' => '11',
+                'order' => '23',
+                'created_at' => '2026-02-10 10:19:35',
+                'updated_at' => '2026-02-10 10:19:35',
+            ],
+            [
+                'id' => '29',
+                'menu_category_id' => '2',
+                'menu_id' => '4',
+                'order' => '24',
+                'created_at' => '2026-02-10 10:19:40',
+                'updated_at' => '2026-02-10 10:19:40',
+            ],
+            [
+                'id' => '30',
+                'menu_category_id' => '2',
+                'menu_id' => '37',
+                'order' => '25',
+                'created_at' => '2026-02-10 10:27:15',
+                'updated_at' => '2026-02-10 10:27:15',
+            ],
+            [
+                'id' => '31',
+                'menu_category_id' => '3',
+                'menu_id' => '39',
+                'order' => '26',
+                'created_at' => '2026-05-17 23:47:35',
+                'updated_at' => '2026-05-17 23:47:35',
+            ],
+            [
+                'id' => '32',
+                'menu_category_id' => '2',
+                'menu_id' => '40',
+                'order' => '27',
+                'created_at' => '2026-05-20 21:34:06',
+                'updated_at' => '2026-05-20 21:34:06',
+            ],
+        ];
+
+        $this->db->table('menu_category_details')->insertBatch($data);
+
+        // Reset sequence so subsequent inserts continue past seeded ids
+        $this->db->query("SELECT setval(pg_get_serial_sequence('public.menu_category_details','id'), COALESCE((SELECT MAX(id) FROM public.menu_category_details), 1))");
+    }
+}

@@ -8,10 +8,12 @@ use App\DTO\ExcelImportPayload;
 use App\DTO\ImportDetailRow;
 use App\DTO\ImportHeader;
 use App\Enums\ImportMode;
+use App\Enums\RecordStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Repositories\BomRepository;
 use App\Repositories\MainBomDetailRepository;
 use App\Repositories\MainBomRepository;
+use App\Repositories\MainPricelistRepository;
 use App\Repositories\MainProductRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\SubconRepository;
@@ -21,15 +23,16 @@ use Psr\Log\LoggerInterface;
 
 final class ExcelImportService extends BaseService
 {
-    private const DETAIL_COLUMN_START = 4;
-    private const DETAIL_COLUMN_END   = 34;
-    private const BALANCE_COLUMN      = 36;
-    private const TOTAL_COLUMN        = 35;
-    private const QTY_COLUMN          = 2;
-    private const PRODUCT_CODE_COLUMN = 1;
-    private const DESCRIPTION_COLUMN  = 3;
-    private const MIN_DATA_COLUMNS    = 8;
-    private const HEADER_DATE_COLUMN  = 4;
+    private const DETAIL_COLUMN_START  = 4;
+    private const DETAIL_COLUMN_END    = 34;
+    private const BALANCE_COLUMN       = 36;
+    private const TOTAL_COLUMN         = 35;
+    private const QTY_COLUMN           = 2;
+    private const PRODUCT_CODE_COLUMN  = 1;
+    private const DESCRIPTION_COLUMN   = 3;
+    private const MIN_DATA_COLUMNS     = 8;
+    private const HEADER_DATE_COLUMN   = 4;
+    private const MAIN_BOM_DATE_FORMAT = 'Y-m-d';
 
     private const ALLOWED_MIME_TYPES = [
         'application/vnd.ms-excel',
@@ -44,6 +47,7 @@ final class ExcelImportService extends BaseService
         private readonly MainBomDetailRepository $mainBomDetailRepository,
         private readonly ProductRepository $productRepository,
         private readonly BomRepository $bomRepository,
+        private readonly MainPricelistRepository $mainPricelistRepository,
         LoggerInterface $logger,
     ) {
         parent::__construct($logger);
@@ -176,9 +180,9 @@ final class ExcelImportService extends BaseService
     {
         $productCode = trim((string) $row[self::PRODUCT_CODE_COLUMN]);
 
-        [$product, $boms, $fixMainBomId, $productId] = match ($mode) {
+        [$product, $boms, $fixMainBomId, $productId, $mainBomStatus, $mainPricelistStatus, $fixMainPricelistDetailId] = match ($mode) {
             ImportMode::MAIN_PRODUCT   => $this->resolveMainProductAndBoms($productCode, (int) $subcon['id']),
-            ImportMode::SUBCON_PRODUCT => $this->resolveSubconProductAndBoms($productCode),
+            ImportMode::SUBCON_PRODUCT => [...$this->resolveSubconProductAndBoms($productCode), null, null, null],
         };
 
         return new ImportDetailRow(
@@ -193,6 +197,9 @@ final class ExcelImportService extends BaseService
             qty: $this->parseNumber($row[self::QTY_COLUMN] ?? 0),
             total: $this->parseNumber($row[self::TOTAL_COLUMN] ?? 0),
             detail: $this->buildDetailString($row),
+            mainBomStatus: $mainBomStatus,
+            mainPricelistStatus: $mainPricelistStatus,
+            fixMainPricelistDetailId: $fixMainPricelistDetailId,
         );
     }
 
@@ -206,32 +213,78 @@ final class ExcelImportService extends BaseService
         return implode('--', $segments);
     }
 
-    /** @return array{0: ?array, 1: array, 2: ?int, 3: ?int} */
+    /** @return array{0: ?array, 1: array, 2: ?int, 3: ?int, 4: ?string, 5: ?string, 6: ?int} */
     private function resolveMainProductAndBoms(string $productCode, int $subconId): array
     {
         $product = $this->mainProductRepository->findByCodeWithDetailForSubcon($productCode, $subconId);
         if ($product === null) {
-            return [null, [], null, null];
+            return [null, [], null, null, null, null, null];
+        }
+        $detailId  = isset($product['main_product_detail_id']) ? (int) $product['main_product_detail_id'] : null;
+        $productId = (int) $product['id'];
+
+        [$pricelistStatus, $fixPricelistDetailId] = $this->classifyMainPricelist($productId, $subconId);
+
+        $candidates = $this->mainBomRepository->listByMainProductAndSubcon($productId, $subconId);
+        if ($candidates === []) {
+            return [$product, [], null, $detailId, 'missing', $pricelistStatus, $fixPricelistDetailId];
         }
 
-        $bom = $this->mainBomRepository->findActiveByMainProduct((int) $product['id']);
-        if ($bom === null) {
-            return [
-                $product,
-                [],
-                null,
-                isset($product['main_product_detail_id']) ? (int) $product['main_product_detail_id'] : null,
-            ];
+        $active = array_values(array_filter(
+            $candidates,
+            static fn (array $r): bool => (int) ($r['status'] ?? 0) === RecordStatus::ACTIVE->value,
+        ));
+        if ($active === []) {
+            return [$product, [], null, $detailId, 'inactive', $pricelistStatus, $fixPricelistDetailId];
         }
 
+        $today = date(self::MAIN_BOM_DATE_FORMAT);
+        $valid = array_values(array_filter(
+            $active,
+            static fn (array $r): bool =>
+                (empty($r['date'])         || $r['date']         <= $today) &&
+                (empty($r['expired_date']) || $r['expired_date'] >= $today),
+        ));
+        if ($valid === []) {
+            return [$product, [], null, $detailId, 'expired', $pricelistStatus, $fixPricelistDetailId];
+        }
+
+        $bom  = $valid[0];
         $boms = $this->mainBomDetailRepository->findComponentsForBomAndSubcon((int) $bom['id'], $subconId);
 
-        return [
-            $product,
-            $boms,
-            (int) $bom['id'],
-            isset($product['main_product_detail_id']) ? (int) $product['main_product_detail_id'] : null,
-        ];
+        return [$product, $boms, (int) $bom['id'], $detailId, 'active', $pricelistStatus, $fixPricelistDetailId];
+    }
+
+    /** @return array{0: string, 1: ?int} */
+    private function classifyMainPricelist(int $productId, int $subconId): array
+    {
+        $rows = $this->mainPricelistRepository->listForMainProductAndSubcon($productId, $subconId);
+        if ($rows === []) {
+            return ['missing', null];
+        }
+
+        $active = array_values(array_filter(
+            $rows,
+            static fn (array $r): bool =>
+                (int) ($r['detail_status'] ?? 0) === RecordStatus::ACTIVE->value &&
+                (int) ($r['header_status'] ?? 0) === RecordStatus::ACTIVE->value,
+        ));
+        if ($active === []) {
+            return ['inactive', null];
+        }
+
+        $today = date(self::MAIN_BOM_DATE_FORMAT);
+        $valid = array_values(array_filter(
+            $active,
+            static fn (array $r): bool =>
+                (empty($r['start_date']) || $r['start_date'] <= $today) &&
+                (empty($r['end_date'])   || $r['end_date']   >= $today),
+        ));
+        if ($valid === []) {
+            return ['expired', null];
+        }
+
+        return ['active', (int) $valid[0]['detail_id']];
     }
 
     /** @return array{0: ?array, 1: array, 2: ?int, 3: ?int} */

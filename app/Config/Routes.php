@@ -590,6 +590,9 @@ $routes->get('pdf/po_material/(:num)', 'PdfController::poMaterial/$1', ['as' => 
 $routes->get('pdf/po_gr/(:num)', 'PdfController::poGr/$1', ['as' => 'dashboard.transactions.download_po_gr']);
 $routes->get('pdf/download_sj_mo/(:num)', 'PdfController::download_sj_mo/$1', ['as' => 'dashboard.transactions.download_sj_mo']);
 
+// Cron endpoints (guarded by ?token=CRON_TOKEN)
+$routes->get('cron/expiry-check', 'Cron::expiryCheck');
+
 $routes->get('pdf/delivery/sj/(:num)', 'PdfController::deliverySj/$1', ['as' => 'dashboard.transactions.delivery-sj']);
 $routes->get('pdf/delivery/po-gr/(:num)', 'PdfController::deliveryPoGr/$1', ['as' => 'dashboard.transactions.delivery-po-gr']);
 

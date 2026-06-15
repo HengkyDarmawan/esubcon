@@ -126,18 +126,22 @@ final class StockReservationRepository extends BaseRepository
     /**
      * Bulk: untuk semua material milik 1 subcon, return map [material_id => total_active_qty].
      * Material id di sini = main_product_details.id (record subcon-spesifik).
+     * Optional $excludeTransactionId mengabaikan reservasi milik transaksi tertentu (mis. saat preview transaksi itu sendiri).
      */
-    public function sumActiveBySubcon(int $subconId): array
+    public function sumActiveBySubcon(int $subconId, ?int $excludeTransactionId = null): array
     {
         return $this->safeCall(
             operation: 'sumActiveBySubcon',
-            callback: function () use ($subconId): array {
+            callback: function () use ($subconId, $excludeTransactionId): array {
                 $builder = $this->db()->table('stock_reservations sr')
                     ->select('sr.material_id, SUM(sr.qty_reserved) AS total')
                     ->join('main_product_details mpd', 'mpd.id = sr.material_id', 'inner')
                     ->where('mpd.subcon_id', $subconId)
-                    ->where('sr.status', 'active')
-                    ->groupBy('sr.material_id');
+                    ->where('sr.status', 'active');
+                if ($excludeTransactionId !== null) {
+                    $builder->where('sr.transaction_id !=', $excludeTransactionId);
+                }
+                $builder->groupBy('sr.material_id');
 
                 $rows = $builder->get()->getResultArray();
                 $out  = [];
@@ -146,7 +150,7 @@ final class StockReservationRepository extends BaseRepository
                 }
                 return $out;
             },
-            context: ['subcon_id' => $subconId],
+            context: ['subcon_id' => $subconId, 'exclude_transaction_id' => $excludeTransactionId],
         );
     }
 }

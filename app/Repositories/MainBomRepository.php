@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
-use App\Enums\RecordStatus;
 use App\Models\MainBomModel;
 use Psr\Log\LoggerInterface;
 
@@ -20,16 +19,17 @@ final class MainBomRepository extends BaseRepository
         return 'MainBom';
     }
 
-    /** Find the active BOM for a main product. */
-    public function findActiveByMainProduct(int $mainProductId): ?array
+    /** Return all BOM rows for the FG+subcon pair, ordered by expiry ASC (soonest first, NULLs last). */
+    public function listByMainProductAndSubcon(int $mainProductId, int $subconId): array
     {
-        return $this->safeCall(
-            operation: 'findActiveByMainProduct',
+        return (array) $this->safeCall(
+            operation: 'listByMainProductAndSubcon',
             callback: fn () => $this->model
                 ->where('main_boms.main_product_id', $mainProductId)
-                ->where('main_boms.status', RecordStatus::ACTIVE->dbValue())
-                ->first(),
-            context: ['main_product_id' => $mainProductId],
+                ->where('main_boms.subcon_id', $subconId)
+                ->orderBy('main_boms.expired_date', 'ASC')
+                ->findAll(),
+            context: ['main_product_id' => $mainProductId, 'subcon_id' => $subconId],
         );
     }
 }

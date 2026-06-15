@@ -73,6 +73,12 @@ foreach ($transaction['details'] as $detail) {
         $globalStock[$key] = $globalStock[$key] ?? (float) ($mat['material_quantity_real'] ?? 0);
     }
 }
+// Subtract active stock_reservations from other transactions so Cut Qty persists across previews.
+$reservedMap = $reservedMap ?? [];
+foreach ($globalStock as $key => $val) {
+    $reserved = (float) ($reservedMap[(int) $key] ?? 0);
+    $globalStock[$key] = max(0.0, $val - $reserved);
+}
 ?>
 
 <form action="<?= base_url('transaction_material/create') ?>" method="post">
@@ -82,8 +88,8 @@ foreach ($transaction['details'] as $detail) {
         <h5 class="modal-title mb-0" id="stockModalLabel<?= $index ?>">
             Stock Details - <?= esc($detail['product'] ? $detail['product']['code'].' - '.$detail['product']['name'] : '') ?><br>
             <div class="form-group p-0">
-                <input type="checkbox" name="straight_cut[]" value="<?= $detail['product']['id'] ?>" id="check-<?= esc($detail['product'] ? $detail['product']['id'] : '') ?>">
-                <label for="check-<?= esc($detail['product'] ? $detail['product']['id'] : '') ?>" class="ml-1 text-white">
+                <input type="checkbox" name="straight_cut[]" value="<?= esc((string) ($detail['product_id'] ?? 0)) ?>" id="check-<?= esc((string) ($detail['product_id'] ?? 0)) ?>">
+                <label for="check-<?= esc((string) ($detail['product_id'] ?? 0)) ?>" class="ml-1 text-white">
                     Cut Qty?
                 </label>
             </div>

@@ -85,7 +85,9 @@ class MaterialOrderModel extends Model
     
     public function getOrdersByPO($purchaseOrderId)
     {
-        $today = date("Y-m-d");
+        $today      = date("Y-m-d");
+        $poId       = (int) $purchaseOrderId;
+        $subconExpr = '(SELECT subcon_id FROM transactions WHERE id = '.$poId.')';
         return $this->select("
             material_orders.*,
             mod.material_order_id,
@@ -113,20 +115,15 @@ class MaterialOrderModel extends Model
         ")
         ->join('material_order_details mod', 'material_orders.id = mod.material_order_id','left')
         ->join('users', 'users.id = material_orders.created_by','left')
-        // ->join('products', 'products.id = mod.material_id')
-        // ->join('pricelists', "pricelists.material_id = mod.material_id AND '$today' BETWEEN pricelists.start_date AND pricelists.end_date", 'left')
-
         ->join('main_product_details pd', 'pd.id = mod.material_id','left')
         ->join('main_products p', 'p.id = pd.main_product_id','left')
-        ->join('main_pricelist_details prd', "prd.main_product_id = mod.material_id", 'left')
-        ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
-
+        ->join('main_pricelists pr', "pr.status = 1 AND pr.subcon_id = $subconExpr AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
+        ->join('main_pricelist_details prd', "prd.main_pricelist_id = pr.id AND prd.main_product_id = pd.main_product_id AND prd.status = 1", 'left')
         ->join('units', 'units.id = p.unit_id','left')
-        // ->join('materials', 'materials.id = mod.material_id','left')
-
-        ->join('material_transactions', 'pd.id = material_transactions.material_id AND material_transactions.transaction_id = '.$purchaseOrderId, 'left')
-        ->where('material_orders.purchase_order_id', $purchaseOrderId)
+        ->join('material_transactions', 'pd.id = material_transactions.material_id AND material_transactions.transaction_id = '.$poId, 'left')
+        ->where('material_orders.purchase_order_id', $poId)
         ->orderBy('p.id', 'ASC')
+        ->orderBy('pr.end_date', 'ASC')
         ->findAll();
     }
     

@@ -194,12 +194,8 @@
                                                 </a> -->
                                             <?php } ?>
 
-                                            <?php if ($transaction['status_sj'] == 0 && $transaction['status_cancel'] == 0): ?>
-                                                <!-- <button type="button" class="btn m-1 btn-primary btn-sm" onclick="return confirm('Create material order for this purchase order?')">
-                                                        <i class="fa fa-download"></i> View PDF PO
-                                                    </button> -->
-                                                <a href="<?= route("dashboard.transactions.download_po_fg", $transaction['id']) ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a>
-
+                                            <?php if ($transaction['status_cancel'] == 0): ?>
+                                                <!-- <a href="<?= base_url('files/po_fg/po_fg_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a> -->
                                             <?php endif ?>
 
                                             <a href="<?= route('transaction_material.material', $transaction['id']) ?>" 

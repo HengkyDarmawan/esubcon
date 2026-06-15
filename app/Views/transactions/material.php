@@ -121,7 +121,7 @@ foreach ($transaction['details'] as $detail) {
                             
                             <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 1)): ?>
                                 <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
-                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= base_url('files/po_material/po_material_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
 
                                 <?php if (user_permission('transactions.create')): ?>
                                 <form action="<?= route('transactions.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
@@ -134,7 +134,7 @@ foreach ($transaction['details'] as $detail) {
                             
                             <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 2)): ?>
                                 <button type="button" class="btn btn-sm btn-success">Material delivery in process</button>
-                                <a href="<?= route("dashboard.transactions.download_sj_mo", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
+                                <a href="<?= base_url('files/sj_mo/sj_mo_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
                                 <?php if(user_permission('transactions.approve')): ?>
                                     <button type="button" class="btn btn-sm btn-primary" id="btn-confirm-receive" data-toggle="modal" data-target="#finishTransactionModal">
                                         <i class="fa fa-plus"></i> Confirm Material Received

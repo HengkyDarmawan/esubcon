@@ -54,7 +54,13 @@ class TransactionMaterial extends BaseController
             return redirect()->route(self::ROUTE_INDEX)->with('error', 'Transaction not found');
         }
 
-        return view('transaction_material/preview', ['transaction' => $transaction]);
+        $reservedMap = ServiceFactory::stockReservationRepository()
+            ->sumActiveBySubcon((int) ($transaction['subcon_id'] ?? 0), (int) $transaction['id']);
+
+        return view('transaction_material/preview', [
+            'transaction' => $transaction,
+            'reservedMap' => $reservedMap,
+        ]);
     }
 
     /** POST /transaction_material/create — generate material order from existing transaction. */

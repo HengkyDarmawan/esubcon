@@ -41,6 +41,60 @@ final readonly class ExcelImportPayload
         ));
     }
 
+    /** @return list<ImportDetailRow> */
+    public function missingMainBoms(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->isMainBomMissing(),
+        ));
+    }
+
+    /** @return list<ImportDetailRow> */
+    public function inactiveMainBoms(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->isMainBomInactive(),
+        ));
+    }
+
+    /** @return list<ImportDetailRow> */
+    public function expiredMainBoms(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->isMainBomExpired(),
+        ));
+    }
+
+    /** @return list<ImportDetailRow> */
+    public function missingMainPricelists(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->isMainPricelistMissing(),
+        ));
+    }
+
+    /** @return list<ImportDetailRow> */
+    public function inactiveMainPricelists(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->isMainPricelistInactive(),
+        ));
+    }
+
+    /** @return list<ImportDetailRow> */
+    public function expiredMainPricelists(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->isMainPricelistExpired(),
+        ));
+    }
+
     public function toArray(): array
     {
         return [

@@ -9,6 +9,7 @@ use App\Models\DeliveryProductDetailModel;
 use App\Models\DeliveryProductModel;
 use App\Models\MainBomDetailModel;
 use App\Models\MainBomModel;
+use App\Models\MainPricelistDetailModel;
 use App\Models\MainProductDetailModel;
 use App\Models\MainProductModel;
 use App\Models\MaterialModel;
@@ -32,6 +33,7 @@ use App\Repositories\DeliveryProductDetailRepository;
 use App\Repositories\DeliveryProductRepository;
 use App\Repositories\MainBomDetailRepository;
 use App\Repositories\MainBomRepository;
+use App\Repositories\MainPricelistRepository;
 use App\Repositories\MainProductDetailRepository;
 use App\Repositories\MainProductRepository;
 use App\Repositories\MaterialOrderDetailRepository;
@@ -52,6 +54,10 @@ use App\Repositories\UnitRepository;
 use App\Services\DeliveryQueryService;
 use App\Services\ExcelImportService;
 use App\Services\ExcelTemplateService;
+use App\Services\ExpiryCheckService;
+use App\Services\PoFgPdfService;
+use App\Services\PoMaterialPdfService;
+use App\Services\SjMoPdfService;
 use App\Services\StockAllocationService;
 use App\Services\TransactionMaterialService;
 use App\Services\TransactionService;
@@ -146,8 +152,49 @@ final class ServiceFactory
             self::mainBomDetailRepository(),
             self::productRepository(),
             self::bomRepository(),
+            self::mainPricelistRepository(),
             self::logger(),
         ));
+    }
+
+    public static function mainPricelistRepository(): MainPricelistRepository
+    {
+        return self::memo(MainPricelistRepository::class, fn (): MainPricelistRepository => new MainPricelistRepository(new MainPricelistDetailModel(), self::logger()));
+    }
+
+    public static function poFgPdfService(): PoFgPdfService
+    {
+        return self::memo(PoFgPdfService::class, fn (): PoFgPdfService => new PoFgPdfService(
+            new Transactions(),
+            new MaterialOrderModel(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function poMaterialPdfService(): PoMaterialPdfService
+    {
+        return self::memo(PoMaterialPdfService::class, fn (): PoMaterialPdfService => new PoMaterialPdfService(
+            new Transactions(),
+            new MaterialOrderModel(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function sjMoPdfService(): SjMoPdfService
+    {
+        return self::memo(SjMoPdfService::class, fn (): SjMoPdfService => new SjMoPdfService(
+            new Transactions(),
+            new MaterialOrderModel(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function expiryCheckService(): ExpiryCheckService
+    {
+        return self::memo(ExpiryCheckService::class, fn (): ExpiryCheckService => new ExpiryCheckService(self::logger()));
     }
 
     public static function excelTemplateService(): ExcelTemplateService

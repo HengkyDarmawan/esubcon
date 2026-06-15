@@ -122,7 +122,7 @@ foreach ($transaction['details'] as $detail) {
                             
                             <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 1)): ?>
                                 <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
-                                <a href="<?= route("dashboard.transactions.download_po_material", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= base_url('files/po_material/po_material_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
 
                                 <?php if (user_permission('transaction_material.create')): ?>
                                 <form action="<?= route('transaction_material.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
@@ -135,7 +135,7 @@ foreach ($transaction['details'] as $detail) {
                             
                             <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 2)): ?>
                                 <button type="button" class="badge badge-sm btn-success">Material delivery processed</button>
-                                <a href="<?= route("dashboard.transactions.download_sj_mo", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
+                                <a href="<?= base_url('files/sj_mo/sj_mo_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
                                 <?php if(user_permission('transaction_material.approve') && ($transaction['status_sj'] == 10)): ?>
                                     <button type="button" class="btn btn-sm btn-primary" id="btn-confirm-receive" data-toggle="modal" data-target="#finishTransactionModal">
                                         <i class="fa fa-plus"></i> Confirm Material Received
@@ -174,13 +174,13 @@ foreach ($transaction['details'] as $detail) {
                                     <th>Quantity Ordered</th>
                                     <!-- <th>Price</th>
                                     <th>Total Price</th>
-                                    <th>Status</th> -->
+                                    <th>Status</th>
                                     <?php if (in_array($transaction['status_sj'], [2,3])): ?>
                                         <th>Quantity Received</th>
                                         <th>Note Received</th>
                                     <?php else: ?>
-                                        <th>Note Order</th>
-                                    <?php endif ?>
+                                        <?php endif ?> -->
+                                    <th>Note Order</th>
                                     <th>Opsi</th>
                                 </tr>
                             </thead>
@@ -205,7 +205,7 @@ foreach ($transaction['details'] as $detail) {
                                         <?php endif ?>
                                     </td>
                                     <!-- <td><?= number_format($materialOrder['unit_price'] ?? 0, 2) ?></td>
-                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td> -->
+                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td>
                                     <?php if (in_array($transaction['status_sj'], [2,3])): ?>
                                         <td>
                                             <div class="badge <? ($materialOrder['quantity_received'] == '0.00') ? 'badge-warning' : 'badge-primary'?>">
@@ -221,10 +221,10 @@ foreach ($transaction['details'] as $detail) {
                                             <?= ($materialOrder['notes_received']) ?>
                                         </td>
                                     <?php else: ?>
-                                        <td>
-                                            <?= ($materialOrder['notes']) ?>
-                                        </td>
-                                    <?php endif ?>
+                                        <?php endif ?> -->
+                                    <td>
+                                        <?= ($materialOrder['notes']) ?>
+                                    </td>
                                     <td>
                                         <!-- <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
                                            class="btn btn-sm btn-sm btn-primary" title="View Details">

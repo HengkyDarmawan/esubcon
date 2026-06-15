@@ -96,6 +96,40 @@ class Transaction extends BaseController
                 return redirect()->back()->with('error', $message);
             }
 
+            $missingBoms  = $payload->missingMainBoms();
+            $inactiveBoms = $payload->inactiveMainBoms();
+            $expiredBoms  = $payload->expiredMainBoms();
+            if ($missingBoms !== [] || $inactiveBoms !== [] || $expiredBoms !== []) {
+                $message = '';
+                foreach ($missingBoms as $row) {
+                    $message .= 'Main BOM untuk ' . $row->productCode . ' belum dibuat <br>';
+                }
+                foreach ($inactiveBoms as $row) {
+                    $message .= 'Main BOM untuk ' . $row->productCode . ' tidak aktif <br>';
+                }
+                foreach ($expiredBoms as $row) {
+                    $message .= 'Main BOM untuk ' . $row->productCode . ' sudah kadaluarsa atau belum berlaku <br>';
+                }
+                return redirect()->back()->with('error', $message);
+            }
+
+            $missingPl  = $payload->missingMainPricelists();
+            $inactivePl = $payload->inactiveMainPricelists();
+            $expiredPl  = $payload->expiredMainPricelists();
+            if ($missingPl !== [] || $inactivePl !== [] || $expiredPl !== []) {
+                $message = '';
+                foreach ($missingPl as $row) {
+                    $message .= 'Pricelist untuk ' . $row->productCode . ' belum dibuat <br>';
+                }
+                foreach ($inactivePl as $row) {
+                    $message .= 'Pricelist untuk ' . $row->productCode . ' tidak aktif <br>';
+                }
+                foreach ($expiredPl as $row) {
+                    $message .= 'Pricelist untuk ' . $row->productCode . ' sudah kadaluarsa atau belum berlaku <br>';
+                }
+                return redirect()->back()->with('error', $message);
+            }
+
             session()->set(self::SESSION_IMPORT_KEY, $payload->toArray());
             return view('transactions/preview', ['data' => $payload->toArray()]);
         } catch (\Throwable $e) {
@@ -122,6 +156,14 @@ class Transaction extends BaseController
             ->saveImported($payload, (int) session()->get('user_id'));
 
         if ($result->isSuccess()) {
+            $transactionId = (int) ($result->data ?? 0);
+            if ($transactionId > 0) {
+                try {
+                    ServiceFactory::poFgPdfService()->saveToFile($transactionId);
+                } catch (\Throwable $e) {
+                    log_message('warning', 'PDF PO save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+                }
+            }
             session()->remove(self::SESSION_IMPORT_KEY);
             return redirect()->route(self::ROUTE_INDEX)
                 ->with('success', 'Schedule saved successfully!');
