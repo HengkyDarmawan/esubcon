@@ -20,6 +20,7 @@ class MachinesSeeder extends Seeder
                 'created_at' => '2025-10-11 21:45:05',
                 'updated_at' => '2025-10-11 21:45:05',
                 'capacity' => '10',
+                'deleted_at' => null,
             ],
             [
                 'id' => '2',
@@ -31,6 +32,7 @@ class MachinesSeeder extends Seeder
                 'created_at' => '2025-10-11 21:45:13',
                 'updated_at' => '2025-10-11 21:45:13',
                 'capacity' => '20',
+                'deleted_at' => null,
             ],
         ];
 

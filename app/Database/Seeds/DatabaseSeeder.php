@@ -7,6 +7,7 @@ use CodeIgniter\Database\Seeder;
 /**
  * Master seeder. Calls every table seeder in FK dependency order.
  * Run with: php spark db:seed DatabaseSeeder
+ * Regenerate seeders with: php scripts/generate_seeders.php
  */
 class DatabaseSeeder extends Seeder
 {
@@ -45,10 +46,22 @@ class DatabaseSeeder extends Seeder
             'MaterialOrderDetailsSeeder',
             'TransactionsSeeder',
             'TransactionDetailsSeeder',
+            'DeliveryProductsSeeder',
+            'DeliveryProductDetailsSeeder',
+            'DeliveryMaterialsSeeder',
+            'DeliveryMaterialDetailsSeeder',
+            'RetursSeeder',
+            'ReturDetailsSeeder',
+            'PurchaseOrdersSeeder',
+            'PurchaseOrderDetailsSeeder',
+            'MaterialReceiptsSeeder',
+            'MaterialReceiptDetailsSeeder',
+            'TransactionReportsSeeder',
             'MaterialTransactionsSeeder',
             'ProductTransactionsSeeder',
             'CheckupsSeeder',
             'NgCheckupsSeeder',
+            'FinishGoodsSeeder',
             'StockReservationsSeeder',
             'LoginAttemptsSeeder',
             'LogHistoriesSeeder',

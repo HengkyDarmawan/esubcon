@@ -18,14 +18,6 @@ class SubconUsersSeeder extends Seeder
                 'updated_at' => '2025-08-26 21:15:35.397677',
             ],
             [
-                'id' => '4',
-                'user_id' => '6',
-                'subcon_id' => '3',
-                'status' => 'active',
-                'created_at' => '2025-08-26 21:17:15.428128',
-                'updated_at' => '2025-08-26 21:17:15.428128',
-            ],
-            [
                 'id' => '15',
                 'user_id' => '24',
                 'subcon_id' => '1',
@@ -42,12 +34,12 @@ class SubconUsersSeeder extends Seeder
                 'updated_at' => '2025-11-22 20:05:46.848926',
             ],
             [
-                'id' => '21',
+                'id' => '24',
                 'user_id' => '2',
-                'subcon_id' => '33',
+                'subcon_id' => '37',
                 'status' => 'active',
-                'created_at' => '2026-05-30 11:38:39.841178',
-                'updated_at' => '2026-05-30 11:38:39.841178',
+                'created_at' => '2026-06-18 14:46:54.331949',
+                'updated_at' => '2026-06-18 14:46:54.331949',
             ],
         ];
 

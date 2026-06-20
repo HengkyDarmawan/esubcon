@@ -11,22 +11,22 @@ class MenuCategoriesSeeder extends Seeder
         $data = [
             [
                 'id' => '2',
-                'name' => 'Master',
-                'order' => '3',
+                'name' => 'Master Data',
+                'order' => '2',
                 'created_at' => null,
                 'updated_at' => null,
             ],
             [
                 'id' => '3',
-                'name' => 'Transaction',
-                'order' => '2',
+                'name' => 'Transaksi',
+                'order' => '1',
                 'created_at' => null,
                 'updated_at' => '2025-10-11 21:36:11',
             ],
             [
                 'id' => '4',
-                'name' => 'Setting',
-                'order' => '1',
+                'name' => 'Pengaturan',
+                'order' => '3',
                 'created_at' => null,
                 'updated_at' => null,
             ],

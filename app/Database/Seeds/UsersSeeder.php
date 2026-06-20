@@ -19,17 +19,19 @@ class UsersSeeder extends Seeder
                 'created_at' => '2025-08-13 19:32:18',
                 'updated_at' => '2025-11-10 17:38:21',
                 'reset_token' => null,
+                'deleted_at' => null,
             ],
             [
                 'id' => '2',
                 'role_id' => '2',
-                'username' => 'penjahit',
+                'username' => 'adminwki',
                 'email' => 'penjahit@gmail.com',
-                'password' => '$2y$10$TAU3JV1BPxh9YSuK.Ek3nOJ2sz02uTx1NPhAC5A3NQWtWRGmn5sbK',
+                'password' => '$2y$12$d5uhwt1mHby20H.Qc5.zGOwYbao.zV5Pp5KYtvtcy6XyZbbQ2IHG2',
                 'telp' => '0811111111',
                 'created_at' => '2025-08-13 19:32:18',
-                'updated_at' => '2025-08-13 19:32:18',
+                'updated_at' => '2026-06-16 18:43:59',
                 'reset_token' => null,
+                'deleted_at' => null,
             ],
             [
                 'id' => '6',
@@ -41,6 +43,7 @@ class UsersSeeder extends Seeder
                 'created_at' => null,
                 'updated_at' => '2025-11-01 15:34:36',
                 'reset_token' => null,
+                'deleted_at' => null,
             ],
             [
                 'id' => '24',
@@ -52,6 +55,7 @@ class UsersSeeder extends Seeder
                 'created_at' => '2025-11-22 19:28:15',
                 'updated_at' => '2025-12-13 01:40:58',
                 'reset_token' => 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NjU1NjQ4NTgsImV4cCI6MTc2NTU2ODQ1OCwiZGF0YSI6eyJpZCI6IjI0IiwiZW1haWwiOiJyaXpreWRoYXJtYTExMUBnbWFpbC5jb20ifX0.doUze91PvDohhGhx0sNLFCnTQReJMBYwm3EAalkchXs',
+                'deleted_at' => null,
             ],
             [
                 'id' => '25',
@@ -63,6 +67,7 @@ class UsersSeeder extends Seeder
                 'created_at' => '2025-11-22 19:28:31',
                 'updated_at' => '2025-11-22 19:28:31',
                 'reset_token' => null,
+                'deleted_at' => null,
             ],
         ];
 
