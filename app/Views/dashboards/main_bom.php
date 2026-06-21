@@ -184,10 +184,24 @@
                                             <?php } ?>
 
                                             <?php if (user_permission('mainbom.delete') && $product['status'] == 1) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['code']) ?>')" 
-                                                        data-original-title="Remove"
-                                                        title="Delete Bom">
+                                                <button type="button" class="btn btn-link btn-warning"
+                                                        onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['code']) ?>')"
+                                                        title="Nonaktifkan">
+                                                    <i class="fa fa-eye-slash"></i>
+                                                </button>
+                                            <?php } ?>
+                                            <?php if (user_permission('mainbom.restore') && $product['status'] == 0) { ?>
+                                                <a href="<?= base_url('main_bom/restore/' . $product['id']) ?>"
+                                                   class="btn btn-link btn-success"
+                                                   onclick="return confirm('Pulihkan BOM ini?')"
+                                                   title="Pulihkan">
+                                                    <i class="fa fa-undo"></i>
+                                                </a>
+                                            <?php } ?>
+                                            <?php if (user_permission('mainbom.force_delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger"
+                                                        onclick="destroyProduct(<?= $product['id'] ?>, '<?= esc($product['code']) ?>')"
+                                                        title="Hapus Permanen">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             <?php } ?>
@@ -413,18 +427,44 @@
         <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteProductModalLabel">Delete Bom</h5>
+                    <h5 class="modal-title" id="deleteProductModalLabel">Nonaktifkan BOM</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete Bom <strong id="deleteProductName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan BOM <strong id="deleteProductName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali (status menjadi Inactive).</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('mainbom.force_delete')) { ?>
+    <div class="modal fade" id="destroyProductModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen BOM</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen BOM <strong id="destroyProductName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroyProductBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -591,6 +631,12 @@
         $('#deleteProductName').text(name);
         $('#confirmDeleteBtn').attr('href', '<?= base_url('main_bom/delete') ?>/' + id);
         $('#deleteProductModal').modal('show');
+    }
+
+    function destroyProduct(id, name) {
+        $('#destroyProductName').text(name);
+        $('#confirmDestroyProductBtn').attr('href', '<?= base_url('main_bom/destroy') ?>/' + id);
+        $('#destroyProductModal').modal('show');
     }
 
     function addBom(url) {

@@ -8,13 +8,22 @@
                 <h2 class="text-white pb-2 fw-bold">Users Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system users</h5>
             </div>
-            <?php if (user_permission('users.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUserModal">
-                        <i class="fa fa-plus"></i> Add User
-                    </button>
-                </div>
-            <?php } ?>
+            <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
+                <?php if (!$showDeleted): ?>
+                    <?php if (user_permission('users.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUserModal">
+                            <i class="fa fa-plus"></i> Add User
+                        </button>
+                    <?php } ?>
+                    <a href="?show_deleted=1" class="btn btn-outline-secondary btn-round mr-2">
+                        <i class="fa fa-eye-slash"></i> Lihat Nonaktif
+                    </a>
+                <?php else: ?>
+                    <a href="?" class="btn btn-white btn-border btn-round mr-2">
+                        <i class="fa fa-list"></i> Lihat Aktif
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -57,7 +66,12 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Users List</h4>
+                        <h4 class="card-title">
+                            Users List
+                            <?php if ($showDeleted): ?>
+                                <span class="badge badge-warning ml-2">Menampilkan Data Nonaktif</span>
+                            <?php endif; ?>
+                        </h4>
                     </div>
                 </div>
                 <div class="card-body">
@@ -85,21 +99,45 @@
                                     <td><?= esc($user['telp'] ?? '-') ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('users.edit')) { ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>', '<?= esc($user['email']) ?>', <?= $user['role_id'] ?>, '<?= esc($user['telp']) ?>')" 
-                                                        data-original-title="Edit User">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('users.delete')) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            <?php } ?>
+                                            <?php if (!$showDeleted): ?>
+                                                <?php if (user_permission('users.edit')) { ?>
+                                                    <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                            onclick="editUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>', '<?= esc($user['email']) ?>', <?= $user['role_id'] ?>, '<?= esc($user['telp']) ?>')"
+                                                            data-original-title="Edit User">
+                                                        <i class="fa fa-edit"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('users.delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-warning"
+                                                            onclick="deleteUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>')"
+                                                            title="Nonaktifkan">
+                                                        <i class="fa fa-eye-slash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('users.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php else: ?>
+                                                <?php if (user_permission('users.restore')) { ?>
+                                                    <a href="<?= base_url('user/restore/' . $user['id']) ?>"
+                                                       class="btn btn-link btn-success"
+                                                       onclick="return confirm('Pulihkan user ini?')"
+                                                       title="Pulihkan">
+                                                        <i class="fa fa-undo"></i>
+                                                    </a>
+                                                <?php } ?>
+                                                <?php if (user_permission('users.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyUser(<?= $user['id'] ?>, '<?= esc($user['username']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -223,18 +261,44 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteUserModalLabel">Delete User</h5>
+                    <h5 class="modal-title" id="deleteUserModalLabel">Nonaktifkan User</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete user <strong id="deleteUserName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan user <strong id="deleteUserName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('users.force_delete')) { ?>
+    <div class="modal fade" id="destroyUserModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen User</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen user <strong id="destroyUserName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroyUserBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -278,6 +342,12 @@ function deleteUser(id, username) {
     $('#deleteUserName').text(username);
     $('#confirmDeleteBtn').attr('href', '<?= route('users.delete', 0) ?>/' + id);
     $('#deleteUserModal').modal('show');
+}
+
+function destroyUser(id, username) {
+    $('#destroyUserName').text(username);
+    $('#confirmDestroyUserBtn').attr('href', '<?= route('users.destroy', 0) ?>/' + id);
+    $('#destroyUserModal').modal('show');
 }
 
 function checkAction() {

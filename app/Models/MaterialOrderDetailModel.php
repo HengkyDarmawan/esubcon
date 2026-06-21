@@ -28,6 +28,12 @@ class MaterialOrderDetailModel extends Model
         'unit1',
         'unit2',
         'quantity_ordered2',
+        'is_manual',
+        'is_others_material',
+        'material_name',
+        'fg_ordered_qty',
+        'bom_per_fg',
+        'unit_stock',
     ];
     
     protected $useTimestamps = true;
@@ -78,22 +84,28 @@ class MaterialOrderDetailModel extends Model
                    ->findAll();
     }
     
-    public function updateReceived($id, $quantityReceived)
+    /**
+     * Tambah qty_received dalam base unit (stock unit).
+     * Parameter $quantityReceivedInBaseUnit harus sudah dikonversi ke base unit oleh caller
+     * sebelum dipanggil — jangan pass angka dalam delivery/display unit langsung.
+     * Perbandingan pakai quantity_needed (base unit) bukan quantity_ordered agar satuan konsisten.
+     */
+    public function updateReceived($id, float $quantityReceivedInBaseUnit): bool
     {
         $detail = $this->find($id);
-        if (!$detail) return false;
-        
-        $newReceived = $detail['quantity_received'] + $quantityReceived;
-        $status = 'partial';
-        
-        if ($newReceived >= $detail['quantity_ordered']) {
-            $status = 'completed';
-            $newReceived = $detail['quantity_ordered'];
+        if (! $detail) {
+            return false;
         }
-        
-        return $this->update($id, [
+
+        $newReceived = (float) $detail['quantity_received'] + $quantityReceivedInBaseUnit;
+        $ceiling     = (float) $detail['quantity_needed'];
+
+        $status      = $newReceived >= $ceiling ? 'completed' : 'partial';
+        $newReceived = min($newReceived, $ceiling);
+
+        return (bool) $this->update($id, [
             'quantity_received' => $newReceived,
-            'status' => $status
+            'status'            => $status,
         ]);
     }
     

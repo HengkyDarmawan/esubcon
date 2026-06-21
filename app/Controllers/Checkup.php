@@ -56,17 +56,32 @@ class Checkup extends BaseController
         }
 
 
+        $txRow    = $this->transactionModel->where('id', $this->request->getPost('transaction_id'))->get()->getFirstRow();
+        $subconId = $txRow ? $txRow->subcon_id : null;
+
+        $productDetail = $this->mainProductDetailModel->find($this->request->getPost('product_id'));
         $boms = $this->mainBomModel
-            ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id','left')
-            ->where('main_boms.main_product_id', $this->request->getPost('product_id'))
+            ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id', 'left')
+            ->join('main_products as mat', 'main_bom_details.main_product_id = mat.id', 'left')
+            ->select('main_bom_details.*, mat.unit_id as stock_unit_id')
+            ->where('main_boms.main_product_id', $productDetail['main_product_id'] ?? 0)
             ->get()->getResultArray();
 
+        $total_production = (int) $this->request->getPost('total_production');
+
         foreach ($boms as $value) {
-            $material_quantity = $this->mainProductModel->where('id',$value['main_product_id'])->get()->getRowArray();
-            
-            $material_quantity = $material_quantity - ($value['quantity'] * $this->request->getPost('total_production'));
-            if ($material_quantity < 0) {
-                return redirect()->back()->withInput()->with('error', 'The required quantity materials do not meet the requirements');
+            $detail = $this->mainProductDetailModel
+                ->where('main_product_id', $value['main_product_id'])
+                ->where('subcon_id', $subconId)
+                ->get()->getRowArray();
+            $bomQty    = $this->bomQtyToStockUnit(
+                (float) $value['quantity'],
+                (int) ($value['unit_id'] ?? 0) ?: null,
+                (int) ($value['stock_unit_id'] ?? 0) ?: null,
+            );
+            $remaining = $detail ? ($detail['quantity'] - ($bomQty * $total_production)) : -1;
+            if ($remaining < 0) {
+                return redirect()->back()->withInput()->with('error', 'Stok material tidak mencukupi');
             }
         }
 
@@ -134,7 +149,7 @@ class Checkup extends BaseController
         $insertId = $this->checkupModel->insert($data);
 
         if ($insertId) {
-            foreach ($this->request->getPost('master_checkup_id') as $i => $master_checkup_id) {
+            foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
                 if ($master_checkup_id) {
                     $this->ngCheckupModel->insert([
                         'checkup_id' => $insertId,
@@ -144,14 +159,23 @@ class Checkup extends BaseController
                 }
             }
             foreach ($boms as $value) {
-                $material_quantity = $this->mainProductDetailModel
-                    ->where('main_product_id',$value['main_product_id'])
-                    ->where('subcon_id',$value['subcon_id'])
-                    ->get()->getRowArray()['quantity'] - ($value['quantity'] * $this->request->getPost('total_production'));
-                if ($material_quantity >= 0) {
-                    $this->mainProductDetailModel->update($value['main_product_id'], [
-                        'quantity' => $material_quantity
-                    ]);
+                $detail = $this->mainProductDetailModel
+                    ->where('main_product_id', $value['main_product_id'])
+                    ->where('subcon_id', $subconId)
+                    ->get()->getRowArray();
+                if ($detail) {
+                    $bomQty = $this->bomQtyToStockUnit(
+                        (float) $value['quantity'],
+                        (int) ($value['unit_id'] ?? 0) ?: null,
+                        (int) ($value['stock_unit_id'] ?? 0) ?: null,
+                    );
+                    $newQty = $detail['quantity'] - ($bomQty * $total_production);
+                    if ($newQty >= 0) {
+                        $this->mainProductDetailModel
+                            ->where('main_product_id', $value['main_product_id'])
+                            ->where('subcon_id', $subconId)
+                            ->update(null, ['quantity' => $newQty]);
+                    }
                 }
             }
 
@@ -178,52 +202,72 @@ class Checkup extends BaseController
                 'total_production' => $this->request->getPost('total_production'),
             ]);
         }elseif ($this->request->getPost('status') == 1) {
+            $confirmAt2 = $this->request->getPost('confirm2_at');
             $data = array_merge($data, [
-                'total_ok2' => $this->request->getPost('total_ok2'),
-                'total_ng2' => $this->request->getPost('total_ng2'),
-                'employee_id2' => $this->request->getPost('employee_id'),
-                'note2' => $this->request->getPost('note2'),
-                'confirm2_by' => $this->request->getPost('confirm2_by'),
-                'confirm2_at' => $this->request->getPost('confirm2_at').date(" H:i:s"),
-                'status' => 2,
+                'total_ok2'    => $this->request->getPost('total_ok2') !== '' ? $this->request->getPost('total_ok2') : null,
+                'total_ng2'    => $this->request->getPost('total_ng2') !== '' ? $this->request->getPost('total_ng2') : null,
+                'employee_id2' => $this->request->getPost('employee_id') ?: null,
+                'note2'        => $this->request->getPost('note2'),
+                'confirm2_by'  => $this->request->getPost('confirm2_by') ?: null,
+                'confirm2_at'  => $confirmAt2 ? $confirmAt2 . date(' H:i:s') : null,
+                'status'       => 2,
             ]);
         }elseif ($this->request->getPost('status') == 2) {
+            $confirmAt3 = $this->request->getPost('confirm3_at');
             $data = array_merge($data, [
-                'total_ok3' => $this->request->getPost('total_ok3'),
-                'total_ng3' => $this->request->getPost('total_ng3'),
-                'employee_id3' => $this->request->getPost('employee_id'),
-                'note3' => $this->request->getPost('note3'),
-                'confirm3_by' => $this->request->getPost('confirm3_by'),
-                'confirm3_at' => $this->request->getPost('confirm3_at').date(" H:i:s"),
-                'status' => 3,
+                'total_ok3'    => $this->request->getPost('total_ok3') !== '' ? $this->request->getPost('total_ok3') : null,
+                'total_ng3'    => $this->request->getPost('total_ng3') !== '' ? $this->request->getPost('total_ng3') : null,
+                'employee_id3' => $this->request->getPost('employee_id') ?: null,
+                'note3'        => $this->request->getPost('note3'),
+                'confirm3_by'  => $this->request->getPost('confirm3_by') ?: null,
+                'confirm3_at'  => $confirmAt3 ? $confirmAt3 . date(' H:i:s') : null,
+                'status'       => 3,
             ]);
 
-            $product_qty = $this->mainProductDetailModel
+            // Finishing (Check 3): update checkup dan stok FG harus atomic.
+            // Checkup update DULU, baru stok FG — supaya kalau checkup gagal, stok tidak ikut berubah.
+            $db = \Config\Database::connect();
+            $db->transStart();
+
+            $this->checkupModel->update($id, $data);
+
+            $productDetailRow = $this->mainProductDetailModel
                 ->where('id', $data_get->product_id)
-                ->where('subcon_id', $data_transaction->subcon_id)
-                ->get()->getFirstRow()->quantity+$this->request->getPost('total_ok3');
-            $this->mainProductDetailModel
-                ->where('id', $data_get->product_id)
-                ->where('subcon_id', $data_transaction->subcon_id)
-                ->update(null,[
-                    'quantity' => $product_qty
-                ]);
+                ->get()->getFirstRow();
+            if ($productDetailRow) {
+                $product_qty = $productDetailRow->quantity + (int) $this->request->getPost('total_ok3');
+                $this->mainProductDetailModel->update($productDetailRow->id, ['quantity' => $product_qty]);
+            }
+
+            $this->ngCheckupModel->where('checkup_id', $id)->delete();
+            foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
+                if ($master_checkup_id) {
+                    $this->ngCheckupModel->insert([
+                        'checkup_id' => $id,
+                        'master_checkup_id' => $master_checkup_id,
+                        'note' => $this->request->getPost('note_ng')[$i],
+                    ]);
+                }
+            }
+
+            if (! $db->transComplete()) {
+                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan data finishing checkup');
+            }
+
+            addLogHistory(session()->get('user_id'), 'UPDATE', 'checkups');
+            return redirect()->to('/dashboard/checkups')->with('success', 'Product updated successfully!');
         }
-        
-        // elseif ($this->request->getPost('status') == 3) {
-        //     $data = array_merge($data, [
-        //         'status' => 4,
-        //     ]);
-        // }
-        
+
         if ($this->checkupModel->update($id, $data)) {
             $this->ngCheckupModel->where('checkup_id', $id)->delete();
-            foreach ($this->request->getPost('master_checkup_id') as $i => $master_checkup_id) {
-                $this->ngCheckupModel->insert([
-                    'checkup_id' => $id,
-                    'master_checkup_id' => $master_checkup_id,
-                    'note' => $this->request->getPost('note_ng')[$i],
-                ]);
+            foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
+                if ($master_checkup_id) {
+                    $this->ngCheckupModel->insert([
+                        'checkup_id' => $id,
+                        'master_checkup_id' => $master_checkup_id,
+                        'note' => $this->request->getPost('note_ng')[$i],
+                    ]);
+                }
             }
             addLogHistory(session()->get('user_id'), 'UPDATE', 'checkups');
             return redirect()->to('/dashboard/checkups')->with('success', 'Product updated successfully!');
@@ -232,6 +276,27 @@ class Checkup extends BaseController
         }
     }
     
+    private function bomQtyToStockUnit(float $qty, ?int $bomUnitId, ?int $stockUnitId): float
+    {
+        if (!$bomUnitId || !$stockUnitId || $bomUnitId === $stockUnitId) {
+            return $qty;
+        }
+        $db = \Config\Database::connect();
+        $conv = $db->table('unit_conversions')
+            ->where('unit_id', $bomUnitId)->where('unit_id2', $stockUnitId)
+            ->get()->getRowArray();
+        if ($conv) {
+            return $qty * (float) $conv['ratio2'] / (float) $conv['ratio'];
+        }
+        $conv = $db->table('unit_conversions')
+            ->where('unit_id', $stockUnitId)->where('unit_id2', $bomUnitId)
+            ->get()->getRowArray();
+        if ($conv) {
+            return $qty * (float) $conv['ratio'] / (float) $conv['ratio2'];
+        }
+        return $qty;
+    }
+
     public function delete($id)
     {
         $checkup = $this->checkupModel->where('id',$id)->get()->getFirstRow();
@@ -246,22 +311,28 @@ class Checkup extends BaseController
         
         if ($this->checkupModel->delete($id)) {
             $boms = $this->mainBomModel
-                ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id','left')
+                ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id', 'left')
+                ->join('main_products as mat', 'main_bom_details.main_product_id = mat.id', 'left')
+                ->select('main_bom_details.*, mat.unit_id as stock_unit_id')
                 ->where('main_product_id', $product_id)
                 ->get()->getResultArray();
 
             foreach ($boms as $value) {
-                $material_quantity = $this->mainProductDetailModel
+                $detail = $this->mainProductDetailModel
                     ->where('main_product_id', $value['main_product_id'])
-                    ->where('subcon_id', $data_transaction['subcon_id'])
-                    ->get()->getRowArray()['quantity'] + ($value['quantity'] * $total_production);
-
-                $this->mainProductDetailModel
-                    ->where('main_product_id', $value['main_product_id'])
-                    ->where('subcon_id', $data_transaction['subcon_id'])
-                    ->update(null,[
-                        'quantity' => $material_quantity
-                    ]);
+                    ->where('subcon_id', $data_transaction->subcon_id)
+                    ->get()->getRowArray();
+                if ($detail) {
+                    $bomQty = $this->bomQtyToStockUnit(
+                        (float) $value['quantity'],
+                        (int) ($value['unit_id'] ?? 0) ?: null,
+                        (int) ($value['stock_unit_id'] ?? 0) ?: null,
+                    );
+                    $this->mainProductDetailModel
+                        ->where('main_product_id', $value['main_product_id'])
+                        ->where('subcon_id', $data_transaction->subcon_id)
+                        ->update(null, ['quantity' => $detail['quantity'] + ($bomQty * $total_production)]);
+                }
             }
 
             addLogHistory(session()->get('user_id'), 'DELETE', 'checkups');

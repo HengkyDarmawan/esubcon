@@ -12,7 +12,7 @@ class DeliveryMaterialDetailModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['delivery_material_id', 'material_id', 'qty', 'qty_received','price','price_service'];
+    protected $allowedFields    = ['delivery_material_id', 'material_id', 'transaction_id', 'qty', 'qty_received', 'price', 'price_service'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
@@ -72,7 +72,7 @@ class DeliveryMaterialDetailModel extends Model
     public function getDetailWithProduct($deliveryMaterialId)
     {
         return $this->select('delivery_material_details.*, main_products.code as material_code, main_products.name as material_name, main_product_details.quantity, units.name as unit_name')
-            ->join('main_product_details', 'main_product_details.id = delivery_material_details.product_id')
+            ->join('main_product_details', 'main_product_details.id = delivery_material_details.material_id')
             ->join('main_products', 'main_products.id = main_product_details.main_product_id')
             ->join('units', 'units.id = main_products.unit_id', 'left')
             ->where('delivery_material_id', $deliveryMaterialId)
@@ -99,7 +99,7 @@ class DeliveryMaterialDetailModel extends Model
             foreach ($details as $detail) {
                 $this->insert([
                     'delivery_material_id' => $deliveryMaterialId,
-                    'product_id'          => $detail['product_id'], 
+                    'material_id'         => $detail['material_id'],
                     'qty'                 => $detail['qty']
                 ]);
             }

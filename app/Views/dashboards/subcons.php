@@ -8,13 +8,22 @@
                 <h2 class="text-white pb-2 fw-bold">Company Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage Company</h5>
             </div>
-            <?php if (user_permission('subcons.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
-                        <i class="fa fa-plus"></i> Add Company
-                    </button>
-                </div>
-            <?php } ?>
+            <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
+                <?php if (!$showDeleted): ?>
+                    <?php if (user_permission('subcons.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
+                            <i class="fa fa-plus"></i> Add Company
+                        </button>
+                    <?php } ?>
+                    <a href="?show_deleted=1" class="btn btn-outline-secondary btn-round mr-2">
+                        <i class="fa fa-eye-slash"></i> Lihat Nonaktif
+                    </a>
+                <?php else: ?>
+                    <a href="?" class="btn btn-white btn-border btn-round mr-2">
+                        <i class="fa fa-list"></i> Lihat Aktif
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -57,7 +66,12 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Company List</h4>
+                        <h4 class="card-title">
+                            Company List
+                            <?php if ($showDeleted): ?>
+                                <span class="badge badge-warning ml-2">Menampilkan Data Nonaktif</span>
+                            <?php endif; ?>
+                        </h4>
                     </div>
                 </div>
                 <div class="card-body">
@@ -79,35 +93,63 @@
                                 <tr>
                                     <td></td>
                                     <td><span class="badge badge-info"><?= esc($subcon['code']) ?></span></td>
-                                    <td><?= esc($subcon['name']) ?></td>
+                                    <td>
+                                        <?= esc($subcon['name']) ?>
+                                        <?php if (!empty($subcon['main'])): ?>
+                                            <span class="badge badge-warning ml-1"><i class="fa fa-star"></i> Utama</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?= esc($subcon['email']) ?></td>
                                     <td><?= esc($subcon['phone']) ?></td>
                                     <td><?= esc(substr($subcon['address'], 0, 50)) ?><?= strlen($subcon['address']) > 50 ? '...' : '' ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('subcons.process')) { ?>
-                                                <button type="button" class="btn btn-link btn-success btn-lg" 
-                                                        onclick="addSubconUsers('<?= $subcon['code'] ?>')" 
-                                                        data-original-title="Add Users">
-                                                    <i class="fa fa-users"></i>
-                                                </button>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('subcons.edit')) { ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['code']) ?>', '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>')" 
-                                                        data-original-title="Edit Company">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('subcons.delete')) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            <?php } ?>
+                                            <?php if (!$showDeleted): ?>
+                                                <?php if (user_permission('subcons.process')) { ?>
+                                                    <button type="button" class="btn btn-link btn-success btn-lg"
+                                                            onclick="addSubconUsers('<?= $subcon['code'] ?>')"
+                                                            data-original-title="Add Users">
+                                                        <i class="fa fa-users"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('subcons.edit')) { ?>
+                                                    <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                            onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['code']) ?>', '<?= esc($subcon['name']) ?>', '<?= esc($subcon['email']) ?>', '<?= esc($subcon['phone']) ?>', '<?= esc($subcon['address']) ?>', <?= (int) ($subcon['main'] ?? 0) ?>, '<?= esc($subcon['npwp'] ?? '') ?>', '<?= esc($subcon['fax'] ?? '') ?>', '<?= esc($subcon['sk_pengukuhan'] ?? '') ?>')"
+                                                            data-original-title="Edit Company">
+                                                        <i class="fa fa-edit"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('subcons.delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-warning"
+                                                            onclick="deleteSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')"
+                                                            title="Nonaktifkan">
+                                                        <i class="fa fa-eye-slash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('subcons.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroySubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php else: ?>
+                                                <?php if (user_permission('subcons.restore')) { ?>
+                                                    <a href="<?= base_url('subcon/restore/' . $subcon['id']) ?>"
+                                                       class="btn btn-link btn-success"
+                                                       onclick="return confirm('Pulihkan company ini?')"
+                                                       title="Pulihkan">
+                                                        <i class="fa fa-undo"></i>
+                                                    </a>
+                                                <?php } ?>
+                                                <?php if (user_permission('subcons.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroySubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -167,6 +209,31 @@
                             <label for="address">Address</label>
                             <textarea class="form-control" id="address" name="address" rows="3" placeholder="Full Address" required></textarea>
                         </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="npwp">NPWP <small class="text-muted">(untuk dokumen PDF)</small></label>
+                                    <input type="text" class="form-control" id="npwp" name="npwp" placeholder="NPWP">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="fax">Fax</label>
+                                    <input type="text" class="form-control" id="fax" name="fax" placeholder="Fax">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="sk_pengukuhan">S.K. Pengukuhan PKP</label>
+                            <input type="text" class="form-control" id="sk_pengukuhan" name="sk_pengukuhan" placeholder="S.K. Pengukuhan">
+                        </div>
+                        <div class="form-group">
+                            <div class="custom-control custom-switch">
+                                <input type="checkbox" class="custom-control-input" id="main" name="main" value="1">
+                                <label class="custom-control-label" for="main"><i class="fa fa-star text-warning"></i> Jadikan Subcon Utama</label>
+                            </div>
+                            <small class="form-text text-muted">Mengaktifkan ini otomatis menonaktifkan subcon utama yang lain (hanya boleh 1 utama). Data NPWP/Fax/SK terutama dipakai untuk subcon utama di dokumen PDF.</small>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
@@ -224,6 +291,31 @@
                             <label for="edit_address">Address</label>
                             <textarea class="form-control" id="edit_address" name="address" rows="3" required></textarea>
                         </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="edit_npwp">NPWP <small class="text-muted">(untuk dokumen PDF)</small></label>
+                                    <input type="text" class="form-control" id="edit_npwp" name="npwp" placeholder="NPWP">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="edit_fax">Fax</label>
+                                    <input type="text" class="form-control" id="edit_fax" name="fax" placeholder="Fax">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_sk_pengukuhan">S.K. Pengukuhan PKP</label>
+                            <input type="text" class="form-control" id="edit_sk_pengukuhan" name="sk_pengukuhan" placeholder="S.K. Pengukuhan">
+                        </div>
+                        <div class="form-group">
+                            <div class="custom-control custom-switch">
+                                <input type="checkbox" class="custom-control-input" id="edit_main" name="main" value="1">
+                                <label class="custom-control-label" for="edit_main"><i class="fa fa-star text-warning"></i> Jadikan Subcon Utama</label>
+                            </div>
+                            <small class="form-text text-muted">Mengaktifkan ini otomatis menonaktifkan subcon utama yang lain. Untuk mengganti utama, centang pada subcon yang dituju.</small>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
@@ -240,18 +332,44 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteSubconModalLabel">Delete Company</h5>
+                    <h5 class="modal-title" id="deleteSubconModalLabel">Nonaktifkan Company</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete Company <strong id="deleteSubconName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan company <strong id="deleteSubconName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('subcons.force_delete')) { ?>
+    <div class="modal fade" id="destroySubconModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen Company</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen company <strong id="destroySubconName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroySubconBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -286,12 +404,16 @@ function addSubconUsers(code) {
     window.location.href = '<?= route('dashboard.subcon.users', ':code') ?>'.replace(':code', code);
 }
 
-function editSubcon(id, code, name, email, phone, address) {
+function editSubcon(id, code, name, email, phone, address, main, npwp, fax, sk_pengukuhan) {
     $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_email').val(email);
     $('#edit_phone').val(phone);
     $('#edit_address').val(address);
+    $('#edit_npwp').val(npwp || '');
+    $('#edit_fax').val(fax || '');
+    $('#edit_sk_pengukuhan').val(sk_pengukuhan || '');
+    $('#edit_main').prop('checked', main == 1);
     $('#editSubconForm').attr('action', '<?= route('subcons.update', 0) ?>/' + id);
     $('#editSubconModal').modal('show');
 }
@@ -300,6 +422,12 @@ function deleteSubcon(id, name) {
     $('#deleteSubconName').text(name);
     $('#confirmDeleteBtn').attr('href', '<?= route('subcons.delete', 0) ?>/' + id);
     $('#deleteSubconModal').modal('show');
+}
+
+function destroySubcon(id, name) {
+    $('#destroySubconName').text(name);
+    $('#confirmDestroySubconBtn').attr('href', '<?= route('subcons.destroy', 0) ?>/' + id);
+    $('#destroySubconModal').modal('show');
 }
 
 function checkAction() {

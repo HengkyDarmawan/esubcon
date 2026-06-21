@@ -105,27 +105,76 @@ class MaterialOrder extends BaseController
         ]);
     }
 
+    /**
+     * Resolve satu baris material_order_details dari id.
+     * Utamakan id detail; fallback ke header id (ambil detail pertama) demi kompatibilitas view lama.
+     */
+    private function resolveOrderDetail($id): ?array
+    {
+        $detail = $this->materialOrderDetailModel->find($id);
+        if ($detail) {
+            return (array) $detail;
+        }
+
+        $detail = $this->materialOrderDetailModel
+            ->where('material_order_id', $id)
+            ->orderBy('id', 'ASC')
+            ->get()->getFirstRow('array');
+
+        return $detail ?: null;
+    }
+
     public function update($id)
     {
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
 
-        $materialOrder = $this->materialOrderModel->where('id',$id)->first();
-        $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id', $id)->get()->getFirstRow('array');
+        // $id = material_order_details.id (satu header bisa punya banyak detail).
+        // Fallback ke header id untuk kompatibilitas view lama.
+        $materialOrderDetail = $this->resolveOrderDetail($id);
+        if (!$materialOrderDetail) {
+            return redirect()->back()->with('error', 'Material order detail not found');
+        }
 
+        $materialOrder = $this->materialOrderModel->find((int) $materialOrderDetail['material_order_id']);
         if (!$materialOrder) {
             return redirect()->back()->with('error', 'Material order not found');
         }
 
-        $updated_data['quantity_ordered'] = $this->request->getPost('quantity_ordered');
-        $updated_data['notes'] = $this->request->getPost('notes');
-        $materialTransactionPrice = $this->materialTransactionModel
-        ->where('transaction_id',$materialOrder['purchase_order_id'])
-        ->where('material_id',$materialOrderDetail['material_id'])
-        ->first()['price'];
+        // Cek status transaksi untuk menentukan siapa yang boleh edit.
+        // DRAFT (0): subcon boleh edit
+        // CONFIRMED_SUBCON (1): hanya IRC boleh edit
+        // >= APPROVED_IRC (2): tidak ada yang boleh edit
+        $transaction = (new \App\Models\Transactions())->find((int) $materialOrder['purchase_order_id']);
+        $statusSj    = (int) ($transaction['status_sj'] ?? -1);
 
-        if ($this->request->getPost('unit2') != null) {
+        if ($statusSj >= 1) {
+            return redirect()->back()->with('error', 'Material order tidak dapat diubah setelah PO disimpan.');
+        }
+
+        // Validasi qty: harus numerik dan > 0 sebelum disimpan.
+        $qtyOrdered = $this->request->getPost('quantity_ordered');
+        if (!is_numeric($qtyOrdered) || (float) $qtyOrdered <= 0) {
+            return redirect()->back()->with('error', 'Quantity order harus berupa angka lebih dari 0.');
+        }
+
+        $updated_data['quantity_ordered'] = (float) $qtyOrdered;
+        $updated_data['notes'] = $this->request->getPost('notes');
+        $mt = $this->materialTransactionModel
+            ->where('transaction_id',$materialOrder['purchase_order_id'])
+            ->where('material_id',$materialOrderDetail['material_id'])
+            ->first();
+        $materialTransactionPrice = (float) ($mt['price'] ?? 0);
+
+        // Konversi satuan memakai data unit_conversions yang sudah didefinisikan user.
+        // Jika unit2 dikosongkan → bersihkan konversi (tampil hanya unit1).
+        if ($this->request->getPost('unit2') == null || $this->request->getPost('unit2') === '') {
+            $updated_data['quantity_ordered2'] = 0;
+            $updated_data['unit2'] = null;
+        }
+
+        if ($this->request->getPost('unit2') != null && $this->request->getPost('unit2') !== '') {
             $unit1 = $this->unitModel->where('name', $this->request->getPost('unit1'))->get()->getFirstRow('array');
             $unit2 = $this->unitModel->where('name', $this->request->getPost('unit2'))->get()->getFirstRow('array');
 
@@ -181,10 +230,9 @@ class MaterialOrder extends BaseController
             return redirect()->back()->with('error', 'Invalid request method');
         }
 
-        $materialOrder = $this->materialOrderModel->find($id);
-        $materialOrderDetail = $this->materialOrderDetailModel->where('material_order_id', $id)->get()->getFirstRow('array');
-
-        if (!$materialOrder) {
+        // $id = material_order_details.id (fallback ke header id untuk view lama).
+        $materialOrderDetail = $this->resolveOrderDetail($id);
+        if (!$materialOrderDetail) {
             return redirect()->back()->with('error', 'Material receive not found');
         }
 
@@ -365,6 +413,40 @@ class MaterialOrder extends BaseController
     }
 
     
+    public function getUnitConversions()
+    {
+        $unitName = $this->request->getGet('unit_name');
+        if (!$unitName) {
+            return $this->response->setJSON(['success' => false, 'message' => 'unit_name required']);
+        }
+
+        $unit = $this->unitModel->where('name', $unitName)->first();
+        if (!$unit) {
+            return $this->response->setJSON(['success' => true, 'data' => []]);
+        }
+        $unitId = $unit['id'];
+
+        $db = \Config\Database::connect();
+
+        $c1 = $db->table('unit_conversions uc')
+            ->select('u.id as target_unit_id, u.name as target_unit_name, uc.ratio as ratio_from, uc.ratio2 as ratio_to')
+            ->join('units u', 'u.id = uc.unit_id2')
+            ->where('uc.unit_id', $unitId)
+            ->get()->getResultArray();
+
+        $c2 = $db->table('unit_conversions uc')
+            ->select('u.id as target_unit_id, u.name as target_unit_name, uc.ratio2 as ratio_from, uc.ratio as ratio_to')
+            ->join('units u', 'u.id = uc.unit_id')
+            ->where('uc.unit_id2', $unitId)
+            ->get()->getResultArray();
+
+        $data = array_map(fn($r) => array_merge($r, [
+            'description' => $r['ratio_from'] . ' : ' . $r['ratio_to']
+        ]), array_merge($c1, $c2));
+
+        return $this->response->setJSON(['success' => true, 'data' => $data]);
+    }
+
     public function reports()
     {
         $dateFrom = $this->request->getGet('date_from') ?? date('Y-m-01');

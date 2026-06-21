@@ -87,14 +87,92 @@ foreach ($transaction['details'] as $detail) {
 }
 ?>
 
-<?php $shortage_total = 99 ?>
-<?php foreach ($transaction['details'] as $index => $detail): ?>
-<?php  
-    if (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty'] > 0) {
-        $shortage_total = 0;
+<?php
+// Kalkulasi FG per transaksi (bukan global live stock) untuk menghindari
+// cross-transaction bleed yang menyebabkan under-order material.
+$needs_material  = false;
+$fgStatusRows    = [];
+
+foreach ($transaction['details'] as $_detail) {
+    $_productId   = (int) ($_detail['product_id'] ?? 0);
+    $fgSnapshot   = (float) ($_detail['qty_available'] ?? 0);    // snapshot saat import
+    $fgCheckup    = (float) ($checkupFgByProduct[$_productId] ?? 0); // QC-passed tx ini
+    $fgDelivered  = (float) ($deliveryFgByProduct[$_productId] ?? 0); // terkirim & confirmed
+    $fgAvailable  = $fgSnapshot + $fgCheckup;                    // selaras dengan generate logic
+    $fgOrdered    = (float) $_detail['qty'];
+    $fgShortage   = max($fgOrdered - $fgAvailable, 0);
+
+    $fgStatusRows[] = [
+        'code'      => $_detail['product_code'] ?? $_detail['code'] ?? '-',
+        'ordered'   => $fgOrdered,
+        'snapshot'  => $fgSnapshot,
+        'checkup'   => $fgCheckup,
+        'delivered' => $fgDelivered,
+        'available' => $fgAvailable,
+        'shortage'  => $fgShortage,
+    ];
+
+    if ($fgShortage > 0) {
+        $needs_material = true;
     }
+}
+$shortage_total = $needs_material ? 99 : 0;
 ?>
-<?php endforeach ?>
+
+    <?php if (!empty($isStale)): ?>
+    <div class="alert alert-warning alert-sm py-2 mb-2">
+        <i class="fa fa-exclamation-triangle"></i>
+        <strong>Data mungkin sudah berubah</strong> — ada checkup baru setelah generate terakhir.
+        Klik <strong>Hitung Ulang</strong> untuk memperbarui PO Material.
+    </div>
+    <?php endif ?>
+
+    <div class="row mb-2">
+        <div class="col-md-12">
+            <div class="card border-info">
+                <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+                    <h6 class="card-title mb-0 text-info"><i class="fa fa-info-circle"></i> Status FG per Produk</h6>
+                    <?php if ($transaction['generate_po_material_subcon_at']): ?>
+                        <small class="text-muted">Terakhir dihitung: <?= esc($transaction['generate_po_material_subcon_at']) ?></small>
+                    <?php endif ?>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-sm table-borderless mb-0">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Kode Produk</th>
+                                <th class="text-right">Qty Order</th>
+                                <th class="text-right">FG saat Import</th>
+                                <th class="text-right">FG dari Checkup</th>
+                                <th class="text-right">Terkirim (confirmed)</th>
+                                <th class="text-right">Total Tersedia</th>
+                                <th class="text-right">Shortage</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($fgStatusRows as $_row): ?>
+                            <tr class="<?= $_row['shortage'] > 0 ? 'table-warning' : 'table-success' ?>">
+                                <td><strong><?= esc($_row['code']) ?></strong></td>
+                                <td class="text-right"><?= number_format($_row['ordered'], 0) ?></td>
+                                <td class="text-right text-muted"><?= number_format($_row['snapshot'], 0) ?></td>
+                                <td class="text-right text-primary"><?= number_format($_row['checkup'], 0) ?></td>
+                                <td class="text-right text-muted"><?= number_format($_row['delivered'], 0) ?></td>
+                                <td class="text-right"><strong><?= number_format($_row['available'], 0) ?></strong></td>
+                                <td class="text-right">
+                                    <?php if ($_row['shortage'] > 0): ?>
+                                        <span class="badge badge-warning"><?= number_format($_row['shortage'], 0) ?> pcs</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-success">Cukup</span>
+                                    <?php endif ?>
+                                </td>
+                            </tr>
+                        <?php endforeach ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div class="row">
         <div class="col-md-12">
@@ -103,11 +181,19 @@ foreach ($transaction['details'] as $detail) {
                     <div class="d-flex align-items-center justify-content-between">
                         <h4 class="card-title">Material Orders</h4>
                         <div>
+                            <?php if ($materialOrders != null && user_permission('transaction_material.material')): ?>
+                                <button type="button" class="btn btn-sm btn-warning" data-toggle="modal" data-target="#addOthersModal">
+                                    <i class="fa fa-plus"></i> Tambah Others Material
+                                </button>
+                            <?php endif ?>
 
-                            <?php if ($shortage_total == 99 && $materialOrders == null && user_permission('transaction_material.approve')): ?>
+                            <?php if ($shortage_total == 99 && user_permission('transaction_material.approve') && $transaction['status_sj'] == 0): ?>
                                 <form action="<?= route('dashboard.transaction_material.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-info" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Generate PO Material
+                                    <?php $hasGenerated = !empty($transaction['generate_po_material_subcon_at']); ?>
+                                    <button type="submit" class="btn btn-sm <?= $hasGenerated ? 'btn-warning' : 'btn-info' ?>"
+                                        onclick="return confirm('<?= $hasGenerated ? 'Hitung ulang PO Material? Data lama akan diganti.' : 'Generate PO Material untuk transaksi ini?' ?>')">
+                                        <i class="fa fa-<?= $hasGenerated ? 'refresh' : 'plus' ?>"></i>
+                                        <?= $hasGenerated ? 'Hitung Ulang PO Material' : 'Generate PO Material' ?>
                                     </button>
                                 </form>
                             <?php endif ?>
@@ -120,44 +206,9 @@ foreach ($transaction['details'] as $detail) {
                                 </form>
                             <?php endif ?>
                             
-                            <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 1)): ?>
-                                <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
-                                <a href="<?= base_url('files/po_material/po_material_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
-
-                                <?php if (user_permission('transaction_material.create')): ?>
-                                <form action="<?= route('transaction_material.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Kirim PO
-                                    </button>
-                                </form>
-                                <?php endif ?>
-                            <?php endif ?>
-                            
-                            <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 2)): ?>
-                                <button type="button" class="badge badge-sm btn-success">Material delivery processed</button>
-                                <a href="<?= base_url('files/sj_mo/sj_mo_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF SJ Material Order</a>
-                                <?php if(user_permission('transaction_material.approve') && ($transaction['status_sj'] == 10)): ?>
-                                    <button type="button" class="btn btn-sm btn-primary" id="btn-confirm-receive" data-toggle="modal" data-target="#finishTransactionModal">
-                                        <i class="fa fa-plus"></i> Confirm Material Received
-                                    </button>
-                                <?php endif ?>
-                            <?php endif ?>
-
-                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] != 3) && user_permission('transaction_material.create')): ?>
-                                <button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#endTransactionModal">
-                                    <i class="fa fa-plus"></i> End Transaction
-                                </button>
-                            <?php endif ?>
-                            
-                            
-                            <?php if ($shortage_total == 0 && ($transaction['status_sj'] == 3) && user_permission('transaction_material.create')): ?>
-                                <button type="button" class="badge badge-sm badge-warning">Finished</button>
-                            <?php endif ?>
-                            
-                            
-                            <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 3)): ?>
-                                <a href="<?= route("dashboard.transactions.download_po_gr", $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO GR</a>
-                                <button type="button" class="badge badge-sm badge-warning">Finished</button>
+                            <?php if ($transaction['status_sj'] == 3): ?>
+                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <span class="badge badge-success">PO Material Terkirim</span>
                             <?php endif ?>
                         </div>
                     </div>
@@ -169,103 +220,81 @@ foreach ($transaction['details'] as $detail) {
                                 <tr>
                                     <th>#</th>
                                     <th>Order Number</th>
-                                    <th>Product</th>
+                                    <th>Produk FG</th>
                                     <th>Material</th>
-                                    <th>Quantity Ordered</th>
-                                    <!-- <th>Price</th>
-                                    <th>Total Price</th>
-                                    <th>Status</th>
-                                    <?php if (in_array($transaction['status_sj'], [2,3])): ?>
-                                        <th>Quantity Received</th>
-                                        <th>Note Received</th>
-                                    <?php else: ?>
-                                        <?php endif ?> -->
-                                    <th>Note Order</th>
+                                    <th>Qty Order</th>
+                                    <th>Catatan</th>
                                     <th>Opsi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($materialOrders as $index => $materialOrder): ?>
+                                <?php
+                                    $bomPerFg     = (float) ($materialOrder['bom_per_fg']     ?? 0);
+                                    $fgOrderedQty = (float) ($materialOrder['fg_ordered_qty'] ?? 0);
+                                    $qtyNeeded    = (float) ($materialOrder['quantity_needed'] ?? 0);
+                                    $unitName     = esc($materialOrder['unit1'] ?? $materialOrder['unit_name'] ?? '');
+                                ?>
                                 <tr>
                                     <td><?= $index + 1 ?></td>
                                     <td>
-                                        <strong><?= esc($materialOrder['order_number']) ?></strong> 
-                                        <br> 
+                                        <strong><?= esc($materialOrder['order_number']) ?></strong>
+                                        <br>
                                         <?= date('d/m/Y', strtotime($materialOrder['order_date'])) ?>
                                     </td>
                                     <td><?= esc($materialOrder['product_name']) ?></td>
                                     <td><?= esc($materialOrder['material_name']) ?></td>
                                     <td>
                                         <?php if ($materialOrder['quantity_ordered2'] != 0): ?>
-                                            <?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?> <?= $materialOrder['unit1'] ?>
-                                            <i class="fa fa-arrow-right mx-3"></i>
-                                            <?= number_format($materialOrder['quantity_ordered2'] ?? 0, 2) ?> <?= $materialOrder['unit2'] ?>
-                                            <?php else: ?>
-                                        <?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?> <?= $materialOrder['unit1'] ?>
+                                            <strong><?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?></strong> <?= esc($materialOrder['unit1'] ?? '') ?>
+                                            <i class="fa fa-arrow-right text-muted mx-1"></i>
+                                            <?= number_format($materialOrder['quantity_ordered2'] ?? 0, 2) ?> <?= esc($materialOrder['unit2'] ?? '') ?>
+                                        <?php else: ?>
+                                            <strong><?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?></strong> <?= esc($materialOrder['unit1'] ?? '') ?>
                                         <?php endif ?>
                                     </td>
-                                    <!-- <td><?= number_format($materialOrder['unit_price'] ?? 0, 2) ?></td>
-                                    <td><?= number_format($materialOrder['total_price'] ?? 0, 2) ?></td>
-                                    <?php if (in_array($transaction['status_sj'], [2,3])): ?>
-                                        <td>
-                                            <div class="badge <? ($materialOrder['quantity_received'] == '0.00') ? 'badge-warning' : 'badge-primary'?>">
-                                                <?= number_format($materialOrder['quantity_received'] ?? 0, 2) ?> <?= $materialOrder['unit2'] ? $materialOrder['unit2'] : $materialOrder['unit1'] ?>
-                                            </div>
-                                            <?php if ($materialOrder['quantity_received'] == '0.00'): ?>
-                                                <script>
-                                                    document.getElementById("btn-confirm-receive").disabled = true
-                                                </script>
+                                    <td>
+                                        <?= esc($materialOrder['notes'] ?? '') ?>
+                                    </td>
+                                    <td>
+                                        <?php if (!empty($materialOrder['is_manual'])): ?>
+                                            <span class="badge badge-warning">Others (manual)</span>
+                                            <?php if ($transaction['status_sj'] == 0 && user_permission('transaction_material.material')): ?>
+                                                <button type="button" class="btn btn-sm btn-warning"
+                                                        onclick="editMaterial(
+                                                            <?= $materialOrder['mod_id'] ?>,
+                                                            <?= $materialOrder['unit_price'] ?>,
+                                                            <?= $materialOrder['total_price'] ?>,
+                                                            <?= esc($materialOrder['quantity_ordered']) ?>,
+                                                            <?= esc($materialOrder['quantity_ordered2']) ?>,
+                                                            '<?= esc($materialOrder['unit1']) ?>',
+                                                            '<?= esc($materialOrder['unit2']) ?>',
+                                                            '<?= $materialOrder['notes'] ?>'
+                                                        )"
+                                                        title="Edit Qty & Catatan">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                                <a href="#" class="btn btn-sm btn-link btn-danger" title="Hapus Others Material"
+                                                   onclick="if(confirm('Hapus baris Others Material ini?')){document.getElementById('delOthers<?= $materialOrder['id'] ?>').submit();} return false;">
+                                                    <i class="fa fa-trash"></i>
+                                                </a>
+                                                <form id="delOthers<?= $materialOrder['id'] ?>" action="<?= route('transaction_material.deleteOthersLine', $materialOrder['id']) ?>" method="post" class="d-none"></form>
                                             <?php endif ?>
-                                        </td>
-                                        <td>
-                                            <?= ($materialOrder['notes_received']) ?>
-                                        </td>
-                                    <?php else: ?>
-                                        <?php endif ?> -->
-                                    <td>
-                                        <?= ($materialOrder['notes']) ?>
-                                    </td>
-                                    <td>
-                                        <!-- <a href="<?= route('dashboard.material_orders.view', $materialOrder['id']) ?>" 
-                                           class="btn btn-sm btn-sm btn-primary" title="View Details">
-                                            <i class="fa fa-eye"></i>
-                                        </a> -->
-                                        <?php if (
-                                            ($materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transaction_material.approve')) 
-                                            || 
-                                            (($transaction['status_sj'] == 1) && user_permission('transaction_material.create'))
-                                        ): ?>
-                                            <button type="button" class="btn btn-sm btn-link btn-primary btn-lg" 
-                                                    onclick="editMaterial(
-                                                        <?= $materialOrder['id'] ?>, 
-                                                        <?= $materialOrder['unit_price'] ?>, 
-                                                        <?= $materialOrder['total_price'] ?>, 
-                                                        <?= esc($materialOrder['quantity_ordered']) ?>, 
-                                                        <?= esc($materialOrder['quantity_ordered2']) ?>, 
-                                                        '<?= esc($materialOrder['unit1']) ?>', 
-                                                        '<?= esc($materialOrder['unit2']) ?>', 
-                                                        '<?= $materialOrder['notes'] ?>'
-                                                    )" 
-                                                    data-original-title="Edit Material">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
                                         <?php endif ?>
-                                        <?php if (($transaction['status_sj'] == 10) && user_permission('transaction_material.approve')): ?>
-                                            <button type="button" class="btn btn-sm btn-primary btn-lg" 
-                                                    onclick="receiveMaterial(
-                                                        <?= $materialOrder['id'] ?>, 
-                                                        <?= $materialOrder['unit_price'] ?>, 
-                                                        <?= $materialOrder['total_price'] ?>, 
-                                                        <?= $materialOrder['quantity_ordered'] ?>, 
-                                                        <?= $materialOrder['quantity_ordered2'] ?>, 
-                                                        '<?= esc($materialOrder['unit1']) ?>', 
-                                                        '<?= esc($materialOrder['unit2']) ?>', 
-                                                        <?= $materialOrder['quantity_received'] != 0 ? $materialOrder['quantity_received'] : ($materialOrder['quantity_ordered2'] != 0 ? $materialOrder['quantity_ordered2'] : $materialOrder['quantity_ordered']) ?>,
-                                                        '<?= $materialOrder['notes'] ?>',
-                                                        '<?= $materialOrder['notes_received'] ?>'
-                                                    )" 
-                                                    data-original-title="Receive Material">
-                                                Update Quantity Received
+                                        <?php if (empty($materialOrder['is_manual']) && $transaction['status_sj'] == 0 && (user_permission('transaction_material.approve') || user_permission('transaction_material.create') || user_permission('transaction_material.material'))): ?>
+                                            <button type="button" class="btn btn-sm btn-warning"
+                                                    onclick="editMaterial(
+                                                        <?= $materialOrder['mod_id'] ?>,
+                                                        <?= $materialOrder['unit_price'] ?>,
+                                                        <?= $materialOrder['total_price'] ?>,
+                                                        <?= esc($materialOrder['quantity_ordered']) ?>,
+                                                        <?= esc($materialOrder['quantity_ordered2']) ?>,
+                                                        '<?= esc($materialOrder['unit1']) ?>',
+                                                        '<?= esc($materialOrder['unit2']) ?>',
+                                                        '<?= $materialOrder['notes'] ?>'
+                                                    )"
+                                                    title="Edit Qty, Unit & Catatan">
+                                                <i class="fa fa-edit"></i> Edit
                                             </button>
                                         <?php endif ?>
                                     </td>
@@ -280,46 +309,54 @@ foreach ($transaction['details'] as $detail) {
     </div>
 </div>
 
-<div class="modal fade" id="finishTransactionModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="addMaterialModalLabel">Finish Confirm Material</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body text-right">
-                <form action="<?= route('transaction_material.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
-                    <label for="">Date</label>
-                    <input type="datetime-local" name="finished_irc_at" class="form-control" value="<?= date("Y-m-d H:i:s") ?>">
-                    <button type="submit" class="btn btn-sm btn-primary mt-2" id="btn-confirm-receive" onclick="return confirm('Confirm material order received?')">
-                        <i class="fa fa-plus"></i> Confirm Material Received
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
 
-<div class="modal fade" id="endTransactionModal" tabindex="-1" role="dialog" aria-labelledby="addMaterialModalLabel" aria-hidden="true">
+<div class="modal fade" id="addOthersModal" tabindex="-1" role="dialog" aria-labelledby="addOthersModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="addMaterialModalLabel">End Transaction</h5>
+                <h5 class="modal-title" id="addOthersModalLabel"><i class="fa fa-star text-warning"></i> Tambah Others Material</h5>
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <div class="modal-body text-right">
-                <form action="<?= route('transaction_material.material_finished', $transaction['id']) ?>" method="post" class="d-inline">
-                    <input type="hidden" value="1" name="nullable">
-                    <input type="datetime-local" name="finished_irc_at" class="form-control" value="<?= date("Y-m-d H:i:s") ?>">
-                    <button type="submit" class="btn btn-sm btn-primary mt-2" id="btn-confirm-receive" onclick="return confirm('End transaction?')">
-                        <i class="fa fa-plus"></i> End Transaction
-                    </button>
-                </form>
-            </div>
+            <form action="<?= route('transaction_material.addOthersLine', $transaction['id']) ?>" method="post">
+                <div class="modal-body">
+                    <div class="alert alert-info py-2">
+                        <small>Baris Others Material hanya tampil di dokumen & PO Material. <strong>Tidak</strong> ikut perhitungan/pengurangan stok.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="others_main_product_id">Produk (Others Material)</label>
+                        <select class="form-control" id="others_main_product_id" name="main_product_id" required>
+                            <option value="">Pilih produk Others Material</option>
+                            <?php foreach (($othersMaterials ?? []) as $om): ?>
+                                <option value="<?= $om['id'] ?>"><?= esc($om['code']) ?> - <?= esc($om['name']) ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="others_quantity">Quantity</label>
+                        <input type="text" class="form-control" id="others_quantity" name="quantity_ordered" required
+                               oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                    </div>
+                    <div class="form-group">
+                        <label for="others_unit">Unit</label>
+                        <select class="form-control" id="others_unit" name="unit1">
+                            <option value="">Pilih Unit</option>
+                            <?php foreach ($units as $u): ?>
+                                <option value="<?= esc($u['name']) ?>"><?= esc($u['name']) ?></option>
+                            <?php endforeach ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="others_notes">Note</label>
+                        <textarea class="form-control" id="others_notes" name="notes"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-sm btn-warning">Tambah</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -352,18 +389,17 @@ foreach ($transaction['details'] as $detail) {
                         <input type="text" class="form-control" id="edit_unit1" name="unit1" readonly>
                     </div>
                     <div class="form-group">
-                        <label for="edit_unit2">Conversion To Unit</label>
+                        <label for="edit_unit2">Konversi ke Satuan</label>
                         <select class="form-control" id="edit_unit2" name="unit2">
-                            <option value="">Choose Unit</option>
-                            <?php foreach ($units as $value): ?>
-                                <option value="<?= $value['name'] ?>"><?= $value['name'] ?></option>
-                            <?php endforeach ?>
+                            <option value="">-- Pilih Konversi (opsional) --</option>
                         </select>
+                        <small class="text-muted" id="edit_unit2_loading" style="display:none"><i class="fa fa-spinner fa-spin"></i> Memuat data konversi...</small>
                     </div>
-                    <!-- <div class="form-group">
-                        <label for="edit_quantity_ordered2">Result Quantity Ordered</label>
-                        <select class="form-control" id="edit_quantity_ordered2" name="quantity_ordered2"></select>
-                    </div> -->
+                    <div class="form-group">
+                        <label for="edit_quantity_ordered2">Hasil Konversi</label>
+                        <input type="text" class="form-control" id="edit_quantity_ordered2" name="quantity_ordered2" readonly placeholder="Pilih satuan konversi di atas">
+                        <small id="edit_conversion_desc" class="text-info"></small>
+                    </div>
                     <div class="form-group">
                         <label for="edit_notes">Note</label>
                         <textarea class="form-control" id="edit_notes" name="notes" ></textarea>
@@ -378,52 +414,6 @@ foreach ($transaction['details'] as $detail) {
     </div>
 </div>
 
-<div class="modal fade" id="receiveMaterialModal" tabindex="-1" role="dialog" aria-labelledby="receiveMaterialModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="receiveMaterialModalLabel">Update Receive Material</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form id="receiveMaterialForm" method="post">
-                <div class="modal-body">
-                    <div class="form-group">
-                        <label for="receive_quantity_ordered" readonly>Quantity Order</label>
-                        <div class="input-group">
-                            <input type="text" class="form-control" id="receive_quantity_ordered" name="quantity_ordered" required readonly oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
-                            <div class="input-group-append">
-                                <span class="input-group-text" id="receive_unit"></span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="notes">Note</label>
-                        <textarea class="form-control" id="notes" name="notes" readonly></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="receive_quantity_received">Quantity Received</label>
-                        <div class="input-group">
-                            <input type="text" class="form-control" id="receive_quantity_received" name="quantity_received" oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
-                            <div class="input-group-append">
-                                <span class="input-group-text" id="receive_unit2"></span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="notes_received">Note Receive</label>
-                        <textarea class="form-control" id="notes_received" name="notes_received"></textarea>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-sm btn-primary">Update Receive Material</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
 
 <?= $this->endSection() ?>
 
@@ -466,8 +456,6 @@ foreach ($transaction['details'] as $detail) {
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 $(document).ready(function() {
-    $('#edit_unit2').selectize()
-
         var table = $('#materialsTable').DataTable({
             order: [],
             columnDefs: [
@@ -488,23 +476,63 @@ $(document).ready(function() {
         }).draw();
     });
 
+    var _conversionData = {}; // ponytail: per-open cache of unit conversions keyed by target unit name
+
+    function _calcQty2() {
+        var qty = parseFloat($('#edit_quantity_ordered').val()) || 0;
+        var unit2val = $('#edit_unit2').val();
+        var c = _conversionData[unit2val];
+        if (!c || !qty || !unit2val) {
+            $('#edit_quantity_ordered2').val('');
+            $('#edit_conversion_desc').text('');
+            return;
+        }
+        var qty2 = qty / c.ratio_from * c.ratio_to;
+        $('#edit_quantity_ordered2').val(parseFloat(qty2.toFixed(2)));
+        $('#edit_conversion_desc').text('1 ' + $('#edit_unit1').val() + ' = ' + (c.ratio_to / c.ratio_from) + ' ' + unit2val);
+    }
+
+    $('#edit_quantity_ordered').on('input', _calcQty2);
+
     function editMaterial(id, unit_price, total_price, quantity_ordered, quantity_ordered2, unit1, unit2, notes) {
-        $('#edit_unit2').selectize()[0].selectize.clear()
+        _conversionData = {};
 
-        $('#edit_id').val(id);
-        $('#edit_unit_price').val(unit_price);
-        $('#edit_total_price').val(total_price);
         $('#edit_quantity_ordered').val(quantity_ordered);
-        $('#edit_quantity_ordered2').val(quantity_ordered2);
         $('#edit_unit1').val(unit1);
-
-        $('#edit_unit2').selectize()[0].selectize.destroy();
-        $('#edit_unit2').val(unit2);
-        $('#edit_unit2').selectize();
-        // $('#edit_unit2')[0].selectize.disable();
-
         $('#edit_notes').val(notes);
+        $('#edit_quantity_ordered2').val('');
+        $('#edit_conversion_desc').text('');
         $('#editMaterialForm').attr('action', '<?= route('dashboard.material_orders.update', 0) ?>/' + id);
+
+        // Destroy existing selectize and reset options
+        var si = $('#edit_unit2')[0].selectize;
+        if (si) si.destroy();
+        $('#edit_unit2').html('<option value="">-- Pilih Konversi (opsional) --</option>');
+
+        $('#edit_unit2_loading').show();
+        $.getJSON('<?= route('dashboard.material_orders.get_unit_conversions') ?>', { unit_name: unit1 }, function(res) {
+            $('#edit_unit2_loading').hide();
+            if (res.success && res.data.length) {
+                $.each(res.data, function(i, c) {
+                    _conversionData[c.target_unit_name] = c;
+                    $('#edit_unit2').append($('<option>', {
+                        value: c.target_unit_name,
+                        text: c.target_unit_name + ' (' + c.description + ')'
+                    }));
+                });
+            }
+            $('#edit_unit2').selectize({
+                onChange: function(value) { _calcQty2(); }
+            });
+            if (unit2) {
+                $('#edit_unit2')[0].selectize.setValue(unit2, true);
+                $('#edit_quantity_ordered2').val(quantity_ordered2);
+                if (_conversionData[unit2]) {
+                    $('#edit_conversion_desc').text('1 ' + unit1 + ' = ' + (_conversionData[unit2].ratio_to / _conversionData[unit2].ratio_from) + ' ' + unit2);
+                }
+            }
+        });
+
         $('#editMaterialModal').modal('show');
     }
 

@@ -15,7 +15,8 @@ final class StockAllocationService extends BaseService
 
     /**
      * Build a stock map keyed by material identity (NOT by array index).
-     * Same material appearing in multiple FG BOMs is counted once, so depletion is shared correctly.
+     * Pakai COALESCE snapshot (material_quantity_real) — cocok untuk display/view.
+     * Untuk generate PO Material gunakan buildLiveStock() agar selalu pakai stok terkini.
      *
      * @param array<int, array{boms: array}> $details
      * @return array<string, float>
@@ -35,6 +36,48 @@ final class StockAllocationService extends BaseService
         }
 
         return $globalStock;
+    }
+
+    /**
+     * Build a stock map menggunakan stok live dari main_product_details.quantity,
+     * bukan dari COALESCE snapshot. Dipakai saat generateMaterialOrder() agar
+     * re-generate selalu menghitung dari kondisi stok terkini, bukan kondisi saat import.
+     *
+     * Jika $withLock = true, baca dengan SELECT FOR UPDATE — harus dipanggil
+     * di dalam DB transaction untuk mencegah race condition concurrent generate.
+     *
+     * @param array<int, array{boms: array}> $details
+     * @return array<string, float>
+     */
+    public function buildLiveStock(array $details, bool $withLock = false): array
+    {
+        $liveStock = [];
+        $db        = $withLock ? \Config\Database::connect() : null;
+
+        foreach ($details as $detail) {
+            foreach (($detail['boms'] ?? []) as $material) {
+                $key = $this->materialKey($material);
+                if ($key === null) {
+                    continue;
+                }
+                if (isset($liveStock[$key])) {
+                    continue;
+                }
+
+                if ($withLock && $db !== null) {
+                    // Pessimistic lock — mencegah 2 proses concurrent baca stok yang sama sebelum reserve.
+                    $row = $db->query(
+                        'SELECT quantity FROM main_product_details WHERE id = ? FOR UPDATE',
+                        [(int) $key],
+                    )->getRowArray();
+                    $liveStock[$key] = (float) ($row['quantity'] ?? 0);
+                } else {
+                    $liveStock[$key] = (float) ($material['materials_quantity'] ?? $material['material_quantity_real'] ?? 0);
+                }
+            }
+        }
+
+        return $liveStock;
     }
 
     /**

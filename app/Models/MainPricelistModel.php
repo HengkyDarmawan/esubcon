@@ -53,4 +53,30 @@ class MainPricelistModel extends Model
     protected $afterFind      = [];
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
+
+    /**
+     * Aturan bisnis: untuk subcon yang sama, hanya boleh 1 pricelist header aktif.
+     * Saat pricelist baru diaktifkan, nonaktifkan header lain milik subcon yang sama.
+     * Cascade status ke main_pricelist_details.
+     */
+    public function deactivateBySubcon(int $subconId, int $exceptId): void
+    {
+        $dupes = $this->builder()
+            ->select('id')
+            ->where('subcon_id', $subconId)
+            ->where('id !=', $exceptId)
+            ->where('status', 1)
+            ->get()->getResultArray();
+
+        if (empty($dupes)) {
+            return;
+        }
+
+        $ids = array_column($dupes, 'id');
+
+        $this->builder()->whereIn('id', $ids)->update(['status' => 0]);
+        $this->db->table('main_pricelist_details')
+            ->whereIn('main_pricelist_id', $ids)
+            ->update(['status' => 0]);
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Models\DeliveryMaterialModel;
 use App\Models\DeliveryMaterialDetailModel;
+use App\Models\MaterialOrderDetailModel;
 use App\Models\Transactions;
 use App\Models\TransactionDetail;
 use App\Models\MainProductModel;
@@ -18,6 +19,7 @@ class DeliveryMaterial extends BaseController
 {
     protected $deliveryMaterialModel;
     protected $deliveryMaterialDetailModel;
+    protected $materialOrderDetailModel;
     protected $transactionModel;
     protected $transactionDetailModel;
     protected $mainProductModel;
@@ -29,16 +31,17 @@ class DeliveryMaterial extends BaseController
 
     public function __construct()
     {
-        $this->deliveryMaterialModel = new DeliveryMaterialModel();
+        $this->deliveryMaterialModel       = new DeliveryMaterialModel();
         $this->deliveryMaterialDetailModel = new DeliveryMaterialDetailModel();
-        $this->transactionModel = new Transactions();
-        $this->transactionDetailModel = new TransactionDetail();
-        $this->mainProductModel = new MainProductModel();
-        $this->mainProductDetailModel = new MainProductDetailModel();
-        $this->secondProductModel = new SecondProductModel();
-        $this->unitConversionModel = new UnitConversionModel();
-        $this->unitModel = new UnitModel();
-        $this->subconModel = new SubconModel();
+        $this->materialOrderDetailModel    = new MaterialOrderDetailModel();
+        $this->transactionModel            = new Transactions();
+        $this->transactionDetailModel      = new TransactionDetail();
+        $this->mainProductModel            = new MainProductModel();
+        $this->mainProductDetailModel      = new MainProductDetailModel();
+        $this->secondProductModel          = new SecondProductModel();
+        $this->unitConversionModel         = new UnitConversionModel();
+        $this->unitModel                   = new UnitModel();
+        $this->subconModel                 = new SubconModel();
     }
 
     /**
@@ -192,18 +195,15 @@ class DeliveryMaterial extends BaseController
 
     public function create()
     {
-        $validation = \Config\Services::validation();
-
         $rules = [
-            'date'           => 'required|valid_date',
-            'transaction_id' => 'required|integer',
-            'details'        => 'required',
+            'date'    => 'required|valid_date',
+            'details' => 'required',
         ];
 
         if (!$this->validate($rules)) {
             return redirect()->back()
                 ->withInput()
-                ->with('errors', $validation->getErrors())
+                ->with('errors', \Config\Services::validation()->getErrors())
                 ->with('error', 'Validation failed');
         }
 
@@ -211,37 +211,33 @@ class DeliveryMaterial extends BaseController
         $db->transStart();
 
         try {
-            $transactionId = (int) $this->request->getPost('transaction_id');
-
-            $transaction = $this->transactionModel->find($transactionId);
-            if (!$transaction) {
-                throw new \Exception('Transaction not found');
-            }
-
-            $mainSubcon = $this->subconModel->where('main', 1)->first();
-            if (!$mainSubcon) {
-                throw new \Exception('Subcon utama (PT IRC) belum diset (subcons.main = 1).');
-            }
-
             $details = json_decode($this->request->getPost('details'), true);
             if (empty($details)) {
-                throw new \Exception('Details cannot be empty');
+                throw new \Exception('Details tidak boleh kosong');
             }
+
+            // Kumpulkan unique transaction IDs dari detail rows
+            $txIds = array_values(array_unique(array_filter(
+                array_map(fn($d) => isset($d['transaction_id']) ? (int) $d['transaction_id'] : 0, $details),
+                fn($id) => $id > 0
+            )));
+
+            if (empty($txIds)) {
+                throw new \Exception('Minimal satu transaksi harus dipilih');
+            }
+
+            // Header transaction_id: single jika hanya 1 transaksi, NULL jika multi
+            $headerTxId = count($txIds) === 1 ? $txIds[0] : null;
 
             $deliveryId = $this->deliveryMaterialModel->insert([
                 'date'           => $this->request->getPost('date'),
-                'transaction_id' => $transactionId,
+                'transaction_id' => $headerTxId,
                 'status'         => 'pending',
             ]);
 
             if (!$deliveryId) {
-                throw new \Exception('Failed to create delivery material');
+                throw new \Exception('Failed to create delivery material: ' . json_encode($this->deliveryMaterialModel->errors()));
             }
-
-            // Akumulasi pengurangan stok per main_product_id untuk validasi & update efisien.
-            $deductPerMainProduct = [];
-            $displayUnitPerMainProduct = []; // main_product_id => display_unit_id (utk pesan error)
-            $warehouseUnitPerMainProduct = []; // main_product_id => warehouse_unit_id
 
             foreach ($details as $detail) {
                 if ((float) $detail['qty'] <= 0) {
@@ -254,75 +250,18 @@ class DeliveryMaterial extends BaseController
                     throw new \Exception("Baris BOM material (id=$penjahitDetailId) tidak ditemukan");
                 }
 
-                $mainProductId = (int) $penjahitRow['main_product_id'];
-                $product = $this->mainProductModel->find($mainProductId);
-                if (!$product) {
-                    throw new \Exception("Material (main_product_id=$mainProductId) tidak ditemukan");
-                }
+                $detailTxId = !empty($detail['transaction_id']) ? (int) $detail['transaction_id'] : null;
 
-                $warehouseUnitId = (int) $product['unit_id'];
-                $qtyBase = $this->deliveryQtyToWarehouse($detail, $transactionId, $warehouseUnitId);
-
-                if (!isset($deductPerMainProduct[$mainProductId])) {
-                    $deductPerMainProduct[$mainProductId] = 0.0;
-                }
-                $deductPerMainProduct[$mainProductId] += $qtyBase;
-                $displayUnitPerMainProduct[$mainProductId] = $this->getDeliveryDisplayUnitId(
-                    $detail, $transactionId, $warehouseUnitId
-                );
-                $warehouseUnitPerMainProduct[$mainProductId] = $warehouseUnitId;
-
+                // Simpan qty dalam display unit (IRC unit, mis. kg) — tidak konversi ke base
                 $this->deliveryMaterialDetailModel->insert([
                     'delivery_material_id' => $deliveryId,
                     'material_id'          => $penjahitDetailId,
-                    'qty'                  => $qtyBase,
+                    'transaction_id'       => $detailTxId,
+                    'qty'                  => (float) $detail['qty'],
                     'qty_received'         => 0,
                     'price'                => 0,
                     'price_service'        => 0,
                 ]);
-            }
-
-            // Validasi & kurangi stok subcon MAIN (PT IRC) per main_product.
-            // Pakai direct DB query untuk hindari state where()/builder pada Model
-            // yang bisa nyangkut antar iterasi loop (penyebab silent no-op pada iterasi ke-2+).
-            foreach ($deductPerMainProduct as $mainProductId => $qtyBase) {
-                if ($qtyBase <= 0) {
-                    continue;
-                }
-
-                $mainRow = $db->table('main_product_details')
-                    ->where('main_product_id', $mainProductId)
-                    ->where('subcon_id', $mainSubcon['id'])
-                    ->get()
-                    ->getRowArray();
-
-                $product         = $this->mainProductModel->find($mainProductId);
-                $warehouseUnitId = $warehouseUnitPerMainProduct[$mainProductId];
-                $displayUnitId   = $displayUnitPerMainProduct[$mainProductId];
-
-                if (!$mainRow) {
-                    throw new \Exception("Stok subcon utama untuk material '{$product['name']}' tidak tersedia.");
-                }
-
-                if ((float) $mainRow['quantity'] < $qtyBase) {
-                    $availDisplay  = $this->convertByUnitIds($warehouseUnitId, $displayUnitId, (float) $mainRow['quantity']);
-                    $neededDisplay = $this->convertByUnitIds($warehouseUnitId, $displayUnitId, $qtyBase);
-                    $unitRow       = $this->unitModel->find($displayUnitId);
-                    $unitName      = $unitRow['name'] ?? '';
-                    throw new \Exception(
-                        "Stok subcon utama tidak cukup untuk material '{$product['name']}'. "
-                        . "Tersedia: " . number_format($availDisplay, 3) . " $unitName, "
-                        . "dibutuhkan: " . number_format($neededDisplay, 3) . " $unitName."
-                    );
-                }
-
-                $newQty = (float) $mainRow['quantity'] - $qtyBase;
-                $db->table('main_product_details')
-                    ->where('id', (int) $mainRow['id'])
-                    ->update([
-                        'quantity'   => $newQty,
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
             }
 
             $db->transComplete();
@@ -374,26 +313,6 @@ class DeliveryMaterial extends BaseController
         try {
             $transactionId = (int) $delivery['transaction_id'];
 
-            $mainSubcon = $this->subconModel->where('main', 1)->first();
-            if (!$mainSubcon) {
-                throw new \Exception('Subcon utama (PT IRC) belum diset.');
-            }
-
-            // Step 1: Restore stok lama ke subcon MAIN.
-            $oldDetails = $this->deliveryMaterialDetailModel
-                ->where('delivery_material_id', $id)
-                ->findAll();
-
-            foreach ($oldDetails as $oldDetail) {
-                $penjahitRow = $this->mainProductDetailModel->find($oldDetail['material_id']);
-                if (!$penjahitRow) {
-                    continue;
-                }
-                $mainProductId = (int) $penjahitRow['main_product_id'];
-                $mainRow = $this->getOrCreateSubconStockRow($mainProductId, (int) $mainSubcon['id']);
-                $this->adjustStock((int) $mainRow['id'], (float) $oldDetail['qty']);
-            }
-
             $this->deliveryMaterialDetailModel->deleteByDeliveryId($id);
 
             // Step 2: Update header
@@ -405,10 +324,6 @@ class DeliveryMaterial extends BaseController
             if (empty($details)) {
                 throw new \Exception('Details cannot be empty');
             }
-
-            $deductPerMainProduct = [];
-            $displayUnitPerMainProduct = [];
-            $warehouseUnitPerMainProduct = [];
 
             foreach ($details as $detail) {
                 if ((float) $detail['qty'] <= 0) {
@@ -425,12 +340,6 @@ class DeliveryMaterial extends BaseController
                 $warehouseUnitId = (int) $product['unit_id'];
                 $qtyBase = $this->deliveryQtyToWarehouse($detail, $transactionId, $warehouseUnitId);
 
-                $deductPerMainProduct[$mainProductId] = ($deductPerMainProduct[$mainProductId] ?? 0) + $qtyBase;
-                $displayUnitPerMainProduct[$mainProductId] = $this->getDeliveryDisplayUnitId(
-                    $detail, $transactionId, $warehouseUnitId
-                );
-                $warehouseUnitPerMainProduct[$mainProductId] = $warehouseUnitId;
-
                 $this->deliveryMaterialDetailModel->insert([
                     'delivery_material_id' => $id,
                     'material_id'          => $penjahitDetailId,
@@ -439,41 +348,6 @@ class DeliveryMaterial extends BaseController
                     'price'                => 0,
                     'price_service'        => 0,
                 ]);
-            }
-
-            foreach ($deductPerMainProduct as $mainProductId => $qtyBase) {
-                if ($qtyBase <= 0) continue;
-                $mainRow = $db->table('main_product_details')
-                    ->where('main_product_id', $mainProductId)
-                    ->where('subcon_id', $mainSubcon['id'])
-                    ->get()
-                    ->getRowArray();
-
-                $product         = $this->mainProductModel->find($mainProductId);
-                $warehouseUnitId = $warehouseUnitPerMainProduct[$mainProductId];
-                $displayUnitId   = $displayUnitPerMainProduct[$mainProductId];
-
-                if (!$mainRow) {
-                    throw new \Exception("Stok subcon utama untuk material '{$product['name']}' tidak tersedia.");
-                }
-                if ((float) $mainRow['quantity'] < $qtyBase) {
-                    $availDisplay  = $this->convertByUnitIds($warehouseUnitId, $displayUnitId, (float) $mainRow['quantity']);
-                    $neededDisplay = $this->convertByUnitIds($warehouseUnitId, $displayUnitId, $qtyBase);
-                    $unitRow       = $this->unitModel->find($displayUnitId);
-                    $unitName      = $unitRow['name'] ?? '';
-                    throw new \Exception(
-                        "Stok subcon utama tidak cukup untuk material '{$product['name']}'. "
-                        . "Tersedia: " . number_format($availDisplay, 3) . " $unitName, "
-                        . "dibutuhkan: " . number_format($neededDisplay, 3) . " $unitName."
-                    );
-                }
-                $newQty = (float) $mainRow['quantity'] - $qtyBase;
-                $db->table('main_product_details')
-                    ->where('id', (int) $mainRow['id'])
-                    ->update([
-                        'quantity'   => $newQty,
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
             }
 
             $db->transComplete();
@@ -510,25 +384,6 @@ class DeliveryMaterial extends BaseController
         $db->transStart();
 
         try {
-            $mainSubcon = $this->subconModel->where('main', 1)->first();
-            if (!$mainSubcon) {
-                throw new \Exception('Subcon utama (PT IRC) belum diset.');
-            }
-
-            $oldDetails = $this->deliveryMaterialDetailModel
-                ->where('delivery_material_id', $id)
-                ->findAll();
-
-            foreach ($oldDetails as $oldDetail) {
-                $penjahitRow = $this->mainProductDetailModel->find($oldDetail['material_id']);
-                if (!$penjahitRow) {
-                    continue;
-                }
-                $mainProductId = (int) $penjahitRow['main_product_id'];
-                $mainRow = $this->getOrCreateSubconStockRow($mainProductId, (int) $mainSubcon['id']);
-                $this->adjustStock((int) $mainRow['id'], (float) $oldDetail['qty']);
-            }
-
             $this->deliveryMaterialDetailModel->deleteByDeliveryId($id);
             $this->deliveryMaterialModel->delete($id);
 
@@ -562,24 +417,33 @@ class DeliveryMaterial extends BaseController
         $db->transStart();
 
         try {
-            $transactionId = (int) $delivery['transaction_id'];
-
-            $mainSubcon = $this->subconModel->where('main', 1)->first();
-            if (!$mainSubcon) {
-                throw new \Exception('Subcon utama (PT IRC) belum diset.');
-            }
-            $transaction = $this->transactionModel->find($transactionId);
-            if (!$transaction) {
-                throw new \Exception('Transaction not found');
-            }
-            $penjahitSubconId = (int) $transaction['subcon_id'];
-
-            $this->deliveryMaterialModel->update($id, ['status' => 'confirm']);
-
             $materials = json_decode($this->request->getPost('details'), true);
             if (!is_array($materials)) {
                 $materials = [];
             }
+
+            // Tentukan penjahitSubconId dari transaction_id di detail row pertama yang valid
+            $penjahitSubconId = null;
+            foreach ($materials as $value) {
+                $detail = $this->deliveryMaterialDetailModel->find($value['id']);
+                if (!$detail) continue;
+                $detailTxId = (int) ($detail['transaction_id'] ?? 0);
+                if ($detailTxId > 0) {
+                    $txRow = $this->transactionModel->find($detailTxId);
+                    if ($txRow) {
+                        $penjahitSubconId = (int) $txRow['subcon_id'];
+                        break;
+                    }
+                }
+            }
+
+            if ($penjahitSubconId === null) {
+                throw new \Exception('Tidak dapat menentukan subcon penerima material');
+            }
+
+            $this->deliveryMaterialModel->update($id, ['status' => 'confirm']);
+
+            $uniqueTxIds = [];
 
             foreach ($materials as $value) {
                 $detail = $this->deliveryMaterialDetailModel->find($value['id']);
@@ -587,67 +451,90 @@ class DeliveryMaterial extends BaseController
                     continue;
                 }
 
-                // qty_received dari form. Form mengirimkan qty_received dalam satuan delivery (display unit).
-                // Sebelum disimpan, konversi ke satuan warehouse agar konsisten dengan stok (`qty` sudah base unit).
+                $detailTxId       = (int) ($detail['transaction_id'] ?? 0);
                 $penjahitDetailId = (int) $detail['material_id'];
                 $penjahitRow      = $this->mainProductDetailModel->find($penjahitDetailId);
                 if (!$penjahitRow) {
                     throw new \Exception("Baris BOM material (id=$penjahitDetailId) tidak ditemukan");
                 }
-                $mainProductId    = (int) $penjahitRow['main_product_id'];
-                $product          = $this->mainProductModel->find($mainProductId);
-                $warehouseUnitId  = (int) $product['unit_id'];
+                $mainProductId   = (int) $penjahitRow['main_product_id'];
+                $product         = $this->mainProductModel->find($mainProductId);
+                $warehouseUnitId = (int) $product['unit_id'];
 
-                $qtyDeliveredBase = (float) $detail['qty']; // sudah base unit dari step create
+                // qty di DB dalam display unit (IRC unit, mis. kg)
+                $qtyDeliveredDisplay = (float) $detail['qty'];
 
-                // qty_received dari form dianggap dalam satuan display delivery — konversi ke base via unit_conversions.
+                // Dapatkan display unit ID untuk konversi qty_received
                 $displayUnitId = $this->getDeliveryDisplayUnitId(
                     ['original_product_id' => $penjahitDetailId],
-                    $transactionId,
+                    $detailTxId,
                     $warehouseUnitId
                 );
-                $qtyReceivedBase = (float) $this->convertByUnitIds(
-                    $displayUnitId,
-                    $warehouseUnitId,
-                    (float) $value['qty_received']
-                );
 
-                if ($qtyReceivedBase > $qtyDeliveredBase + 1e-9) {
+                // qty_received dari form dalam display unit — validasi, lalu konversi ke base unit
+                $qtyReceivedDisplay = (float) $value['qty_received'];
+
+                if ($qtyReceivedDisplay > $qtyDeliveredDisplay + 1e-9) {
                     throw new \Exception(
-                        "Qty diterima ($qtyReceivedBase) tidak boleh lebih besar dari qty delivery ($qtyDeliveredBase) untuk material '{$product['name']}'."
+                        "Qty diterima ($qtyReceivedDisplay) tidak boleh lebih besar dari qty delivery ($qtyDeliveredDisplay) untuk material '{$product['name']}'."
                     );
                 }
 
-                // Simpan qty_received (dalam base unit, agar konsisten dengan qty)
+                $qtyReceivedBase = (float) $this->convertByUnitIds(
+                    $displayUnitId,
+                    $warehouseUnitId,
+                    $qtyReceivedDisplay
+                );
+
+                // Simpan qty_received dalam base unit (mis. gram)
                 $this->deliveryMaterialDetailModel->update($detail['id'], [
                     'qty_received' => $qtyReceivedBase,
                 ]);
 
-                // 1) Tambah ke stok subcon TRANSACTION (penjahit) sebesar qty_received (base unit)
+                // Tambah stok penjahit (base unit)
                 $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
                 $this->adjustStock((int) $penjahitStock['id'], $qtyReceivedBase);
 
-                // 2) Selisih (delivered - received) kembali ke subcon MAIN
-                $diff = $qtyDeliveredBase - $qtyReceivedBase;
-                if ($diff > 0) {
-                    $mainStock = $this->getOrCreateSubconStockRow($mainProductId, (int) $mainSubcon['id']);
-                    $this->adjustStock((int) $mainStock['id'], $diff);
-                }
-
-                // 3) Release reservasi stok sebesar fisik yg sampai (capped oleh sisa reservasi aktif).
-                if ($transactionId > 0 && $qtyReceivedBase > 0) {
+                // Release reservasi stok
+                if ($detailTxId > 0 && $qtyReceivedBase > 0) {
                     ServiceFactory::stockReservationRepository()->releaseByMaterial(
-                        transactionId: $transactionId,
+                        transactionId: $detailTxId,
                         materialId: $penjahitDetailId,
                         maxQty: $qtyReceivedBase,
                         reason: 'delivery_confirm',
                     );
+                }
+
+                // Update material_order_details.quantity_received
+                if ($detailTxId > 0 && $qtyReceivedBase > 0) {
+                    $modRow = $db->table('material_order_details mod')
+                        ->select('mod.id')
+                        ->join('material_orders mo', 'mo.id = mod.material_order_id')
+                        ->where('mo.purchase_order_id', $detailTxId)
+                        ->where('mod.material_id', $penjahitDetailId)
+                        ->get()->getFirstRow('array');
+                    if ($modRow) {
+                        $this->materialOrderDetailModel->updateReceived((int) $modRow['id'], $qtyReceivedBase);
+                    }
+                }
+
+                if ($detailTxId > 0) {
+                    $uniqueTxIds[$detailTxId] = true;
                 }
             }
 
             $db->transComplete();
             if ($db->transStatus() === false) {
                 return redirect()->back()->with('error', 'Failed to approve delivery material');
+            }
+
+            // Generate PDF PO Material untuk tiap transaksi unik (idempotent)
+            foreach (array_keys($uniqueTxIds) as $txId) {
+                try {
+                    \App\Support\ServiceFactory::poMaterialPdfService()->saveToFile($txId);
+                } catch (\Throwable $e) {
+                    log_message('warning', '[DeliveryMaterial::updateStatus] PDF PO Material txId=' . $txId . ': ' . $e->getMessage());
+                }
             }
 
             addLogHistory(session()->get('user_id'), 'APPROVE', 'Delivery material');
@@ -685,6 +572,41 @@ class DeliveryMaterial extends BaseController
             return $this->response->setJSON([
                 'success' => true,
                 'data'    => $transaction,
+            ]);
+
+        } catch (\Exception $e) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Error: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function getMultiTransactionDetails()
+    {
+        $transactionIds = $this->request->getGet('transaction_ids');
+
+        if (empty($transactionIds) || !is_array($transactionIds)) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Transaction IDs diperlukan',
+            ]);
+        }
+
+        try {
+            $results = [];
+            foreach ($transactionIds as $txId) {
+                $txId = (int) $txId;
+                if ($txId <= 0) continue;
+                $transaction = $this->transactionModel->getWithDetailDelivery($txId);
+                if ($transaction) {
+                    $results[] = $transaction;
+                }
+            }
+
+            return $this->response->setJSON([
+                'success' => true,
+                'data'    => $results,
             ]);
 
         } catch (\Exception $e) {

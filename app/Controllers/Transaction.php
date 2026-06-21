@@ -20,14 +20,15 @@ class Transaction extends BaseController
     /** GET /transaction — paginated list, optional search + date range. */
     public function index(): string
     {
-        $perPage  = TransactionRules::clampPerPage($this->request->getGet('per_page'));
-        $search   = $this->request->getGet('search');
-        $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
-        $dateTo   = $this->request->getGet('date_to')   ?: date('Y-m-t');
-        $subconId = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $perPage     = TransactionRules::clampPerPage($this->request->getGet('per_page'));
+        $search      = $this->request->getGet('search');
+        $dateFrom    = $this->request->getGet('date_from') ?: date('Y-m-01');
+        $dateTo      = $this->request->getGet('date_to')   ?: date('Y-m-t');
+        $subconId    = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $showDeleted = $this->request->getGet('show_deleted') == '1';
 
         $page  = ServiceFactory::transactionRepository()
-            ->paginate($perPage, $search, $dateFrom, $dateTo, $subconId, flag: null);
+            ->paginate($perPage, $search, $dateFrom, $dateTo, $subconId, flag: null, withDeleted: $showDeleted);
         $stats = ServiceFactory::transactionRepository()->statistics($dateFrom, $dateTo);
 
         return view('transactions/index', [
@@ -37,6 +38,7 @@ class Transaction extends BaseController
             'search'       => $search,
             'dateFrom'     => $dateFrom,
             'dateTo'       => $dateTo,
+            'showDeleted'  => $showDeleted,
         ]);
     }
 
@@ -83,51 +85,63 @@ class Transaction extends BaseController
             $service->validateUpload($this->request->getFile('excel_file'));
             $payload = $service->parseUpload($this->request->getFile('excel_file'), ImportMode::MAIN_PRODUCT);
 
+            // A2 — subcon not found: payload->message is set and details are empty
             if (! $payload->hasDetails()) {
-                return redirect()->back()->with('error', 'No valid data found in the Excel file');
+                $errorMsg = $payload->message ?? 'No valid data found in the Excel file';
+                return redirect()->back()->with('error', $errorMsg);
             }
 
-            $missing = $payload->missingProducts();
-            if ($missing !== []) {
-                $message = '';
-                foreach ($missing as $row) {
-                    $message .= 'Product ' . $row->productCode . ' not found <br>';
-                }
-                return redirect()->back()->with('error', $message);
+            // B4 — header date wajib terbaca
+            if (empty($payload->header->date)) {
+                return redirect()->back()->with('error', 'Tanggal pada file Excel tidak terbaca. Pastikan format tanggal sudah benar (contoh: 01 Januari 2025).');
             }
 
-            $missingBoms  = $payload->missingMainBoms();
-            $inactiveBoms = $payload->inactiveMainBoms();
-            $expiredBoms  = $payload->expiredMainBoms();
-            if ($missingBoms !== [] || $inactiveBoms !== [] || $expiredBoms !== []) {
-                $message = '';
-                foreach ($missingBoms as $row) {
-                    $message .= 'Main BOM untuk ' . $row->productCode . ' belum dibuat <br>';
-                }
-                foreach ($inactiveBoms as $row) {
-                    $message .= 'Main BOM untuk ' . $row->productCode . ' tidak aktif <br>';
-                }
-                foreach ($expiredBoms as $row) {
-                    $message .= 'Main BOM untuk ' . $row->productCode . ' sudah kadaluarsa atau belum berlaku <br>';
-                }
-                return redirect()->back()->with('error', $message);
+            // header code wajib terbaca sebelum cek duplikat
+            if (empty($payload->header->code)) {
+                return redirect()->back()->with('error', 'Kode transaksi pada file Excel tidak terbaca. Pastikan baris header sudah benar (contoh: No : IRC/001/2025/...).');
             }
 
-            $missingPl  = $payload->missingMainPricelists();
-            $inactivePl = $payload->inactiveMainPricelists();
-            $expiredPl  = $payload->expiredMainPricelists();
-            if ($missingPl !== [] || $inactivePl !== [] || $expiredPl !== []) {
-                $message = '';
-                foreach ($missingPl as $row) {
-                    $message .= 'Pricelist untuk ' . $row->productCode . ' belum dibuat <br>';
-                }
-                foreach ($inactivePl as $row) {
-                    $message .= 'Pricelist untuk ' . $row->productCode . ' tidak aktif <br>';
-                }
-                foreach ($expiredPl as $row) {
-                    $message .= 'Pricelist untuk ' . $row->productCode . ' sudah kadaluarsa atau belum berlaku <br>';
-                }
-                return redirect()->back()->with('error', $message);
+            // A1 — kode transaksi tidak boleh duplikat
+            if (ServiceFactory::transactionRepository()->existsByCode($payload->header->code)) {
+                return redirect()->back()->with('error', 'Transaksi dengan kode <strong>' . esc($payload->header->code) . '</strong> sudah ada di sistem. Periksa apakah file ini sudah pernah diimport.');
+            }
+
+            // Kumpulkan semua error bisnis sekaligus (D1) agar user tidak perlu upload berulang
+            $errors = [];
+
+            foreach ($payload->missingProducts() as $row) {
+                $errors[] = 'Product <strong>' . esc($row->productCode) . '</strong> tidak ditemukan di master produk.';
+            }
+            foreach ($payload->zeroQtyRows() as $row) {
+                $errors[] = 'Product <strong>' . esc($row->productCode) . '</strong> memiliki qty = ' . $row->qty . ' (harus lebih dari 0).';
+            }
+            foreach ($payload->duplicateProductCodes() as $code) {
+                $errors[] = 'Product <strong>' . esc($code) . '</strong> muncul lebih dari satu kali dalam file.';
+            }
+            foreach ($payload->missingMainBoms() as $row) {
+                $errors[] = 'Main BOM untuk <strong>' . esc($row->productCode) . '</strong> belum dibuat.';
+            }
+            foreach ($payload->inactiveMainBoms() as $row) {
+                $errors[] = 'Main BOM untuk <strong>' . esc($row->productCode) . '</strong> tidak aktif.';
+            }
+            foreach ($payload->expiredMainBoms() as $row) {
+                $errors[] = 'Main BOM untuk <strong>' . esc($row->productCode) . '</strong> sudah kadaluarsa atau belum berlaku.';
+            }
+            foreach ($payload->emptyBomRows() as $row) {
+                $errors[] = 'Main BOM untuk <strong>' . esc($row->productCode) . '</strong> tidak memiliki detail komponen (BOM detail kosong).';
+            }
+            foreach ($payload->missingMainPricelists() as $row) {
+                $errors[] = 'Pricelist untuk <strong>' . esc($row->productCode) . '</strong> belum dibuat.';
+            }
+            foreach ($payload->inactiveMainPricelists() as $row) {
+                $errors[] = 'Pricelist untuk <strong>' . esc($row->productCode) . '</strong> tidak aktif.';
+            }
+            foreach ($payload->expiredMainPricelists() as $row) {
+                $errors[] = 'Pricelist untuk <strong>' . esc($row->productCode) . '</strong> sudah kadaluarsa atau belum berlaku.';
+            }
+
+            if ($errors !== []) {
+                return redirect()->back()->with('error', implode('<br>', $errors));
             }
 
             session()->set(self::SESSION_IMPORT_KEY, $payload->toArray());
@@ -306,8 +320,34 @@ class Transaction extends BaseController
         );
     }
 
-    /** GET /transaction/delete/{id} — delete header + cascade details. */
+    /** GET /transaction/delete/{id} — soft delete (sets deleted_at). */
     public function delete(int $id): RedirectResponse
+    {
+        $result = ServiceFactory::transactionService()
+            ->softDeleteTransaction($id, (int) session()->get('user_id'));
+
+        return FlashResponder::redirect(
+            redirect()->route(self::ROUTE_INDEX),
+            $result,
+            successMessage: 'Transaction berhasil dinonaktifkan.',
+        );
+    }
+
+    /** GET /transaction/restore/{id} — restore soft-deleted transaction. */
+    public function restore(int $id): RedirectResponse
+    {
+        $result = ServiceFactory::transactionService()
+            ->restoreTransaction($id, (int) session()->get('user_id'));
+
+        return FlashResponder::redirect(
+            redirect()->route(self::ROUTE_INDEX),
+            $result,
+            successMessage: 'Transaction berhasil dipulihkan.',
+        );
+    }
+
+    /** GET /transaction/destroy/{id} — permanent hard delete (cascade details). */
+    public function destroy(int $id): RedirectResponse
     {
         $result = ServiceFactory::transactionService()
             ->deleteTransaction($id, (int) session()->get('user_id'));
@@ -315,7 +355,7 @@ class Transaction extends BaseController
         return FlashResponder::redirect(
             redirect()->route(self::ROUTE_INDEX),
             $result,
-            successMessage: 'Transaction deleted successfully!',
+            successMessage: 'Transaction berhasil dihapus permanen.',
         );
     }
 

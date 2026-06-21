@@ -119,6 +119,7 @@ class Dashboard extends BaseController
         $this->mainPricelistServiceDetailModel = new MainPricelistServiceDetailModel();
         $this->masterCheckupModel = new MasterCheckupModel();
         $this->ngCheckupModel = new NgCheckupModel();
+        $this->db = \Config\Database::connect();
     }
 
     public function profile()
@@ -132,7 +133,7 @@ class Dashboard extends BaseController
 
     public function profileUpdate()
     {
-        $id = session()->get('id');
+        $id = session()->get('user_id');
         $user = $this->userModel->find($id);
         
         if (!$user) {
@@ -619,21 +620,25 @@ class Dashboard extends BaseController
     public function roles()
     {
         $title = '- Roles';
-        $roles = $this->roleModel->orderBy('id', 'DESC')->findAll();
-        
-        return view('dashboards/roles', compact('title', 'roles'));
+        $showDeleted = $this->request->getGet('show_deleted') == '1';
+        $roles = $showDeleted
+            ? $this->roleModel->onlyDeleted()->orderBy('id', 'DESC')->findAll()
+            : $this->roleModel->orderBy('id', 'DESC')->findAll();
+
+        return view('dashboards/roles', compact('title', 'roles', 'showDeleted'));
     }
-    
+
     public function users()
     {
         $title = '- Users';
-        $users = $this->userModel->select('users.*, roles.name as role_name')
+        $showDeleted = $this->request->getGet('show_deleted') == '1';
+        $query = $this->userModel->select('users.*, roles.name as role_name')
                                  ->join('roles', 'roles.id = users.role_id', 'left')
-                                 ->orderBy('id', 'DESC')
-                                 ->findAll();
+                                 ->orderBy('users.id', 'DESC');
+        $users = $showDeleted ? $query->onlyDeleted()->findAll() : $query->findAll();
         $roles = $this->roleModel->findAll();
-        
-        return view('dashboards/users', compact('title', 'users', 'roles'));
+
+        return view('dashboards/users', compact('title', 'users', 'roles', 'showDeleted'));
     }
 
     public function menu()
@@ -695,12 +700,15 @@ class Dashboard extends BaseController
     public function units()
     {
         $title = '- Units';
-        $units = $this->unitModel->orderBy('id', 'DESC')->findAll();
+        $showDeleted = $this->request->getGet('show_deleted') == '1';
+        $units = $showDeleted
+            ? $this->unitModel->onlyDeleted()->orderBy('id', 'DESC')->findAll()
+            : $this->unitModel->orderBy('id', 'DESC')->findAll();
         $unit_conversions = $this->unitConversionModel->select('unit_conversions.*')
-        ->orderBy('id', 'DESC')
-        ->findAll();
+            ->orderBy('id', 'DESC')
+            ->findAll();
 
-        return view('dashboards/units', compact('title', 'units', 'unit_conversions'));
+        return view('dashboards/units', compact('title', 'units', 'unit_conversions', 'showDeleted'));
     }
 
     public function unitConversions($id)
@@ -758,13 +766,16 @@ class Dashboard extends BaseController
     public function schedules()
     {
         $title = '- Schedule';
-        $list_month = ["JANUARI",'FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMMBER'];
+        $list_month = ["JANUARI",'FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
         $month_year = $this->request->getGet('month_year') ?? date("Y-m");
 
         // ----
-        $transaction_details = $this->transactionDetailModel->select('transaction_details.*, transaction_details.product_id as transaction_details_product_id, transactions.*, subcons.*')
+        $transaction_details = $this->transactionDetailModel
+            ->select('transaction_details.*, transaction_details.product_id as transaction_details_product_id, transactions.*, subcons.id as subcon_id, subcons.name as subcon_name, mpd.main_product_id as main_product_id')
             ->join('transactions', 'transaction_details.transaction_id = transactions.id')
-            ->join('subcons', 'subcons.id = transactions.subcon_id', 'left');
+            ->join('subcons', 'subcons.id = transactions.subcon_id', 'left')
+            ->join('main_product_details mpd', 'mpd.id = transaction_details.product_id', 'left')
+            ->where('transactions.deleted_at IS NULL', null, false);
 
         $subconId = $this->request->getGet('subcon_id') ?? null;
         if ($subconId) {
@@ -795,26 +806,78 @@ class Dashboard extends BaseController
         $transaction_details = $transaction_details->orderBy('transaction_details.id', 'DESC')->findAll();
         $subcons = $this->subconModel->findAll();
 
-        // ----
-        $products = $this->mainProductModel
-        ->select('main_products.*')
-        ->join('transaction_details', 'transaction_details.product_id = main_products.id','left')
-        ->groupBy('main_products.id')
-        ->orderBy('main_products.id', 'DESC')
-        ->findAll();
+        // Kelompokkan transaction_details per (subcon_id, product_code) untuk ditampilkan per baris
+        $schedule_rows = [];
+        foreach ($transaction_details as $detail) {
+            $key = ($detail['subcon_id'] ?? 0) . '__' . $detail['product_code'];
+            if (!isset($schedule_rows[$key])) {
+                $schedule_rows[$key] = [
+                    'subcon_id'       => $detail['subcon_id'],
+                    'subcon_name'     => $detail['subcon_name'],
+                    'product_code'    => $detail['product_code'],
+                    'product_name'    => $detail['product_name'],
+                    'main_product_id' => $detail['main_product_id'],
+                    'qty'             => 0,
+                    'total'           => 0,
+                    'balance'         => 0,
+                    'days'            => array_fill(0, 31, 0),
+                ];
+            }
+            $schedule_rows[$key]['qty']     += $detail['qty'];
+            $schedule_rows[$key]['total']   += $detail['total'];
+            $schedule_rows[$key]['balance'] += $detail['balance'];
+            $parts = explode('--', $detail['detail'] ?? '');
+            for ($i = 0; $i <= 30; $i++) {
+                $schedule_rows[$key]['days'][$i] += isset($parts[$i]) ? (int)$parts[$i] : 0;
+            }
+        }
 
+        // Total barang sudah DITERIMA (delivery status 'confirm') per (subcon_id, main_product_id).
+        $received = [];
 
-        return view('dashboards/schedules', compact('title', 'transaction_details','products','subcons'));
+        $fgBuilder = $this->db->table('delivery_product_details dpd')
+            ->select('t.subcon_id AS subcon_id, mpd.main_product_id AS pid, SUM(dpd.qty_received) AS total', false)
+            ->join('delivery_products dp', 'dp.id = dpd.delivery_product_id', 'inner')
+            ->join('main_product_details mpd', 'mpd.id = dpd.product_id', 'left')
+            ->join('transactions t', 't.id = dpd.transaction_id', 'left')
+            ->where('dp.status', 'confirm')
+            ->groupBy('t.subcon_id, mpd.main_product_id');
+
+        $matBuilder = $this->db->table('delivery_material_details dmd')
+            ->select('t.subcon_id AS subcon_id, mpd.main_product_id AS pid, SUM(dmd.qty_received) AS total', false)
+            ->join('delivery_materials dm', 'dm.id = dmd.delivery_material_id', 'inner')
+            ->join('main_product_details mpd', 'mpd.id = dmd.material_id', 'left')
+            ->join('transactions t', 't.id = dmd.transaction_id', 'left')
+            ->where('dm.status', 'confirm')
+            ->groupBy('t.subcon_id, mpd.main_product_id');
+
+        if ($subconId) {
+            $fgBuilder->where('t.subcon_id', $subconId);
+            $matBuilder->where('t.subcon_id', $subconId);
+        }
+        if (session()->get('role') == 'penjahit' && !empty($data_filter)) {
+            $fgBuilder->whereIn('t.subcon_id', $data_filter);
+            $matBuilder->whereIn('t.subcon_id', $data_filter);
+        }
+
+        foreach (array_merge($fgBuilder->get()->getResultArray(), $matBuilder->get()->getResultArray()) as $r) {
+            if ($r['pid'] === null) { continue; }
+            $rkey = ($r['subcon_id'] ?? 0) . '_' . (int) $r['pid'];
+            $received[$rkey] = ($received[$rkey] ?? 0) + (float) $r['total'];
+        }
+
+        return view('dashboards/schedules', compact('title', 'transaction_details', 'schedule_rows', 'subcons', 'received'));
     }
 
     public function subcons()
     {
         $title = '- Subcons';
-        $subcons = $this->subconModel->select('subcons.*')
-        ->orderBy('id', 'DESC')
-        ->findAll();
-        
-        return view('dashboards/subcons', compact('title', 'subcons'));
+        $showDeleted = $this->request->getGet('show_deleted') == '1';
+        $subcons = $showDeleted
+            ? $this->subconModel->select('subcons.*')->onlyDeleted()->orderBy('id', 'DESC')->findAll()
+            : $this->subconModel->select('subcons.*')->orderBy('id', 'DESC')->findAll();
+
+        return view('dashboards/subcons', compact('title', 'subcons', 'showDeleted'));
     }
 
     public function subconUsers($code)
@@ -896,7 +959,7 @@ class Dashboard extends BaseController
         $services = $this->serviceModel->select('services.*, sc.name as subcon_name')
                                     ->join('subcons sc', 'sc.id = services.subcon_id', 'left');
         if ($subconId) {
-            $services = $services->where('sc. id',$subconId);
+            $services = $services->where('sc.id',$subconId);
         }
         $services = $services->orderBy('id', 'DESC')->findAll();
         $subcons = $this->subconModel->findAll();
@@ -1071,14 +1134,14 @@ class Dashboard extends BaseController
             ->orderBy('id', 'DESC')
             ->findAll();
         $main_product_material = $this->mainProductModel
-            ->where('category','Material')
+            ->whereIn('category', ['Material', 'Others Material'])
             // ->where('status','Active')
             ->orderBy('id', 'DESC')
             ->findAll();
         $units = $this->unitModel
             ->orderBy('id', 'DESC')
             ->findAll();
-    
+
         return view('dashboards/main_bom', compact('title', 'main_boms', 'subcons', 'main_product_fg', 'main_product_material', 'units'));
     }
 
@@ -1090,7 +1153,7 @@ class Dashboard extends BaseController
         
         $title = '- Main Bom Detail';
         $allData = $this->mainBomDetailModel
-            ->select('main_bom_details.*, main_products.code as main_product_code,, main_products.name as main_product_name, main_boms.code as main_bom_code, units.name as unit_name')
+            ->select('main_bom_details.*, main_products.code as main_product_code, main_products.name as main_product_name, main_boms.code as main_bom_code, units.name as unit_name')
             ->join('main_products', 'main_products.id = main_bom_details.main_product_id', 'left')
             ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id', 'left')
             ->join('units', 'units.id = main_bom_details.unit_id', 'left')
@@ -1111,7 +1174,7 @@ class Dashboard extends BaseController
         // echo json_encode($main_bom_details);die;
 
         $main_product_material = $this->mainProductModel
-            ->where('category','Material')
+            ->whereIn('category', ['Material', 'Others Material'])
             // ->where('status','Active')
             ->orderBy('id', 'DESC')
             ->findAll();
@@ -1147,7 +1210,7 @@ class Dashboard extends BaseController
         $main_pricelists = $allData;
 
         $main_products = $this->mainProductModel
-            ->whereIn('category',['FG','Material'])
+            ->whereIn('category',['FG','Material','Others Material'])
             ->orderBy('id', 'DESC')
             ->findAll();
         $subcons = $this->subconModel
@@ -1163,7 +1226,7 @@ class Dashboard extends BaseController
         
         $title = '- Main Pricelist Detail';
         $allData = $this->mainPricelistDetailModel
-            ->select('main_pricelist_details.*, main_products.code as main_product_code,, main_products.name as main_product_name, main_pricelists.number as main_pricelist_number')
+            ->select('main_pricelist_details.*, main_products.code as main_product_code, main_products.name as main_product_name, main_pricelists.number as main_pricelist_number')
             ->join('main_products', 'main_products.id = main_pricelist_details.main_product_id', 'left')
             ->join('main_pricelists', 'main_pricelists.id = main_pricelist_details.main_pricelist_id', 'left')
             ->where('main_pricelist_details.main_pricelist_id', $id);
@@ -1176,7 +1239,7 @@ class Dashboard extends BaseController
         $main_pricelist_details = $allData;
 
         $main_products = $this->mainProductModel
-            ->whereIn('category',['FG','Material'])
+            ->whereIn('category',['FG','Material','Others Material'])
             ->orderBy('id', 'DESC')
             ->findAll();
         $main_pricelists = $this->mainPricelistModel
@@ -1222,7 +1285,7 @@ class Dashboard extends BaseController
         
         $title = '- Main Pricelist Service Detail';
         $allData = $this->mainPricelistServiceDetailModel
-            ->select('main_pricelist_service_details.*, main_products.code as main_product_code,, main_products.name as main_product_name, main_pricelist_services.number as main_pricelist_number')
+            ->select('main_pricelist_service_details.*, main_products.code as main_product_code, main_products.name as main_product_name, main_pricelist_services.number as main_pricelist_number')
             ->join('main_products', 'main_products.id = main_pricelist_service_details.main_product_id', 'left')
             ->join('main_pricelist_services', 'main_pricelist_services.id = main_pricelist_service_details.main_pricelist_id', 'left')
             ->where('main_pricelist_service_details.main_pricelist_id', $id);
@@ -1317,7 +1380,7 @@ class Dashboard extends BaseController
             ->join('units', 'units.id = materials.unit_id', 'left')
             ->join('subcons sc', 'sc.id = materials.subcon_id', 'left');
         if ($subconId) {
-            $materials = $materials->where('sc. id',$subconId);
+            $materials = $materials->where('sc.id',$subconId);
         }
         $materials = $materials->orderBy('id', 'DESC')->findAll();
 
@@ -1437,11 +1500,12 @@ class Dashboard extends BaseController
     public function machine()
     {
         $title = '- Machines';
-        $machine = $this->machineModel->select('machines.*')
-        ->orderBy('id', 'DESC')
-        ->findAll();
-        
-        return view('dashboards/machine', compact('title', 'machine'));
+        $showDeleted = $this->request->getGet('show_deleted') == '1';
+        $machine = $showDeleted
+            ? $this->machineModel->select('machines.*')->onlyDeleted()->orderBy('id', 'DESC')->findAll()
+            : $this->machineModel->select('machines.*')->orderBy('id', 'DESC')->findAll();
+
+        return view('dashboards/machine', compact('title', 'machine', 'showDeleted'));
     }
 
     public function checkups()
@@ -1500,14 +1564,18 @@ class Dashboard extends BaseController
         $machine = $this->machineModel->select('machines.*')
         ->orderBy('id', 'DESC')->get()->getResultArray();
 
-        $transaction = $this->transactionModel
+        $transactionQuery = $this->transactionModel
         ->select("transactions.*, COALESCE(string_agg(transaction_details.product_id::text, ','), '') AS product")
         ->join('transaction_details', 'transaction_details.transaction_id = transactions.id', 'left')
-        ->where('transactions.status_sj',3)
+        ->where('transactions.status_sj', 3)
         ->groupBy('transactions.id')
-        ->orderBy('transactions.id', 'DESC')
-        ->get()
-        ->getResultArray();
+        ->orderBy('transactions.id', 'DESC');
+
+        if (session()->get('main') == 0) {
+            $transactionQuery->where('transactions.subcon_id', session()->get('subcon_id'));
+        }
+
+        $transaction = $transactionQuery->get()->getResultArray();
 
         $product = $this->mainProductModel
         ->select("
@@ -1539,10 +1607,11 @@ class Dashboard extends BaseController
     {
         $deliveryProductModel = $this->deliveryProductModel;
         $transactionModel = $this->transactionModel;
-        
+
         $filters = [
-            'status' => $this->request->getGet('status'),
-            'search' => $this->request->getGet('search')
+            'status'         => $this->request->getGet('status'),
+            'search'         => $this->request->getGet('search'),
+            'transaction_id' => $this->request->getGet('transaction_id'),
         ];
 
         if ($this->request->getGet('date_to') != null) {
@@ -1552,28 +1621,27 @@ class Dashboard extends BaseController
         if ($this->request->getGet('date_from') != null) {
             $filters['date_from'] = $this->request->getGet('date_from');
         }
-        
+
         $builder = $deliveryProductModel->orderBy('id', 'DESC')->getList($filters);
         $deliveryProducts = $builder->findAll();
-        
-        $transactions = $transactionModel
-            ->select('id, code, date,created_at')
-            ->where('transactions.status_sj',2);
+
+        $txQuery = $transactionModel
+            ->select('id, code, date, created_at')
+            ->whereIn('transactions.status_sj', [0, 1, 3]);
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');
-            // echo $subconId;die;
-            $transactions = $transactions->where('subcon_id', $subconId);
+            $txQuery = $txQuery->where('subcon_id', $subconId);
         }
-        $transactions = $transactions->orderBy('id', 'DESC')
-            ->findAll();
-        
+        $transactions = $txQuery->orderBy('id', 'DESC')->findAll();
+
         $data = [
-            'title' => 'Delivery Products',
+            'title'           => 'Delivery Products',
             'deliveryProducts' => $deliveryProducts,
-            'transactions' => $transactions,
-            'filters' => $filters
+            'transactions'    => $transactions,
+            'allTransactions' => $transactions,
+            'filters'         => $filters,
         ];
-        
+
         return view('dashboards/delivery_products', $data);
     }
     
@@ -1581,10 +1649,11 @@ class Dashboard extends BaseController
     {
         $deliveryMaterialModel = $this->deliveryMaterialModel;
         $transactionModel = $this->transactionModel;
-        
+
         $filters = [
-            'status' => $this->request->getGet('status'),
-            'search' => $this->request->getGet('search')
+            'status'         => $this->request->getGet('status'),
+            'search'         => $this->request->getGet('search'),
+            'transaction_id' => $this->request->getGet('transaction_id'),
         ];
 
         if ($this->request->getGet('date_to') != null) {
@@ -1594,27 +1663,54 @@ class Dashboard extends BaseController
         if ($this->request->getGet('date_from') != null) {
             $filters['date_from'] = $this->request->getGet('date_from');
         }
-        
+
         $builder = $deliveryMaterialModel->orderBy('id', 'DESC')->getList($filters);
         $deliveryMaterials = $builder->findAll();
-        
+
+        // Transactions for Create dropdown — only those NOT yet fully received
         $transactions = $transactionModel
-            ->select('id, code, date,created_at')
-            ->where('transactions.status_sj',2);
+            ->select('id, code, date, created_at')
+            ->where('transactions.status_sj', 3)
+            ->where('transactions.transaction_material', 1)
+            ->where("transactions.id IN (
+                SELECT DISTINCT mo.purchase_order_id
+                FROM material_orders mo
+                JOIN material_order_details mod ON mod.material_order_id = mo.id
+                WHERE COALESCE(
+                    (SELECT SUM(dmd.qty_received)
+                     FROM delivery_material_details dmd
+                     JOIN delivery_materials dm ON dm.id = dmd.delivery_material_id
+                     WHERE dmd.material_id = mod.material_id
+                       AND dmd.transaction_id = mo.purchase_order_id
+                       AND dm.status = 'confirm'),
+                    0
+                ) < mod.quantity_ordered
+            )", null, false);
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');
-            $transactions = $transactions->where('subcon_id', $subconId);
+            $transactions = $transactions->where('transactions.subcon_id', $subconId);
         }
-        $transactions = $transactions->orderBy('id', 'DESC')
-            ->findAll();
-        
+        $transactions = $transactions->orderBy('id', 'DESC')->findAll();
+
+        // All completed material transactions for list filter (no quota filter)
+        $allMaterialTransactionsQuery = $transactionModel
+            ->select('id, code')
+            ->where('status_sj', 3)
+            ->where('transaction_material', 1);
+        if (session()->get('main') == 0) {
+            $subconId = session()->get('subcon_id');
+            $allMaterialTransactionsQuery = $allMaterialTransactionsQuery->where('subcon_id', $subconId);
+        }
+        $allMaterialTransactions = $allMaterialTransactionsQuery->orderBy('id', 'DESC')->findAll();
+
         $data = [
-            'title' => 'Delivery Materials',
-            'deliveryMaterials' => $deliveryMaterials,
-            'transactions' => $transactions,
-            'filters' => $filters
+            'title'                   => 'Delivery Materials',
+            'deliveryMaterials'       => $deliveryMaterials,
+            'transactions'            => $transactions,
+            'allMaterialTransactions' => $allMaterialTransactions,
+            'filters'                 => $filters,
         ];
-        
+
         return view('dashboards/delivery_materials', $data);
     }
 

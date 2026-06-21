@@ -10,7 +10,7 @@ class Transactions extends Model
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
+    protected $useSoftDeletes   = true;
     protected $protectFields    = true;
     protected $allowedFields    = [
         'code',
@@ -26,6 +26,7 @@ class Transactions extends Model
         'updated_by',
         'vendor',
         'subcon_id',
+        'main_subcon_id',
         'generate_po_material_subcon_by',
         'confirm_po_material_subcon_by',
         'confirm_po_material_irc_by',
@@ -34,7 +35,8 @@ class Transactions extends Model
         'confirm_po_material_subcon_at',
         'confirm_po_material_irc_at',
         'finished_irc_at',
-        'transaction_material'
+        'transaction_material',
+        'deleted_at',
     ];
 
     // Dates
@@ -118,20 +120,49 @@ class Transactions extends Model
 
             $boms = [];
             if ($product) {
+                $subconId = (int) $data['subcon_id'];
+                // Subquery harga material — mencegah duplikat baris akibat JOIN ke
+                // main_pricelist_details yang bisa menghasilkan N baris per BOM detail.
+                $bomPriceSubquery = "(SELECT prd.total_price
+                    FROM main_pricelists pr
+                    JOIN main_pricelist_details prd
+                        ON prd.main_pricelist_id = pr.id
+                       AND prd.main_product_id   = main_bom_details.main_product_id
+                       AND prd.status = 1
+                    WHERE pr.status = 1
+                      AND pr.subcon_id = $subconId
+                      AND '$today' BETWEEN pr.start_date AND pr.end_date
+                    ORDER BY pr.end_date ASC
+                    LIMIT 1)";
+                $bomPriceCodeSubquery = "(SELECT pr.number
+                    FROM main_pricelists pr
+                    JOIN main_pricelist_details prd
+                        ON prd.main_pricelist_id = pr.id
+                       AND prd.main_product_id   = main_bom_details.main_product_id
+                       AND prd.status = 1
+                    WHERE pr.status = 1
+                      AND pr.subcon_id = $subconId
+                      AND '$today' BETWEEN pr.start_date AND pr.end_date
+                    ORDER BY pr.end_date ASC
+                    LIMIT 1)";
+
                 $boms = $this->db->table('main_bom_details')
                     ->select("
                         main_bom_details.*,
+                        main_bom_details.id as bom_detail_id,
                         main_product_details.id,
                         main_product_details.id as main_product_details_id,
                         main_product_details.id as material_id,
                         main_products.name as material_name,
                         main_products.code as material_code,
+                        main_products.category as material_category,
                         units.name as unit_name,
                         units.id as unit_id,
+                        bom_units.name as bom_unit_name,
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
-                        COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
+                        COALESCE(material_transactions.price, $bomPriceSubquery, 0) as grand_total_price_per_pcs,
                         COALESCE(main_bom_details.quantity, 0) AS material_quantity,
-                        main_pricelists.number as pricelists_code,
+                        $bomPriceCodeSubquery as pricelists_code,
                         main_product_details.quantity as materials_quantity,
                         material_transactions.price2,
                         mp2.code as product_code,
@@ -141,16 +172,15 @@ class Transactions extends Model
                         uc1.unit_id2 as uc_unit_id2,
                         uc2.ratio as uc_ratio,
                         uc2.ratio2 as uc_ratio2
-                    ")
+                    ", false)
                     ->join('main_boms', 'main_boms.id = main_bom_details.main_bom_id','left')
-                    ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id and main_product_details.subcon_id = '.$data['subcon_id'], 'left')
+                    ->join('main_product_details', 'main_product_details.main_product_id = main_bom_details.main_product_id and main_product_details.subcon_id = '.$subconId, 'left')
                     ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                     ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = main_products.unit_id', 'left')
+                    ->join('units bom_units', 'bom_units.id = main_bom_details.unit_id', 'left')
                     ->join('unit_conversions uc1', 'uc1.unit_id = main_bom_details.unit_id and uc1.unit_id2 = main_products.unit_id', 'left')
                     ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
-                    ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_bom_details.main_product_id", 'left')
-                    ->join('main_pricelists', "main_pricelists.id = main_pricelist_details.main_pricelist_id AND main_pricelists.subcon_id = ".(int) $data['subcon_id']." AND '$today' BETWEEN main_pricelists.start_date AND main_pricelists.end_date", 'left')
                     ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id','left')
                     ->join('main_products mp2', 'mp2.id = mpd2.main_product_id','left')
                     ->where('main_boms.id', (int) ($value['fix_main_bom_id'] ?? 0))
@@ -159,13 +189,31 @@ class Transactions extends Model
                     ->get()
                     ->getResultArray();
 
-                    $no_get = '';
+                    // Buang FG (hanya material yang boleh jadi komponen BOM) + dedup berdasarkan
+                    // main_bom_details.id (alias bom_detail_id, karena kolom `id` di-overwrite oleh
+                    // main_product_details.id pada SELECT di atas).
+                    $seen_bom_ids = [];
                     foreach ($boms as $i_bom => $value_bom) {
-                        if($value_bom['material_code'] == $no_get){
+                        // Normalisasi kategori: case-insensitive + trim supaya 'fg', ' FG ',
+                        // atau 'Finished Goods' tetap terbuang. Hanya material yang boleh jadi komponen BOM.
+                        $category = strtoupper(trim((string) ($value_bom['material_category'] ?? '')));
+                        if ($category === 'FG' || $category === 'FINISHED GOODS') {
                             unset($boms[$i_bom]);
+                            continue;
                         }
-                        $no_get = $value_bom['material_code'];
+                        // Guard: baris tanpa main_product_details (material_id kosong) tak bisa diorder —
+                        // join material gagal untuk subcon ini, jangan diloloskan sebagai material valid.
+                        if (empty($value_bom['material_id'])) {
+                            unset($boms[$i_bom]);
+                            continue;
+                        }
+                        if (in_array($value_bom['bom_detail_id'], $seen_bom_ids, true)) {
+                            unset($boms[$i_bom]);
+                        } else {
+                            $seen_bom_ids[] = $value_bom['bom_detail_id'];
+                        }
                     }
+                    $boms = array_values($boms);
             }
             $data['details'][$no]['boms'] = $boms;
             $data['details'][$no]['product'] = $product;
@@ -231,6 +279,7 @@ class Transactions extends Model
                         main_products.code as material_code,
                         units.name as unit_name,
                         units.id as unit_id,
+                        bom_units.name as bom_unit_name,
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                         COALESCE(main_bom_details.quantity, 0) AS material_quantity,
@@ -256,6 +305,7 @@ class Transactions extends Model
                     ->join('main_products', 'main_products.id = main_product_details.main_product_id','left')
                     ->join('material_transactions', 'main_product_details.id = material_transactions.material_id AND material_transactions.transaction_id = '.$id,'left')
                     ->join('units', 'units.id = main_products.unit_id', 'left')
+                    ->join('units bom_units', 'bom_units.id = main_bom_details.unit_id', 'left')
                     ->join('unit_conversions uc1', 'uc1.unit_id = main_bom_details.unit_id and uc1.unit_id2 = main_products.unit_id', 'left')
                     ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
                     ->join('main_pricelist_details', "main_pricelist_details.main_product_id = main_bom_details.main_product_id", 'left')
@@ -266,6 +316,7 @@ class Transactions extends Model
                     ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id','left')
                     ->join('main_products mp2', 'mp2.id = mpd2.main_product_id','left')
                     ->where('main_boms.id', (int) ($value['fix_main_bom_id'] ?? 0))
+                    ->where('main_bom_details.status', '1')
                     ->orderBy('main_bom_details.id', 'ASC')
                     ->get()
                     ->getResultArray();
@@ -282,8 +333,10 @@ class Transactions extends Model
                     }
 
                     // Subcon MAIN (PT IRC) → kebutuhan stok delivery material diambil dari sini.
-                    $mainSubconRow = $this->db->table('subcons')->where('main', 1)->get()->getFirstRow('array');
-                    $mainSubconId  = $mainSubconRow ? (int) $mainSubconRow['id'] : 0;
+                    // Pakai SubconModel::getMain() agar definisi "subcon utama" konsisten
+                    // di seluruh sistem (menghormati soft delete, sama seperti PDF & delivery).
+                    $mainSubcon    = (new \App\Models\SubconModel())->getMain();
+                    $mainSubconId  = $mainSubcon ? (int) $mainSubcon['id'] : 0;
 
                     foreach ($boms as $no_d => $value_d) {
                         // Ambil SEMUA delivery (pending + confirm) untuk material ini.
@@ -293,6 +346,7 @@ class Transactions extends Model
                             ->select('delivery_material_details.*, delivery_materials.status')
                             ->join('delivery_materials', 'delivery_material_details.delivery_material_id = delivery_materials.id', 'inner')
                             ->where('delivery_material_details.material_id', (int) $value_d['main_product_details_id'])
+                            ->where('delivery_material_details.transaction_id', $id)
                             ->whereIn('delivery_materials.status', ['pending', 'confirm'])
                             ->get()->getResultArray();
 
@@ -301,6 +355,8 @@ class Transactions extends Model
                             if (($value_g['status'] ?? '') === 'confirm') {
                                 $delivered_qty += (float) ($value_g['qty_received'] ?? 0);
                             } else {
+                                // qty di delivery_material_details disimpan dalam base unit (quantity_ordered).
+                                // Tidak perlu konversi — langsung tambahkan.
                                 $delivered_qty += (float) ($value_g['qty'] ?? 0);
                             }
                         }

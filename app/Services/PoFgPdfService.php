@@ -37,7 +37,7 @@ final class PoFgPdfService
         return is_file($this->pathFor($transactionId));
     }
 
-    /** Idempotent. Returns absolute path. Does not overwrite if file exists. */
+    /** Generate once, never overwrite — PDF is a permanent snapshot. Returns absolute path. */
     public function saveToFile(int $transactionId): string
     {
         $path = $this->pathFor($transactionId);
@@ -59,7 +59,7 @@ final class PoFgPdfService
     {
         $transaction    = $this->transactionModel->getWithDetails($transactionId);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($transactionId);
-        $irc            = $this->subconModel->where('main', 1)->first();
+        $irc            = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
 
         $globalStock = [];
         foreach ($transaction['details'] as $detail) {
@@ -104,11 +104,8 @@ final class PoFgPdfService
         $transactionNo = $pdfCtrl->getNumber($transactionId, 'created_at');
 
         $html = view('pdf/po_fg', [
-            'company_name'    => 'PT Subcon',
-            'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat'        => $transaction['code'],
             'tanggal'         => $transaction['date'],
-            'pengirim_name'   => 'Subcon',
             'penerima_name'   => $transaction['vendor'],
             'transaction'     => $transaction,
             'items'           => $materialOrders,

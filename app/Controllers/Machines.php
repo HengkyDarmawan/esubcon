@@ -81,21 +81,48 @@ class Machines extends BaseController
    
     public function delete($id)
     {
-        $subcon = $this->machineModel->find($id);
-        if (!$subcon) {
+        $machine = $this->machineModel->find($id);
+        if (!$machine) {
             return redirect()->to('/dashboard/machine')->with('error', 'Machine not found!');
         }
-        
-        $data_del1 = $this->checkupModel->where('machine_id',$id)->get()->getRowArray();
-        if ($data_del1) {
-            return redirect()->back()->with('error', 'Data in Use');
-        }
-       
+
         if ($this->machineModel->delete($id)) {
-            addLogHistory(session()->get('user_id'), 'DELETE', 'machines');
-            return redirect()->to('/dashboard/machine')->with('success', 'Machine deleted successfully!');
+            addLogHistory(session()->get('user_id'), 'SOFT_DELETE', 'machines');
+            return redirect()->to('/dashboard/machine')->with('success', 'Machine berhasil dinonaktifkan!');
         } else {
-            return redirect()->to('/dashboard/machine')->with('error', 'Failed to delete machine!');
+            return redirect()->to('/dashboard/machine')->with('error', 'Gagal menonaktifkan machine!');
         }
+    }
+
+    public function destroy($id)
+    {
+        $machine = $this->machineModel->withDeleted()->find($id);
+        if (!$machine) {
+            return redirect()->to('/dashboard/machine')->with('error', 'Machine not found!');
+        }
+
+        $data_del1 = $this->checkupModel->where('machine_id', $id)->get()->getRowArray();
+        if ($data_del1) {
+            return redirect()->back()->with('error', 'Tidak bisa hapus permanen! Machine masih dipakai di data checkup!');
+        }
+
+        if ($this->machineModel->delete($id, true)) {
+            addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'machines');
+            return redirect()->to('/dashboard/machine')->with('success', 'Machine berhasil dihapus permanen!');
+        } else {
+            return redirect()->to('/dashboard/machine')->with('error', 'Gagal menghapus machine!');
+        }
+    }
+
+    public function restore($id)
+    {
+        $machine = $this->machineModel->withDeleted()->find($id);
+        if (!$machine) {
+            return redirect()->to('/dashboard/machine')->with('error', 'Machine not found!');
+        }
+
+        $this->machineModel->update($id, ['deleted_at' => null]);
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'machines');
+        return redirect()->to('/dashboard/machine')->with('success', 'Machine berhasil dipulihkan!');
     }
 }

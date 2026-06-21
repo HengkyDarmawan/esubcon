@@ -82,8 +82,8 @@
             <td><?= esc($row['order_number'] ?? '-') ?></td>
             <td><?= esc($row['material_name'] ?? '-') ?></td>
             <td><?= esc($row['material_code'] ?? '-') ?></td>
-            <td><?= esc($row['quantity_ordered'] ?? '-') ?></td>
-            <td><?= esc($row['unit_name'] ?? '-') ?></td>
+            <td><?= !empty($row['unit2']) ? esc(number_format((float)($row['quantity_ordered2'] ?? 0), 2)) : esc(number_format((float)($row['quantity_ordered'] ?? 0), 2)) ?></td>
+            <td><?= !empty($row['unit2']) ? esc($row['unit2']) : esc($row['unit1'] ?? $row['unit_name'] ?? '-') ?></td>
             <td><?= esc($row['notes'] ?? '-') ?></td>
           </tr>
         <?php endforeach; ?>

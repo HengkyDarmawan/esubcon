@@ -65,10 +65,6 @@ class DeliveryProduct extends BaseController
         throw new \Exception("Konversi unit tidak ditemukan ($fromUnitId → $toUnitId)");
     }
 
-    /**
-     * Konversi delivery qty (display/target unit) → satuan gudang (main_products.unit_id).
-     * Untuk produk, biasanya display unit = warehouse unit (rasio 1:1).
-     */
     private function deliveryQtyToWarehouse(array $detail, int $warehouseUnitId): float
     {
         $qty = (float) $detail['qty'];
@@ -81,7 +77,6 @@ class DeliveryProduct extends BaseController
             );
         }
 
-        // Tidak ada clone → qty sudah dalam satuan gudang.
         return $qty;
     }
 
@@ -124,10 +119,7 @@ class DeliveryProduct extends BaseController
         if (!$row) {
             throw new \Exception("Stok subcon (id=$detailId) tidak ditemukan");
         }
-        $newQty = (float) $row['quantity'] + $delta;
-        if ($newQty < 0) {
-            $newQty = 0;
-        }
+        $newQty = max((float) $row['quantity'] + $delta, 0);
         $db->table('main_product_details')
             ->where('id', $detailId)
             ->update([
@@ -136,20 +128,27 @@ class DeliveryProduct extends BaseController
             ]);
     }
 
+    /** Resolve penjahit subcon_id for a detail's transaction_id, with caching. */
+    private function resolveSubconId(int $txId, array &$cache): int
+    {
+        if (!isset($cache[$txId])) {
+            $tx = $this->transactionModel->find($txId);
+            $cache[$txId] = $tx ? (int) $tx['subcon_id'] : 0;
+        }
+        return $cache[$txId];
+    }
+
     public function create()
     {
-        $validation = \Config\Services::validation();
-
         $rules = [
-            'date'           => 'required|valid_date',
-            'transaction_id' => 'required|integer',
-            'details'        => 'required',
+            'date'    => 'required|valid_date',
+            'details' => 'required',
         ];
 
         if (!$this->validate($rules)) {
             return redirect()->back()
                 ->withInput()
-                ->with('errors', $validation->getErrors())
+                ->with('errors', $this->validator->getErrors())
                 ->with('error', 'Validation failed');
         }
 
@@ -157,38 +156,46 @@ class DeliveryProduct extends BaseController
         $db->transStart();
 
         try {
-            $transactionId = (int) $this->request->getPost('transaction_id');
-
-            $transaction = $this->transactionModel->find($transactionId);
-            if (!$transaction) {
-                throw new \Exception('Transaction not found');
-            }
-
-            $penjahitSubconId = (int) $transaction['subcon_id'];
-            if ($penjahitSubconId <= 0) {
-                throw new \Exception('Subcon transaksi (penjahit) tidak valid.');
-            }
-
             $details = json_decode($this->request->getPost('details'), true);
             if (empty($details)) {
                 throw new \Exception('Details cannot be empty');
             }
 
+            // Collect unique transaction IDs from details
+            $txIds = array_values(array_unique(array_filter(array_map(
+                fn($d) => isset($d['transaction_id']) ? (int) $d['transaction_id'] : 0,
+                $details
+            ))));
+
+            if (empty($txIds)) {
+                throw new \Exception('Transaction ID is required in at least one detail');
+            }
+
+            $headerTxId = count($txIds) === 1 ? $txIds[0] : null;
+
             $deliveryId = $this->deliveryProductModel->insert([
                 'date'           => $this->request->getPost('date'),
-                'transaction_id' => $transactionId,
+                'transaction_id' => $headerTxId,
                 'status'         => 'pending',
             ]);
             if (!$deliveryId) {
                 throw new \Exception('Failed to create delivery product');
             }
 
-            // Akumulasi pengurangan per main_product_id untuk validasi stok.
-            $deductPerMainProduct = [];
+            $txSubconMap = [];
+            $deductMap   = []; // [$mainProductId][$subconId] => qty
 
             foreach ($details as $detail) {
-                if ((float) $detail['qty'] <= 0) {
-                    continue;
+                if ((float) $detail['qty'] <= 0) continue;
+
+                $detailTxId = (int) ($detail['transaction_id'] ?? 0);
+                if ($detailTxId <= 0) {
+                    throw new \Exception('Transaction ID is required for each detail');
+                }
+
+                $penjahitSubconId = $this->resolveSubconId($detailTxId, $txSubconMap);
+                if ($penjahitSubconId <= 0) {
+                    throw new \Exception("Subcon tidak ditemukan untuk transaksi $detailTxId");
                 }
 
                 $penjahitDetailId = (int) $detail['original_product_id'];
@@ -203,17 +210,15 @@ class DeliveryProduct extends BaseController
                     throw new \Exception("Produk (main_product_id=$mainProductId) tidak ditemukan");
                 }
                 $warehouseUnitId = (int) $product['unit_id'];
-
                 $qtyBase = $this->deliveryQtyToWarehouse($detail, $warehouseUnitId);
 
-                if (!isset($deductPerMainProduct[$mainProductId])) {
-                    $deductPerMainProduct[$mainProductId] = 0.0;
-                }
-                $deductPerMainProduct[$mainProductId] += $qtyBase;
+                $deductMap[$mainProductId][$penjahitSubconId] =
+                    ($deductMap[$mainProductId][$penjahitSubconId] ?? 0) + $qtyBase;
 
                 $this->deliveryProductDetailModel->insert([
                     'delivery_product_id' => $deliveryId,
                     'product_id'          => $penjahitDetailId,
+                    'transaction_id'      => $detailTxId,
                     'qty'                 => $qtyBase,
                     'qty_received'        => 0,
                     'price'               => 0,
@@ -221,37 +226,35 @@ class DeliveryProduct extends BaseController
                 ]);
             }
 
-            // Kurangi stok subcon TRANSACTION (penjahit). Direct DB query agar tidak
-            // terjebak state builder Model antar iterasi loop.
-            foreach ($deductPerMainProduct as $mainProductId => $qtyBase) {
-                if ($qtyBase <= 0) continue;
+            foreach ($deductMap as $mainProductId => $subconQtyMap) {
+                foreach ($subconQtyMap as $penjahitSubconId => $qtyBase) {
+                    if ($qtyBase <= 0) continue;
 
-                $penjahitStock = $db->table('main_product_details')
-                    ->where('main_product_id', $mainProductId)
-                    ->where('subcon_id', $penjahitSubconId)
-                    ->get()
-                    ->getRowArray();
+                    $penjahitStock = $db->table('main_product_details')
+                        ->where('main_product_id', $mainProductId)
+                        ->where('subcon_id', $penjahitSubconId)
+                        ->get()->getRowArray();
 
-                if (!$penjahitStock) {
-                    $product = $this->mainProductModel->find($mainProductId);
-                    throw new \Exception("Stok subcon penjahit untuk produk '{$product['name']}' belum ada.");
+                    if (!$penjahitStock) {
+                        $product = $this->mainProductModel->find($mainProductId);
+                        throw new \Exception("Stok subcon penjahit untuk produk '{$product['name']}' belum ada.");
+                    }
+                    if ((float) $penjahitStock['quantity'] < $qtyBase) {
+                        $product = $this->mainProductModel->find($mainProductId);
+                        throw new \Exception(
+                            "Stok subcon penjahit tidak cukup untuk produk '{$product['name']}'. "
+                            . "Tersedia: " . number_format((float) $penjahitStock['quantity'], 3) . ", "
+                            . "dibutuhkan: " . number_format($qtyBase, 3) . "."
+                        );
+                    }
+
+                    $db->table('main_product_details')
+                        ->where('id', (int) $penjahitStock['id'])
+                        ->update([
+                            'quantity'   => (float) $penjahitStock['quantity'] - $qtyBase,
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ]);
                 }
-                if ((float) $penjahitStock['quantity'] < $qtyBase) {
-                    $product = $this->mainProductModel->find($mainProductId);
-                    throw new \Exception(
-                        "Stok subcon penjahit tidak cukup untuk produk '{$product['name']}'. "
-                        . "Tersedia: " . number_format((float) $penjahitStock['quantity'], 3) . ", "
-                        . "dibutuhkan: " . number_format($qtyBase, 3) . "."
-                    );
-                }
-
-                $newQty = (float) $penjahitStock['quantity'] - $qtyBase;
-                $db->table('main_product_details')
-                    ->where('id', (int) $penjahitStock['id'])
-                    ->update([
-                        'quantity'   => $newQty,
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
             }
 
             $db->transComplete();
@@ -283,7 +286,6 @@ class DeliveryProduct extends BaseController
             return redirect()->back()->with('error', 'Cannot update confirmed delivery product');
         }
 
-        $validation = \Config\Services::validation();
         $rules = [
             'date'    => 'required|valid_date',
             'details' => 'required',
@@ -291,7 +293,7 @@ class DeliveryProduct extends BaseController
         if (!$this->validate($rules)) {
             return redirect()->back()
                 ->withInput()
-                ->with('errors', $validation->getErrors())
+                ->with('errors', $this->validator->getErrors())
                 ->with('error', 'Validation failed');
         }
 
@@ -299,18 +301,19 @@ class DeliveryProduct extends BaseController
         $db->transStart();
 
         try {
-            $transaction = $this->transactionModel->find($delivery['transaction_id']);
-            if (!$transaction) {
-                throw new \Exception('Transaction not found');
-            }
-            $penjahitSubconId = (int) $transaction['subcon_id'];
-
-            // Step 1: revert qty lama ke stok subcon TRANSACTION.
+            // Step 1: revert old details' qty back to each penjahit subcon
             $oldDetails = $this->deliveryProductDetailModel
                 ->where('delivery_product_id', $id)
                 ->findAll();
 
+            $txSubconMap = [];
             foreach ($oldDetails as $oldDetail) {
+                $detailTxId = (int) ($oldDetail['transaction_id'] ?? 0);
+                if ($detailTxId <= 0) continue;
+
+                $penjahitSubconId = $this->resolveSubconId($detailTxId, $txSubconMap);
+                if (!$penjahitSubconId) continue;
+
                 $penjahitRow = $this->mainProductDetailModel->find($oldDetail['product_id']);
                 if (!$penjahitRow) continue;
                 $mainProductId = (int) $penjahitRow['main_product_id'];
@@ -320,38 +323,50 @@ class DeliveryProduct extends BaseController
 
             $this->deliveryProductDetailModel->deleteByDeliveryId($id);
 
-            // Step 2: header update
-            $this->deliveryProductModel->update($id, [
-                'date' => $this->request->getPost('date'),
-            ]);
-
+            // Step 2: parse and insert new details
             $details = json_decode($this->request->getPost('details'), true);
             if (empty($details)) {
                 throw new \Exception('Details cannot be empty');
             }
 
-            $deductPerMainProduct = [];
+            $txIds = array_values(array_unique(array_filter(array_map(
+                fn($d) => isset($d['transaction_id']) ? (int) $d['transaction_id'] : 0,
+                $details
+            ))));
+            $headerTxId = count($txIds) === 1 ? $txIds[0] : null;
+
+            $this->deliveryProductModel->update($id, [
+                'date'           => $this->request->getPost('date'),
+                'transaction_id' => $headerTxId,
+            ]);
+
+            $txSubconMap = [];
+            $deductMap   = [];
 
             foreach ($details as $detail) {
-                if ((float) $detail['qty'] <= 0) {
-                    continue;
-                }
+                if ((float) $detail['qty'] <= 0) continue;
+
+                $detailTxId = (int) ($detail['transaction_id'] ?? 0);
+                if ($detailTxId <= 0) throw new \Exception('Transaction ID required in detail');
+
+                $penjahitSubconId = $this->resolveSubconId($detailTxId, $txSubconMap);
 
                 $penjahitDetailId = (int) $detail['original_product_id'];
                 $penjahitRow = $this->mainProductDetailModel->find($penjahitDetailId);
-                if (!$penjahitRow) {
-                    throw new \Exception("Baris produk (id=$penjahitDetailId) tidak ditemukan");
-                }
+                if (!$penjahitRow) throw new \Exception("Baris produk (id=$penjahitDetailId) tidak ditemukan");
+
                 $mainProductId   = (int) $penjahitRow['main_product_id'];
                 $product         = $this->mainProductModel->find($mainProductId);
                 $warehouseUnitId = (int) $product['unit_id'];
                 $qtyBase = $this->deliveryQtyToWarehouse($detail, $warehouseUnitId);
 
-                $deductPerMainProduct[$mainProductId] = ($deductPerMainProduct[$mainProductId] ?? 0) + $qtyBase;
+                $deductMap[$mainProductId][$penjahitSubconId] =
+                    ($deductMap[$mainProductId][$penjahitSubconId] ?? 0) + $qtyBase;
 
                 $this->deliveryProductDetailModel->insert([
                     'delivery_product_id' => $id,
                     'product_id'          => $penjahitDetailId,
+                    'transaction_id'      => $detailTxId,
                     'qty'                 => $qtyBase,
                     'qty_received'        => 0,
                     'price'               => 0,
@@ -359,28 +374,28 @@ class DeliveryProduct extends BaseController
                 ]);
             }
 
-            foreach ($deductPerMainProduct as $mainProductId => $qtyBase) {
-                if ($qtyBase <= 0) continue;
-                $penjahitStock = $db->table('main_product_details')
-                    ->where('main_product_id', $mainProductId)
-                    ->where('subcon_id', $penjahitSubconId)
-                    ->get()
-                    ->getRowArray();
-                if (!$penjahitStock) {
-                    $product = $this->mainProductModel->find($mainProductId);
-                    throw new \Exception("Stok subcon penjahit untuk produk '{$product['name']}' belum ada.");
+            foreach ($deductMap as $mainProductId => $subconQtyMap) {
+                foreach ($subconQtyMap as $penjahitSubconId => $qtyBase) {
+                    if ($qtyBase <= 0) continue;
+                    $penjahitStock = $db->table('main_product_details')
+                        ->where('main_product_id', $mainProductId)
+                        ->where('subcon_id', $penjahitSubconId)
+                        ->get()->getRowArray();
+                    if (!$penjahitStock) {
+                        $product = $this->mainProductModel->find($mainProductId);
+                        throw new \Exception("Stok subcon penjahit untuk produk '{$product['name']}' belum ada.");
+                    }
+                    if ((float) $penjahitStock['quantity'] < $qtyBase) {
+                        $product = $this->mainProductModel->find($mainProductId);
+                        throw new \Exception("Stok subcon penjahit tidak cukup untuk produk '{$product['name']}'.");
+                    }
+                    $db->table('main_product_details')
+                        ->where('id', (int) $penjahitStock['id'])
+                        ->update([
+                            'quantity'   => (float) $penjahitStock['quantity'] - $qtyBase,
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ]);
                 }
-                if ((float) $penjahitStock['quantity'] < $qtyBase) {
-                    $product = $this->mainProductModel->find($mainProductId);
-                    throw new \Exception("Stok subcon penjahit tidak cukup untuk produk '{$product['name']}'.");
-                }
-                $newQty = (float) $penjahitStock['quantity'] - $qtyBase;
-                $db->table('main_product_details')
-                    ->where('id', (int) $penjahitStock['id'])
-                    ->update([
-                        'quantity'   => $newQty,
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
             }
 
             $db->transComplete();
@@ -412,12 +427,6 @@ class DeliveryProduct extends BaseController
             return redirect()->back()->with('error', 'Cannot delete confirmed delivery product');
         }
 
-        $transaction = $this->transactionModel->find($delivery['transaction_id']);
-        if (!$transaction) {
-            return redirect()->back()->with('error', 'Transaction not found');
-        }
-        $penjahitSubconId = (int) $transaction['subcon_id'];
-
         $db = \Config\Database::connect();
         $db->transStart();
 
@@ -426,7 +435,14 @@ class DeliveryProduct extends BaseController
                 ->where('delivery_product_id', $id)
                 ->findAll();
 
+            $txSubconMap = [];
             foreach ($oldDetails as $oldDetail) {
+                $detailTxId = (int) ($oldDetail['transaction_id'] ?? 0);
+                if ($detailTxId <= 0) continue;
+
+                $penjahitSubconId = $this->resolveSubconId($detailTxId, $txSubconMap);
+                if (!$penjahitSubconId) continue;
+
                 $penjahitRow = $this->mainProductDetailModel->find($oldDetail['product_id']);
                 if (!$penjahitRow) continue;
                 $mainProductId = (int) $penjahitRow['main_product_id'];
@@ -471,36 +487,38 @@ class DeliveryProduct extends BaseController
             return redirect()->back()->with('error', 'Invalid received quantities data');
         }
 
-        $transaction = $this->transactionModel->find($delivery['transaction_id']);
-        if (!$transaction) {
-            return redirect()->back()->with('error', 'Transaction not found');
-        }
-        $penjahitSubconId = (int) $transaction['subcon_id'];
-
-        $mainSubcon = $this->subconModel->where('main', 1)->first();
+        $mainSubcon = $this->subconModel->getMain();
         if (!$mainSubcon) {
             return redirect()->back()->with('error', 'Subcon utama (PT IRC) belum diset.');
         }
 
-        // Map product_id (penjahit's main_product_details.id) → qty_received (display unit)
+        // Key per id baris delivery detail, bukan product_id: satu produk bisa
+        // muncul di >1 baris (mis. dari beberapa transaksi / clone) sehingga
+        // key product_id akan saling menimpa dan salah membandingkan qty.
         $receivedMap = [];
         foreach ($receivedDetails as $r) {
-            $receivedMap[(int) $r['product_id']] = (float) $r['qty_received'];
+            $receivedMap[(int) $r['detail_id']] = (float) $r['qty_received'];
         }
 
         $db = \Config\Database::connect();
         $db->transStart();
 
         try {
-            $this->deliveryProductModel->update($id, [
-                'status' => 'confirm',
-            ]);
-
+            // Status di-confirm di akhir (setelah detail diupdate) agar guard
+            // checkDeliveryStatus pada DeliveryProductDetailModel tidak menolak
+            // update qty_received karena induknya masih 'pending'.
             $deliveryDetails = $this->deliveryProductDetailModel
                 ->where('delivery_product_id', $id)
                 ->findAll();
 
+            $txSubconMap = [];
+
             foreach ($deliveryDetails as $detail) {
+                $detailTxId = (int) ($detail['transaction_id'] ?? 0);
+                $penjahitSubconId = $detailTxId > 0
+                    ? $this->resolveSubconId($detailTxId, $txSubconMap)
+                    : 0;
+
                 $penjahitDetailId = (int) $detail['product_id'];
                 $penjahitRow = $this->mainProductDetailModel->find($penjahitDetailId);
                 if (!$penjahitRow) {
@@ -508,14 +526,9 @@ class DeliveryProduct extends BaseController
                 }
                 $mainProductId   = (int) $penjahitRow['main_product_id'];
                 $product         = $this->mainProductModel->find($mainProductId);
-                $warehouseUnitId = (int) $product['unit_id'];
 
-                $qtyDeliveredBase = (float) $detail['qty']; // base unit
-                $qtyReceivedDisplay = $receivedMap[$penjahitDetailId] ?? 0;
-
-                // qty_received pakai unit gudang (untuk produk, biasanya tidak ada konversi).
-                // Konversi defensif: jika unit display berbeda, pakai unit_conversions.
-                $qtyReceivedBase = (float) $qtyReceivedDisplay; // produk: tanpa konversi
+                $qtyDeliveredBase   = (float) $detail['qty'];
+                $qtyReceivedBase    = (float) ($receivedMap[(int) $detail['id']] ?? 0);
 
                 if ($qtyReceivedBase > $qtyDeliveredBase + 1e-9) {
                     throw new \Exception(
@@ -527,17 +540,19 @@ class DeliveryProduct extends BaseController
                     'qty_received' => $qtyReceivedBase,
                 ]);
 
-                // 1) Tambah qty_received ke stok subcon MAIN (PT IRC)
+                // Add received qty to PT IRC's stock
                 $mainStock = $this->getOrCreateSubconStockRow($mainProductId, (int) $mainSubcon['id']);
                 $this->adjustStock((int) $mainStock['id'], $qtyReceivedBase);
 
-                // 2) Selisih (delivered - received) dikembalikan ke subcon TRANSACTION (penjahit)
+                // Return difference back to penjahit's stock
                 $diff = $qtyDeliveredBase - $qtyReceivedBase;
-                if ($diff > 0) {
+                if ($diff > 0 && $penjahitSubconId > 0) {
                     $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
                     $this->adjustStock((int) $penjahitStock['id'], $diff);
                 }
             }
+
+            $this->deliveryProductModel->update($id, ['status' => 'confirm']);
 
             $db->transComplete();
             if ($db->transStatus() === false) {
@@ -552,6 +567,92 @@ class DeliveryProduct extends BaseController
             $db->transRollback();
             log_message('error', '[DeliveryProduct::updateStatus] ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+        }
+    }
+
+    public function getMultiTransactionDetails()
+    {
+        $txIds = $this->request->getGet('transaction_ids') ?? [];
+
+        if (empty($txIds)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No transaction IDs provided']);
+        }
+
+        try {
+            $db     = \Config\Database::connect();
+            $result = [];
+
+            foreach ($txIds as $txId) {
+                $txId = (int) $txId;
+                if ($txId <= 0) continue;
+
+                $transaction = $db->table('transactions')->where('id', $txId)->get()->getRowArray();
+                if (!$transaction) continue;
+
+                $rawDetails = $db->query("
+                    SELECT td.id, td.qty,
+                           COALESCE(mpd.id,       mpd_fb.id)       AS product_id,
+                           COALESCE(mpd.id,       mpd_fb.id)       AS mpd_id,
+                           COALESCE(mpd.quantity, mpd_fb.quantity) AS products_quantity,
+                           COALESCE(mp.name,      mp_fb.name)      AS product_name,
+                           COALESCE(mp.code,      mp_fb.code)      AS product_code,
+                           COALESCE(u.name,       u_fb.name)       AS unit_name,
+                           COALESCE(u.id,         u_fb.id)         AS unit_id
+                    FROM transaction_details td
+                    JOIN transactions t ON t.id = td.transaction_id
+                    LEFT JOIN main_product_details mpd
+                        ON mpd.id = td.product_id AND COALESCE(td.product_id, 0) > 0
+                    LEFT JOIN main_products mp  ON mp.id  = mpd.main_product_id
+                    LEFT JOIN units u           ON u.id   = mp.unit_id
+                    LEFT JOIN main_products mp_fb
+                        ON mp_fb.code = td.code AND mpd.id IS NULL
+                    LEFT JOIN main_product_details mpd_fb
+                        ON mpd_fb.main_product_id = mp_fb.id
+                       AND mpd_fb.subcon_id = t.subcon_id AND mpd.id IS NULL
+                    LEFT JOIN units u_fb ON u_fb.id = mp_fb.unit_id AND mpd.id IS NULL
+                    WHERE td.transaction_id = ?
+                ", [$txId])->getResultArray();
+
+                $transaction['details'] = [];
+
+                foreach ($rawDetails as $det) {
+                    if (empty($det['mpd_id'])) continue;
+
+                    $delivered = (float) $db->query("
+                        SELECT COALESCE(SUM(dpd.qty_received), 0) AS total
+                        FROM delivery_product_details dpd
+                        JOIN delivery_products dp ON dp.id = dpd.delivery_product_id
+                        WHERE dpd.product_id = ? AND dpd.transaction_id = ? AND dp.status = 'confirm'
+                    ", [(int) $det['product_id'], $txId])->getRow()->total;
+
+                    $ordered = (float) ($det['qty'] ?? 0);
+                    if ($ordered <= 0) {
+                        $ordered = (float) ($det['products_quantity'] ?? 0);
+                    }
+
+                    $transaction['details'][] = [
+                        'id'            => $det['id'],
+                        'product_id'    => $det['product_id'],
+                        'qty'           => $det['qty'],
+                        'delivered_qty' => $delivered,
+                        'remaining_qty' => max($ordered - $delivered, 0),
+                        'product'       => [
+                            'code'              => $det['product_code'],
+                            'name'              => $det['product_name'],
+                            'unit_name'         => $det['unit_name'],
+                            'unit_id'           => $det['unit_id'],
+                            'products_quantity' => $det['products_quantity'],
+                        ],
+                    ];
+                }
+
+                $result[$txId] = $transaction;
+            }
+
+            return $this->response->setJSON(['success' => true, 'data' => $result]);
+
+        } catch (\Exception $e) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
         }
     }
 
@@ -576,26 +677,23 @@ class DeliveryProduct extends BaseController
                 ]);
             }
 
-            // Hitung delivered qty dari delivery sebelumnya yg sudah confirm.
-            $deliveredQty = [];
-            foreach ($transaction['details'] as $d) {
-                $productId = (int) $d['product_id'];
-                $sum = $this->deliveryProductModel
-                    ->selectSum('delivery_product_details.qty_received', 'total_qty')
-                    ->join('delivery_product_details', 'delivery_product_details.delivery_product_id = delivery_products.id')
-                    ->where('delivery_products.status', 'confirm')
-                    ->where('delivery_product_details.product_id', $productId)
-                    ->get()->getRow();
-
-                $deliveredQty[$productId] = (float) ($sum->total_qty ?? 0);
-            }
-
+            $db = \Config\Database::connect();
             foreach ($transaction['details'] as &$detail) {
                 $productId = (int) $detail['product_id'];
-                $delivered = $deliveredQty[$productId] ?? 0;
+
+                $row = $db->query("
+                    SELECT COALESCE(SUM(dpd.qty_received), 0) as total
+                    FROM delivery_product_details dpd
+                    JOIN delivery_products dp ON dp.id = dpd.delivery_product_id
+                    WHERE dpd.product_id = ?
+                      AND dpd.transaction_id = ?
+                      AND dp.status = 'confirm'
+                ", [$productId, (int) $transactionId])->getRow();
+
+                $delivered = (float) ($row->total ?? 0);
+                $ordered   = (float) ($detail['product']['products_quantity'] ?? 0);
                 $detail['delivered_qty'] = $delivered;
-                $orderedQty = (float) ($detail['product']['products_quantity'] ?? 0);
-                $detail['remaining_qty'] = max($orderedQty - $delivered, 0);
+                $detail['remaining_qty'] = max($ordered - $delivered, 0);
             }
 
             return $this->response->setJSON([

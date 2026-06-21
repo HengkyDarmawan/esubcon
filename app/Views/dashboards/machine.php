@@ -8,13 +8,22 @@
                 <h2 class="text-white pb-2 fw-bold">Machine Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage Machine</h5>
             </div>
-            <?php if (user_permission('machines.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
-                        <i class="fa fa-plus"></i> Add Machine
-                    </button>
-                </div>
-            <?php } ?>
+            <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
+                <?php if (!$showDeleted): ?>
+                    <?php if (user_permission('machines.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
+                            <i class="fa fa-plus"></i> Add Machine
+                        </button>
+                    <?php } ?>
+                    <a href="?show_deleted=1" class="btn btn-outline-secondary btn-round mr-2">
+                        <i class="fa fa-eye-slash"></i> Lihat Nonaktif
+                    </a>
+                <?php else: ?>
+                    <a href="?" class="btn btn-white btn-border btn-round mr-2">
+                        <i class="fa fa-list"></i> Lihat Aktif
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -57,7 +66,12 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Machine List</h4>
+                        <h4 class="card-title">
+                            Machine List
+                            <?php if ($showDeleted): ?>
+                                <span class="badge badge-warning ml-2">Menampilkan Data Nonaktif</span>
+                            <?php endif; ?>
+                        </h4>
                     </div>
                 </div>
                 <div class="card-body">
@@ -83,21 +97,45 @@
                                     <td><?= esc(substr($subcon['notes'], 0, 50)) ?><?= strlen($subcon['notes']) > 50 ? '...' : '' ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('machines.edit')) { ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['code']) ?>', '<?= esc($subcon['name']) ?>', '<?= esc($subcon['capacity']) ?>', '<?= esc($subcon['notes']) ?>')" 
-                                                        data-original-title="Edit Machine">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('machines.delete')) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            <?php } ?>
+                                            <?php if (!$showDeleted): ?>
+                                                <?php if (user_permission('machines.edit')) { ?>
+                                                    <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                            onclick="editSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['code']) ?>', '<?= esc($subcon['name']) ?>', '<?= esc($subcon['capacity']) ?>', '<?= esc($subcon['notes']) ?>')"
+                                                            data-original-title="Edit Machine">
+                                                        <i class="fa fa-edit"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('machines.delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-warning"
+                                                            onclick="deleteSubcon(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')"
+                                                            title="Nonaktifkan">
+                                                        <i class="fa fa-eye-slash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('machines.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyMachine(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php else: ?>
+                                                <?php if (user_permission('machines.restore')) { ?>
+                                                    <a href="<?= base_url('machine/restore/' . $subcon['id']) ?>"
+                                                       class="btn btn-link btn-success"
+                                                       onclick="return confirm('Pulihkan machine ini?')"
+                                                       title="Pulihkan">
+                                                        <i class="fa fa-undo"></i>
+                                                    </a>
+                                                <?php } ?>
+                                                <?php if (user_permission('machines.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyMachine(<?= $subcon['id'] ?>, '<?= esc($subcon['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -194,18 +232,44 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteSubconModalLabel">Delete Machine</h5>
+                    <h5 class="modal-title" id="deleteSubconModalLabel">Nonaktifkan Machine</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete Machine <strong id="deleteEmployeeName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan Machine <strong id="deleteEmployeeName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('machines.force_delete')) { ?>
+    <div class="modal fade" id="destroyMachineModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen Machine</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen Machine <strong id="destroyMachineName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroyBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -236,7 +300,7 @@ $(document).ready(function() {
     }).draw();
 });
 
-function editSubcon(id, name, email, phone, address) {
+function editSubcon(id, code, name, capacity, notes) {
     $('#edit_code').val(code);
     $('#edit_name').val(name);
     $('#edit_capacity').val(capacity);
@@ -250,6 +314,12 @@ function deleteSubcon(id, name) {
     $('#deleteEmployeeName').text(name);
     $('#confirmDeleteBtn').attr('href', '<?= route('machines.delete', 0) ?>/' + id);
     $('#deleteSubconModal').modal('show');
+}
+
+function destroyMachine(id, name) {
+    $('#destroyMachineName').text(name);
+    $('#confirmDestroyBtn').attr('href', '<?= route('machines.destroy', 0) ?>/' + id);
+    $('#destroyMachineModal').modal('show');
 }
 
 function checkAction() {

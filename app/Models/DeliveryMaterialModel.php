@@ -30,7 +30,7 @@ class DeliveryMaterialModel extends Model
     // Validation
     protected $validationRules = [
         'date'           => 'required|valid_date',
-        'transaction_id' => 'required|integer',
+        'transaction_id' => 'permit_empty|integer',
         'code'           => 'permit_empty|max_length[100]',
         'status'         => 'required|in_list[pending,confirm]'
     ];
@@ -56,7 +56,7 @@ class DeliveryMaterialModel extends Model
 
             if ($last) {
                 $lastCode = $last['code'];
-                $number = (int) substr($lastCode, 3);
+                $number = (int) substr($lastCode, 5);
                 $newCode = 'DLVMT' . str_pad($number + 1, 6, '0', STR_PAD_LEFT);
             } else {
                 $newCode = 'DLVMT000001';
@@ -106,27 +106,24 @@ class DeliveryMaterialModel extends Model
         }
 
         $detailModel = new DeliveryMaterialDetailModel();
-        $transactionId = (int) $delivery['transaction_id'];
 
-        // qty/qty_received di DB disimpan dalam BASE UNIT (main_products.unit_id).
-        // Untuk UI ditambahkan display_qty / display_qty_received dalam satuan dari order
-        // (material_order_details.unit2 jika ada). Lookup order detail dilakukan terpisah
-        // agar tidak terjadi cross-join (1 transaksi bisa punya banyak material_orders).
+        // qty di DB disimpan dalam DISPLAY UNIT (IRC unit, mis. kg).
+        // qty_received disimpan dalam BASE UNIT (main_products.unit_id, mis. gram).
+        // Untuk UI: display_qty = qty as-is; display_qty_received dikonversi base→display.
         $details = $detailModel
             ->select("
                 delivery_material_details.*,
+                delivery_material_details.transaction_id AS detail_transaction_id,
                 main_products.code as material_code,
                 main_products.name as material_name,
                 main_products.unit_id as base_unit_id,
                 units.name as base_unit_name,
-                transactions.code as transaction_code,
-                transactions.id as transaction_id
+                tx_detail.code as transaction_code
             ")
             ->join('main_product_details', 'main_product_details.id = delivery_material_details.material_id', 'left')
             ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
             ->join('units', 'units.id = main_products.unit_id', 'left')
-            ->join('delivery_materials', 'delivery_materials.id = delivery_material_details.delivery_material_id', 'left')
-            ->join('transactions', 'transactions.id = delivery_materials.transaction_id', 'left')
+            ->join('transactions tx_detail', 'tx_detail.id = delivery_material_details.transaction_id', 'left')
             ->where('delivery_material_id', $id)
             ->findAll();
 
@@ -156,12 +153,14 @@ class DeliveryMaterialModel extends Model
         };
 
         foreach ($details as &$detail) {
-            // Lookup order conversion untuk baris ini (per material_id) — bukan via join.
+            $detailTxId = (int) ($detail['detail_transaction_id'] ?? 0);
+
+            // Lookup order row untuk mengetahui display unit (unit2/unit1) dari transaksi material
             $orderRow = $this->db->table('material_order_details')
                 ->select('material_order_details.unit1, material_order_details.unit2,
                           material_order_details.quantity_ordered, material_order_details.quantity_ordered2')
                 ->join('material_orders', 'material_orders.id = material_order_details.material_order_id')
-                ->where('material_orders.purchase_order_id', (int) ($detail['transaction_id'] ?? 0))
+                ->where('material_orders.purchase_order_id', $detailTxId)
                 ->where('material_order_details.material_id', (int) $detail['material_id'])
                 ->get()->getFirstRow('array');
 
@@ -170,17 +169,19 @@ class DeliveryMaterialModel extends Model
             $detail['order_qty1']  = $orderRow['quantity_ordered'] ?? null;
             $detail['order_qty2']  = $orderRow['quantity_ordered2'] ?? null;
 
-            $qtyBase         = (float) $detail['qty'];
+            // qty = display unit as-is (IRC unit, mis. kg)
+            // qty_received = base unit (mis. gram) — perlu dikonversi ke display untuk UI
+            $qtyDisplay      = (float) $detail['qty'];
             $qtyReceivedBase = (float) ($detail['qty_received'] ?? 0);
             $warehouseUnitId = (int) ($detail['base_unit_id'] ?? 0);
 
-            // Default: tampilkan dalam satuan gudang.
+            // Default: display unit = base unit (jika tidak ada konversi)
             $detail['display_unit_name']    = $detail['base_unit_name'] ?? '-';
             $detail['unit_name']            = $detail['base_unit_name'] ?? '-';
-            $detail['display_qty']          = $qtyBase;
+            $detail['display_qty']          = $qtyDisplay;
             $detail['display_qty_received'] = $qtyReceivedBase;
 
-            // Cari display unit dari order (unit2 jika ada qty, else unit1).
+            // Tentukan display unit dari order (unit2 jika ada qty, else unit1)
             $displayUnitName = '';
             if (!empty($detail['order_unit2']) && (float) ($detail['order_qty2'] ?? 0) > 0) {
                 $displayUnitName = $detail['order_unit2'];
@@ -194,7 +195,9 @@ class DeliveryMaterialModel extends Model
                     $displayUnitId = (int) $displayUnit['id'];
                     $detail['display_unit_name']    = $displayUnitName;
                     $detail['unit_name']            = $displayUnitName;
-                    $detail['display_qty']          = $convertViaTable($warehouseUnitId, $displayUnitId, $qtyBase);
+                    // qty sudah dalam display unit — tidak perlu konversi
+                    $detail['display_qty']          = $qtyDisplay;
+                    // qty_received dalam base unit — konversi ke display unit
                     $detail['display_qty_received'] = $convertViaTable($warehouseUnitId, $displayUnitId, $qtyReceivedBase);
                 }
             }
@@ -207,8 +210,17 @@ class DeliveryMaterialModel extends Model
 
     public function getList($filters = [])
     {
-        $builder = $this->select('delivery_materials.*, transactions.code as transaction_code')
-            ->join('transactions', 'transactions.id = delivery_materials.transaction_id', 'left');
+        $builder = $this->select("
+            delivery_materials.*,
+            transactions.code as transaction_code,
+            (
+                SELECT STRING_AGG(DISTINCT t2.code, ', ' ORDER BY t2.code)
+                FROM delivery_material_details dmd2
+                JOIN transactions t2 ON t2.id = dmd2.transaction_id
+                WHERE dmd2.delivery_material_id = delivery_materials.id
+            ) as all_transaction_codes
+        ")
+        ->join('transactions', 'transactions.id = delivery_materials.transaction_id', 'left');
 
         if (isset($filters['status'])) {
             $builder->where('delivery_materials.status', $filters['status']);
@@ -222,9 +234,23 @@ class DeliveryMaterialModel extends Model
             $builder->where('delivery_materials.date <=', $filters['date_to']);
         }
 
+        if (!empty($filters['transaction_id'])) {
+            $txId = (int) $filters['transaction_id'];
+            $builder->where("delivery_materials.id IN (
+                SELECT delivery_material_id FROM delivery_material_details
+                WHERE transaction_id = $txId
+            )", null, false);
+        }
+
         if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
-            $builder->where('subcon_id', $subconId);
+            $subconId = (int) session()->get('subcon_id');
+            // Untuk multi-transaction delivery, cek via detail rows
+            $builder->where("delivery_materials.id IN (
+                SELECT dmd.delivery_material_id
+                FROM delivery_material_details dmd
+                JOIN transactions tx ON tx.id = dmd.transaction_id
+                WHERE tx.subcon_id = $subconId
+            )", null, false);
         }
 
         if (isset($filters['search'])) {

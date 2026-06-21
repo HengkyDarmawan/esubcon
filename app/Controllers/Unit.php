@@ -76,18 +76,45 @@ class Unit extends BaseController
         if (!$unit) {
             return redirect()->to('/dashboard/units')->with('error', 'Unit not found!');
         }
-        
-        $data_del1 = $this->productModel->where('unit_id',$id)->get()->getRowArray();
-        $data_del2 = $this->materialModel->where('unit_id',$id)->get()->getRowArray();
-        if ($data_del1 || $data_del2) {
-            return redirect()->back()->with('error', 'Data in Use');
-        }
-        
+
         if ($this->unitModel->delete($id)) {
-            addLogHistory(session()->get('user_id'), 'DELETE', 'units');
-            return redirect()->to('/dashboard/units')->with('success', 'Unit deleted successfully!');
+            addLogHistory(session()->get('user_id'), 'SOFT_DELETE', 'units');
+            return redirect()->to('/dashboard/units')->with('success', 'Unit berhasil dinonaktifkan!');
         } else {
-            return redirect()->to('/dashboard/units')->with('error', 'Failed to delete unit!');
+            return redirect()->to('/dashboard/units')->with('error', 'Gagal menonaktifkan unit!');
         }
+    }
+
+    public function destroy($id)
+    {
+        $unit = $this->unitModel->withDeleted()->find($id);
+        if (!$unit) {
+            return redirect()->to('/dashboard/units')->with('error', 'Unit not found!');
+        }
+
+        $data_del1 = $this->productModel->where('unit_id', $id)->get()->getRowArray();
+        $data_del2 = $this->materialModel->where('unit_id', $id)->get()->getRowArray();
+        if ($data_del1 || $data_del2) {
+            return redirect()->back()->with('error', 'Tidak bisa hapus permanen! Unit masih dipakai di data produk atau material!');
+        }
+
+        if ($this->unitModel->delete($id, true)) {
+            addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'units');
+            return redirect()->to('/dashboard/units')->with('success', 'Unit berhasil dihapus permanen!');
+        } else {
+            return redirect()->to('/dashboard/units')->with('error', 'Gagal menghapus unit!');
+        }
+    }
+
+    public function restore($id)
+    {
+        $unit = $this->unitModel->withDeleted()->find($id);
+        if (!$unit) {
+            return redirect()->to('/dashboard/units')->with('error', 'Unit not found!');
+        }
+
+        $this->unitModel->update($id, ['deleted_at' => null]);
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'units');
+        return redirect()->to('/dashboard/units')->with('success', 'Unit berhasil dipulihkan!');
     }
 }

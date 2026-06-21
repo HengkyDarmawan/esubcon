@@ -73,25 +73,44 @@ class Role extends BaseController
         if (!$role) {
             return redirect()->to('/dashboard/roles')->with('error', 'Role not found!');
         }
-        
-        $data_del1 = $this->userModel->where('role_id',$id)->get()->getRowArray();
-        if ($data_del1) {
-            return redirect()->back()->with('error', 'Data in Use');
-        }
-        
-        // Check if role is being used by any users
-        $userModel = new \App\Models\UserModel();
-        $usersWithRole = $userModel->where('role_id', $id)->countAllResults();
-        
-        if ($usersWithRole > 0) {
-            return redirect()->to('/dashboard/roles')->with('error', 'Cannot delete role! It is currently assigned to ' . $usersWithRole . ' user(s).');
-        }
-        
+
         if ($this->roleModel->delete($id)) {
-            addLogHistory(session()->get('user_id'), 'DELETE', 'roles');
-            return redirect()->to('/dashboard/roles')->with('success', 'Role deleted successfully!');
+            addLogHistory(session()->get('user_id'), 'SOFT_DELETE', 'roles');
+            return redirect()->to('/dashboard/roles')->with('success', 'Role berhasil dinonaktifkan!');
         } else {
-            return redirect()->to('/dashboard/roles')->with('error', 'Failed to delete role!');
+            return redirect()->to('/dashboard/roles')->with('error', 'Gagal menonaktifkan role!');
         }
+    }
+
+    public function destroy($id)
+    {
+        $role = $this->roleModel->withDeleted()->find($id);
+        if (!$role) {
+            return redirect()->to('/dashboard/roles')->with('error', 'Role not found!');
+        }
+
+        $usersWithRole = $this->userModel->where('role_id', $id)->countAllResults();
+        if ($usersWithRole > 0) {
+            return redirect()->back()->with('error', 'Tidak bisa hapus permanen! Role masih dipakai oleh ' . $usersWithRole . ' user(s).');
+        }
+
+        if ($this->roleModel->delete($id, true)) {
+            addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'roles');
+            return redirect()->to('/dashboard/roles')->with('success', 'Role berhasil dihapus permanen!');
+        } else {
+            return redirect()->to('/dashboard/roles')->with('error', 'Gagal menghapus role!');
+        }
+    }
+
+    public function restore($id)
+    {
+        $role = $this->roleModel->withDeleted()->find($id);
+        if (!$role) {
+            return redirect()->to('/dashboard/roles')->with('error', 'Role not found!');
+        }
+
+        $this->roleModel->update($id, ['deleted_at' => null]);
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'roles');
+        return redirect()->to('/dashboard/roles')->with('success', 'Role berhasil dipulihkan!');
     }
 }

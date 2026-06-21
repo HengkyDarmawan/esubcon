@@ -137,17 +137,15 @@
     <!-- KIRI -->
     <td width="65%">
       <div class="company-name">
-        PT. IRC INOAC INDONESIA
+        <?= esc($irc['name'] ?? '-') ?>
       </div>
 
       <div class="company-address">
-        JL. HAYAM WURUK NO. 8 WISMA HAYAM WURUK LT. 7<br>
-        KEBON KELAPA GAMBIR JAKARTA PUSAT<br>
-        DKI JAKARTA 10120<br>
-        PHONE : (021) 3500909 (25 LINES)<br>
-        FAX : (021) 3500861-3<br>
-        N.P.W.P : 0010002434052000<br>
-        S.K. Pengukuhan : PKP 0010002434052000
+        <?= nl2br(esc($irc['address'] ?? '')) ?><br>
+        <?php if (!empty($irc['phone'])): ?>PHONE : <?= esc($irc['phone']) ?><br><?php endif; ?>
+        <?php if (!empty($irc['fax'])): ?>FAX : <?= esc($irc['fax']) ?><br><?php endif; ?>
+        <?php if (!empty($irc['npwp'])): ?>N.P.W.P : <?= esc($irc['npwp']) ?><br><?php endif; ?>
+        <?php if (!empty($irc['sk_pengukuhan'])): ?>S.K. Pengukuhan : <?= esc($irc['sk_pengukuhan']) ?><?php endif; ?>
       </div>
     </td>
 
@@ -344,7 +342,7 @@
     <td align="center">
 
       Hormat kami,<br>
-      <b>PT. IRC INOAC INDONESIA</b>
+      <b><?= esc($irc['name'] ?? '-') ?></b>
 
       <div class="sign-space"></div>
 

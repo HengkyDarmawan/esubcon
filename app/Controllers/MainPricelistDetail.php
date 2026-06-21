@@ -54,7 +54,19 @@ class MainPricelistDetail extends BaseController
             'created_by'      => session()->get('user_id'),
         ];
         
-        if ($this->mainPricelistDetailModel->insert($data)) {
+        $detailId = $this->mainPricelistDetailModel->insert($data);
+        if ($detailId) {
+            // Auto-nonaktif harga lama untuk produk+subcon sama (hanya jika detail aktif)
+            if ($data['status'] == '1') {
+                $header = $this->mainPricelistModel->find($data['main_pricelist_id']);
+                if ($header) {
+                    $this->mainPricelistDetailModel->deactivateDuplicateForSubcon(
+                        (int) $data['main_product_id'],
+                        (int) $header['subcon_id'],
+                        (int) $detailId
+                    );
+                }
+            }
             addLogHistory(session()->get('user_id'), 'CREATE', 'main_pricelist_detail');
             return redirect()->back()->with('success', 'Main pricelist detail created successfully!');
         } else {
@@ -211,7 +223,17 @@ class MainPricelistDetail extends BaseController
                     'created_by' => session()->get('user_id'),
                 ];
 
-                if ($this->mainPricelistDetailModel->insert($data)) {
+                $detailId = $this->mainPricelistDetailModel->insert($data);
+                if ($detailId) {
+                    // Auto-nonaktif harga lama untuk produk+subcon sama
+                    $header = $this->mainPricelistModel->find($main_pricelist_id);
+                    if ($header) {
+                        $this->mainPricelistDetailModel->deactivateDuplicateForSubcon(
+                            (int) $main_product_id,
+                            (int) $header['subcon_id'],
+                            (int) $detailId
+                        );
+                    }
                     $successCount++;
                 } else {
                     $errors[] = "Row {$rowNumber}: Failed to import main pricelist detail";

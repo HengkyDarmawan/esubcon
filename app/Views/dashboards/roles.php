@@ -8,13 +8,22 @@
                 <h2 class="text-white pb-2 fw-bold">Roles Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage user roles</h5>
             </div>
-            <?php if (user_permission('roles.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addRoleModal">
-                        <i class="fa fa-plus"></i> Add Role
-                    </button>
-                </div>
-            <?php } ?>
+            <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
+                <?php if (!$showDeleted): ?>
+                    <?php if (user_permission('roles.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addRoleModal">
+                            <i class="fa fa-plus"></i> Add Role
+                        </button>
+                    <?php } ?>
+                    <a href="?show_deleted=1" class="btn btn-outline-secondary btn-round mr-2">
+                        <i class="fa fa-eye-slash"></i> Lihat Nonaktif
+                    </a>
+                <?php else: ?>
+                    <a href="?" class="btn btn-white btn-border btn-round mr-2">
+                        <i class="fa fa-list"></i> Lihat Aktif
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -77,21 +86,45 @@
                                     <td><?= esc($role['name']) ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('roles.edit')) { ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editRole(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')" 
-                                                        data-original-title="Edit Role">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('roles.delete')) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteRole(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            <?php } ?>
+                                            <?php if (!$showDeleted): ?>
+                                                <?php if (user_permission('roles.edit')) { ?>
+                                                    <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                            onclick="editRole(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')"
+                                                            data-original-title="Edit Role">
+                                                        <i class="fa fa-edit"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('roles.delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-warning"
+                                                            onclick="deleteRole(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')"
+                                                            title="Nonaktifkan">
+                                                        <i class="fa fa-eye-slash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('roles.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyRole(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php else: ?>
+                                                <?php if (user_permission('roles.restore')) { ?>
+                                                    <a href="<?= base_url('role/restore/' . $role['id']) ?>"
+                                                       class="btn btn-link btn-success"
+                                                       onclick="return confirm('Pulihkan role ini?')"
+                                                       title="Pulihkan">
+                                                        <i class="fa fa-undo"></i>
+                                                    </a>
+                                                <?php } ?>
+                                                <?php if (user_permission('roles.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyRole(<?= $role['id'] ?>, '<?= esc($role['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -164,18 +197,44 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteRoleModalLabel">Delete Role</h5>
+                    <h5 class="modal-title" id="deleteRoleModalLabel">Nonaktifkan Role</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete role <strong id="deleteRoleName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan role <strong id="deleteRoleName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('roles.force_delete')) { ?>
+    <div class="modal fade" id="destroyRoleModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen Role</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen role <strong id="destroyRoleName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroyRoleBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -216,6 +275,12 @@ function deleteRole(id, name) {
     $('#deleteRoleName').text(name);
     $('#confirmDeleteBtn').attr('href', '<?= route('roles.delete', 0) ?>/' + id);
     $('#deleteRoleModal').modal('show');
+}
+
+function destroyRole(id, name) {
+    $('#destroyRoleName').text(name);
+    $('#confirmDestroyRoleBtn').attr('href', '<?= route('roles.destroy', 0) ?>/' + id);
+    $('#destroyRoleModal').modal('show');
 }
 
 function checkAction() {

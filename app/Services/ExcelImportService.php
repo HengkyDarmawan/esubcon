@@ -165,7 +165,15 @@ final class ExcelImportService extends BaseService
     private function parseDateRow(array $row): ?string
     {
         $segment = trim((string) ($row[self::HEADER_DATE_COLUMN] ?? ''));
-        return explode(' : ', $segment)[1] ?? null;
+        $raw     = trim(explode(' : ', $segment)[1] ?? '');
+        if ($raw === '') {
+            return null;
+        }
+        static $idMonths = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        static $enMonths = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        $normalized = str_replace($idMonths, $enMonths, $raw);
+        $ts = strtotime($normalized);
+        return $ts !== false ? date('Y-m-d', $ts) : $raw;
     }
 
     private function resolveSubcon(string $vendor, ImportMode $mode): ?array

@@ -10,7 +10,7 @@ class MachineModel extends Model
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
+    protected $useSoftDeletes   = true;
     protected $protectFields    = true;
     protected $allowedFields    = ['code', 'name', 'capacity', 'notes','created_by','updated_by'];
 

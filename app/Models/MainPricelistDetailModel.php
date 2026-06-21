@@ -61,4 +61,30 @@ class MainPricelistDetailModel extends Model
     protected $afterFind      = [];
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
+
+    /**
+     * Aturan bisnis: untuk (main_product_id + subcon) yang sama, hanya boleh 1 harga aktif.
+     * Subcon disimpan di header (main_pricelists.subcon_id), jadi join ke header.
+     * Saat detail baru diaktifkan, nonaktifkan detail produk yang sama di pricelist lain
+     * milik subcon yang sama. Beda subcon = tidak terpengaruh.
+     */
+    public function deactivateDuplicateForSubcon(int $mainProductId, int $subconId, int $exceptDetailId): void
+    {
+        $dupes = $this->db->table('main_pricelist_details d')
+            ->select('d.id')
+            ->join('main_pricelists p', 'p.id = d.main_pricelist_id')
+            ->where('d.main_product_id', $mainProductId)
+            ->where('p.subcon_id', $subconId)
+            ->where('d.id !=', $exceptDetailId)
+            ->where('d.status', 1)
+            ->get()->getResultArray();
+
+        if (empty($dupes)) {
+            return;
+        }
+
+        $this->db->table('main_pricelist_details')
+            ->whereIn('id', array_column($dupes, 'id'))
+            ->update(['status' => 0]);
+    }
 }

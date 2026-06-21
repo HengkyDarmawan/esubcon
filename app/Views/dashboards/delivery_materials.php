@@ -53,11 +53,11 @@
                         <div class="col-md-12">
                             <form method="get" action="<?= route('dashboard.deliverymaterials') ?>">
                                 <div class="row">
-                                    <div class="col-md-3">
+                                    <div class="col-md-2">
                                         <div class="form-group">
                                             <label>Status</label>
                                             <select name="status" class="form-control">
-                                                <option value="">All Status</option>
+                                                <option value="">Semua Status</option>
                                                 <option value="pending" <?= ($filters['status'] ?? '') == 'pending' ? 'selected' : '' ?>>Pending</option>
                                                 <option value="confirm" <?= ($filters['status'] ?? '') == 'confirm' ? 'selected' : '' ?>>Confirmed</option>
                                             </select>
@@ -65,11 +65,24 @@
                                     </div>
                                     <div class="col-md-3">
                                         <div class="form-group">
+                                            <label>Transaksi</label>
+                                            <select name="transaction_id" class="form-control">
+                                                <option value="">Semua Transaksi</option>
+                                                <?php foreach ($allMaterialTransactions as $tx): ?>
+                                                    <option value="<?= $tx['id'] ?>" <?= ($filters['transaction_id'] ?? '') == $tx['id'] ? 'selected' : '' ?>>
+                                                        <?= esc($tx['code']) ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <div class="form-group">
                                             <label>Date From</label>
                                             <input type="date" name="date_from" class="form-control" value="<?= $filters['date_from'] ?? '' ?>">
                                         </div>
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-2">
                                         <div class="form-group">
                                             <label>Date To</label>
                                             <input type="date" name="date_to" class="form-control" value="<?= $filters['date_to'] ?? '' ?>">
@@ -78,7 +91,7 @@
                                     <div class="col-md-3">
                                         <div class="form-group">
                                             <label>Search</label>
-                                            <input type="text" name="search" class="form-control" placeholder="Code or Transaction" value="<?= $filters['search'] ?? '' ?>">
+                                            <input type="text" name="search" class="form-control" placeholder="Kode atau Transaksi" value="<?= $filters['search'] ?? '' ?>">
                                         </div>
                                     </div>
                                 </div>
@@ -116,7 +129,7 @@
                                 <tr>
                                     <td><?= $no+1 ?></td>
                                     <td><strong><?= $delivery['code'] ?></strong></td>
-                                    <td><?= $delivery['transaction_code'] ?? '-' ?></td>
+                                    <td><?= esc($delivery['all_transaction_codes'] ?? $delivery['transaction_code'] ?? '-') ?></td>
                                     <td><?= date('d/m/Y', strtotime($delivery['date'])) ?></td>
                                     <td>
                                         <?php if ($delivery['status'] === 'pending'): ?>
@@ -192,13 +205,13 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label for="transaction_id">Transaction <span class="text-danger">*</span></label>
-                                    <select class="form-control" id="transaction_id" name="transaction_id" required>
-                                        <option value="">Select Transaction</option>
+                                    <label for="transaction_ids">Transaksi Material <span class="text-danger">*</span></label>
+                                    <select class="form-control" id="transaction_ids" multiple placeholder="Pilih satu atau lebih transaksi...">
                                         <?php foreach ($transactions as $transaction): ?>
-                                            <option value="<?= $transaction['id'] ?>"><?= $transaction['code'] ?> - <?= date('d/m/Y', strtotime($transaction['created_at'])) ?></option>
+                                            <option value="<?= $transaction['id'] ?>"><?= esc($transaction['code']) ?> - <?= date('d/m/Y', strtotime($transaction['created_at'])) ?></option>
                                         <?php endforeach; ?>
                                     </select>
+                                    <small class="text-muted">Bisa pilih lebih dari 1 transaksi untuk 1 delivery</small>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -211,22 +224,20 @@
 
                         <div id="transactionInfo" style="display: none;">
                             <hr>
-                            <h5 class="mb-3">Transaction Details</h5>
-                            <div class="alert alert-info">
-                                <strong>Info:</strong> Click <i class="fa fa-clone"></i> button to clone Material with unit conversion. You can clone multiple times with different units. Enter delivery qty after cloning.
-                            </div>
+                            <h5 class="mb-3">Detail Material per Transaksi</h5>
                             <div class="table-responsive">
                                 <table class="table table-bordered">
                                     <thead class="bg-light">
                                         <tr>
                                             <th width="3%">#</th>
-                                            <th width="15%">Product Code</th>
-                                            <th width="20%">Product Name</th>
-                                            <th width="10%">Unit</th>
-                                            <th width="10%" class="text-center">Ordered</th>
-                                            <th width="10%" class="text-center">Delivered</th>
-                                            <th width="10%" class="text-center">Remaining</th>
-                                            <th width="10%" class="text-center">Delivery Qty</th>
+                                            <th width="12%">Kode Transaksi</th>
+                                            <th width="13%">Kode Material</th>
+                                            <th width="20%">Nama Material</th>
+                                            <th width="9%">Satuan</th>
+                                            <th width="9%" class="text-center">Ordered</th>
+                                            <th width="9%" class="text-center">Terkirim/Pending</th>
+                                            <th width="9%" class="text-center">Sisa</th>
+                                            <th width="9%" class="text-center">Qty Kirim</th>
                                         </tr>
                                     </thead>
                                     <tbody id="transactionDetailsBody">
@@ -366,7 +377,7 @@
                 <div class="row">
                     <div class="col-md-5">
                         <div class="form-group">
-                            <label>Transaction Code</label>
+                            <label>Kode Transaksi</label>
                             <input type="text" class="form-control" id="view_code" readonly>
                         </div>
                     </div>
@@ -508,39 +519,29 @@
         integrity="sha512-pTaEn+6gF1IeWv3W1+7X7eM60TFu/agjgoHmYhAfLEU8Phuf6JKiiE8YmsNC0aCgQv4192s4Vai8YZ6VNM6vyQ=="
         crossorigin="anonymous" referrerpolicy="no-referrer" />
 <style>
-    .selectize-control.single .selectize-input,
-    .selectize-dropdown.single {
-        border: none;
-    }
-
-    .selectize-control.single .selectize-input {
-        box-shadow: none;
-        background-color: white;
-        background-image: none;
-        background-repeat: repeat-x;
-        font-family: "ubuntu-regular", sans-serif;
-        font-size: 14px;
-    }
-
     .selectize-dropdown .selectize-dropdown-content .option {
         font-size: 14px;
         padding: 8px 12px;
     }
-    
+
     .selectize-control {
-        position: relative;
-        padding: 9px;
+        padding: 0;
     }
-    
+
+    .selectize-input {
+        min-height: 38px;
+        font-size: 14px;
+    }
+
     .table-bordered td, .table-bordered th {
         vertical-align: middle;
     }
-    
+
     .qty-input {
         text-align: center;
         font-weight: bold;
     }
-    
+
     .text-muted {
         font-size: 0.9em;
     }
@@ -555,12 +556,8 @@
         color: white;
     }
 
-    .badge-cloned {
-        background-color: #17a2b8;
-        color: white;
-    }
-
-    .cloned-row {
+    /* dummy — kept to avoid removing closing brace below */
+    .tx-header-row {
         background-color: #e7f3ff;
     }
 
@@ -577,61 +574,35 @@
         integrity="sha512-IOebNkvA/HZjMM7MxL0NYeLYEalloZ8ckak+NDtOViP7oiYzG5vn6WVXyrJDiJPhl4yRdmNAG49iuLmhkUdVsQ=="
         crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
-let clonedProducts = [];
-let currentCloneData = null;
 let productRowCounter = 0;
-let transactionProducts = {};
-let originalRemainingQty = {}; 
+let selectedTxIds = [];
+let txRemainingQty = {}; // { txId_materialId: remainingDisplay }
 
 $(document).ready(function() {
     var table = $('#deliveryTable').DataTable({
-        columnDefs: [
-            {
-                targets: 0,
-                orderable: false
-            }
-        ]
+        columnDefs: [{ targets: 0, orderable: false }]
     });
 
     table.on('order.dt search.dt draw.dt', function() {
         let i = 1;
         table.column(0, {search:'applied', order:'applied', page:'current'})
-             .nodes()
-             .each(function(cell) {
-                 cell.innerHTML = i++;
-             });
+             .nodes().each(function(cell) { cell.innerHTML = i++; });
     }).draw();
 
-    $('#transaction_id').selectize({
-        placeholder: 'Select Transaction',
-        onChange: function(value) {
-            if (value) {
-                resetDeliveryForm();
-                loadTransactionDetails(value);
+    $('#transaction_ids').selectize({
+        plugins: ['remove_button'],
+        placeholder: 'Pilih satu atau lebih transaksi...',
+        onChange: function(values) {
+            selectedTxIds = values ? (Array.isArray(values) ? values : [values]) : [];
+            if (selectedTxIds.length > 0) {
+                loadMultiTransactionDetails(selectedTxIds);
             } else {
-                $('#transactionInfo').hide();
-                $('#submitDeliveryBtn').prop('disabled', true);
+                resetDeliveryForm();
             }
         }
     });
 
     $('[data-toggle="tooltip"]').tooltip();
-
-    $('#clone_target_unit').on('change', function() {
-        calculateConversionPreview();
-    });
-
-    $('#clone_qty').on('input', function() {
-        calculateConversionPreview();
-    });
-
-    $('#confirmCloneBtn').on('click', function() {
-        confirmClone();
-    });
-
-    $('#cloneProductModal').on('hidden.bs.modal', function() {
-        resetCloneModal();
-    });
 
     $('#addDeliveryModal').on('hidden.bs.modal', function() {
         resetDeliveryForm();
@@ -639,412 +610,162 @@ $(document).ready(function() {
 });
 
 function resetDeliveryForm() {
-    clonedProducts = [];
     productRowCounter = 0;
-    transactionProducts = {};
-    originalRemainingQty = {};
+    txRemainingQty = {};
     $('#transactionDetailsBody').empty();
     $('#transactionInfo').hide();
     $('#submitDeliveryBtn').prop('disabled', true);
 }
 
-function resetCloneModal() {
-    currentCloneData = null;
-    $('#clone_target_unit').val('').empty().append('<option value="">Select Target Unit</option>');
-    $('#clone_qty').val('');
-    $('#clone_conversion_info').hide();
-    $('#clone_result_info').hide();
-    $('#confirmCloneBtn').prop('disabled', true);
-}
+function loadMultiTransactionDetails(txIds) {
+    if (!txIds || txIds.length === 0) {
+        resetDeliveryForm();
+        return;
+    }
 
-function loadTransactionDetails(transactionId) {
+    let params = txIds.map(id => 'transaction_ids[]=' + encodeURIComponent(id)).join('&');
+
+    $('#transactionDetailsBody').html('<tr><td colspan="9" class="text-center"><i class="fa fa-spinner fa-spin"></i> Loading...</td></tr>');
+    $('#transactionInfo').show();
+    $('#submitDeliveryBtn').prop('disabled', true);
+
     $.ajax({
-        url: '<?= base_url('delivery-material/get-transaction-details') ?>',
+        url: '<?= base_url('delivery-material/get-multi-transaction-details') ?>?' + params,
         type: 'GET',
-        data: { transaction_id: transactionId },
         dataType: 'json',
-        beforeSend: function() {
-            $('#transactionDetailsBody').html('<tr><td colspan="9" class="text-center">Loading...</td></tr>');
-            $('#transactionInfo').show();
-        },
         success: function(response) {
-            if (response.success) {
-                let html = '';
-                let hasRemaining = false;
-                
-                $.each(response.data.details, function(i_main, val_main) {
+            if (!response.success) {
+                $('#transactionDetailsBody').html('<tr><td colspan="9" class="text-center text-danger">' + response.message + '</td></tr>');
+                return;
+            }
+
+            let html = '';
+            let rowNo = 0;
+            txRemainingQty = {};
+
+            $.each(response.data, function(idx, txData) {
+                let txCode = txData.code || ('TX-' + txData.id);
+                let txId = txData.id;
+
+                // Header row per transaksi
+                html += '<tr class="bg-primary text-white">';
+                html += '<td colspan="9"><strong><i class="fa fa-tag"></i> Transaksi: ' + txCode + '</strong></td>';
+                html += '</tr>';
+
+                let hasMaterials = false;
+
+                $.each(txData.details, function(i_main, val_main) {
                     $.each(val_main.boms, function(index, detail) {
-                            hasRemaining = true;
-                            productRowCounter++;
-                            let rowId = 'row-' + productRowCounter;
+                        hasMaterials = true;
+                        rowNo++;
+                        let key = txId + '_' + detail.material_id;
 
-                            // Pilih display unit + qty:
-                            //   - kalau order_unit2 ada (mis. unit input 'kg' dari 'gram') → pakai unit2 + quantity_ordered2
-                            //   - kalau tidak, pakai unit1 + quantity_ordered (atau fallback ke unit stock)
-                            const hasUnit2 = !!(detail.order_unit2 && parseFloat(detail.quantity_ordered2) > 0);
-                            const unitDisplay = hasUnit2
-                                ? detail.order_unit2
-                                : (detail.order_unit1 || detail.unit_name || '-');
-                            const orderedDisplay = hasUnit2
-                                ? parseFloat(detail.quantity_ordered2)
-                                : parseFloat(detail.quantity_ordered || 0);
-                            // Konversi ratio stock-unit ↔ display-unit (mis. 8000gram ↔ 8kg → ratio 1000)
-                            const ratio = hasUnit2
-                                ? (parseFloat(detail.quantity_ordered) / parseFloat(detail.quantity_ordered2))
-                                : 1;
-                            const deliveredDisplay  = (parseFloat(detail.delivered_qty || 0)) / ratio;
-                            // Sisa pesanan (in display unit)
-                            const orderRemainDisplay = (parseFloat(detail.materials_quantity || 0)) / ratio;
-                            // Stok subcon MAIN (PT IRC) untuk material ini — diturunkan ke display unit
-                            const mainStockDisplay   = (parseFloat(detail.main_subcon_stock || 0)) / ratio;
-                            // Sisa real = min(sisa pesanan, stok di MAIN)
-                            const remainingDisplay   = Math.min(orderRemainDisplay, mainStockDisplay);
+                        const hasUnit2 = !!(detail.order_unit2 && parseFloat(detail.quantity_ordered2) > 0);
+                        const unitDisplay = hasUnit2
+                            ? detail.order_unit2
+                            : (detail.order_unit1 || detail.unit_name || '-');
+                        const orderedDisplay = hasUnit2
+                            ? parseFloat(detail.quantity_ordered2)
+                            : parseFloat(detail.quantity_ordered || 0);
+                        const ratio = hasUnit2
+                            ? (parseFloat(detail.quantity_ordered) / parseFloat(detail.quantity_ordered2))
+                            : 1;
+                        const deliveredDisplay  = parseFloat(detail.delivered_qty || 0) / ratio;
+                        const orderRemainDisplay = parseFloat(detail.materials_quantity || 0) / ratio;
+                        const remainingDisplay   = orderRemainDisplay; // Sisa pesanan (tanpa cek stok IRC)
 
-                            originalRemainingQty[detail.material_id] = remainingDisplay;
+                        txRemainingQty[key] = remainingDisplay;
 
-                            transactionProducts[detail.material_id] = {
-                                code: detail.material_code,
-                                name: detail.material_name,
-                                unit_name: unitDisplay,
-                                unit_id: detail.unit_id,
-                                max_qty: remainingDisplay,
-                                ordered_qty: orderedDisplay,
-                                delivered_qty: deliveredDisplay,
-                                remaining_qty: remainingDisplay
-                            };
-
-                            html += '<tr id="' + rowId + '" data-product-id="' + detail.material_id + '" data-is-original="true">';
-                            html += '<td>' + productRowCounter + '</td>';
-                            html += '<td>' + (detail.material_code) + '</td>';
-                            html += '<td>' + (detail.material_name) + '</td>';
-                            html += '<td>' + unitDisplay + '</td>';
-                            html += '<td class="text-center">' + orderedDisplay.toFixed(3) + '</td>';
-                            html += '<td class="text-center">' + deliveredDisplay.toFixed(3) + '</td>';
-                            html += '<td class="text-center remaining-qty" data-product-id="' + detail.material_id + '" '
-                                  + 'title="Sisa pesanan: ' + orderRemainDisplay.toFixed(3) + ' ' + unitDisplay
-                                  + ' | Stok MAIN: ' + mainStockDisplay.toFixed(3) + ' ' + unitDisplay + '">'
-                                  + '<strong>' + remainingDisplay.toFixed(3) + '</strong></td>';
-                            html += '<td style="padding:0 !important;">';
-                            html += '<input type="number" class="form-control qty-input delivery-qty" ';
-                            html += 'data-product-id="' + detail.material_id + '" ';
-                            html += 'data-row-id="' + rowId + '" ';
-                            html += 'step="any" min="0" value="0" placeholder="0">';
-                            html += '</td>';
-                            html += '</tr>';
+                        html += '<tr data-tx-id="' + txId + '" data-product-id="' + detail.material_id + '">';
+                        html += '<td>' + rowNo + '</td>';
+                        html += '<td><small class="text-muted">' + txCode + '</small></td>';
+                        html += '<td>' + detail.material_code + '</td>';
+                        html += '<td>' + detail.material_name + '</td>';
+                        html += '<td>' + unitDisplay + '</td>';
+                        html += '<td class="text-center">' + orderedDisplay.toFixed(3) + '</td>';
+                        html += '<td class="text-center">' + deliveredDisplay.toFixed(3) + '</td>';
+                        html += '<td class="text-center remaining-qty" data-key="' + key + '">'
+                              + '<strong>' + remainingDisplay.toFixed(3) + '</strong></td>';
+                        html += '<td style="padding:0 !important;">';
+                        html += '<input type="number" class="form-control qty-input delivery-qty" ';
+                        html += 'data-tx-id="' + txId + '" ';
+                        html += 'data-product-id="' + detail.material_id + '" ';
+                        html += 'data-key="' + key + '" ';
+                        html += 'step="any" min="0" max="' + remainingDisplay + '" value="0" placeholder="0">';
+                        html += '</td>';
+                        html += '</tr>';
                     });
                 });
-                
-                if (!hasRemaining) {
-                    html = '<tr><td colspan="9" class="text-center text-warning">All Material have been fully delivered</td></tr>';
+
+                if (!hasMaterials) {
+                    html += '<tr><td colspan="9" class="text-center text-success"><em>' + txCode + ': Semua material sudah terkirim</em></td></tr>';
                 }
-                
-                $('#transactionDetailsBody').html(html);
-                
-                $('.delivery-qty').on('input', function() {
-                    updateRemainingQty();
-                    validateDeliveryQty();
-                });
-                
-            } else {
-                $('#transactionDetailsBody').html('<tr><td colspan="9" class="text-center text-danger">' + response.message + '</td></tr>');
-                $('#submitDeliveryBtn').prop('disabled', true);
+            });
+
+            if (rowNo === 0) {
+                html = '<tr><td colspan="9" class="text-center text-warning">Semua material dari transaksi yang dipilih sudah terkirim</td></tr>';
             }
+
+            $('#transactionDetailsBody').html(html);
+
+            $('.delivery-qty').on('input', function() {
+                let key = $(this).data('key');
+                let max = parseFloat($(this).attr('max')) || 0;
+                let val = parseFloat($(this).val()) || 0;
+                if (val < 0) { $(this).val(0); val = 0; }
+
+                let remaining = (txRemainingQty[key] || 0) - val;
+                let cell = $('.remaining-qty[data-key="' + key + '"]');
+                cell.html('<strong>' + remaining.toFixed(3) + '</strong>');
+                if (remaining < -0.001) {
+                    cell.addClass('text-danger');
+                    $(this).addClass('is-invalid');
+                } else {
+                    cell.removeClass('text-danger');
+                    $(this).removeClass('is-invalid');
+                }
+                validateDeliveryQty();
+            });
+
+            validateDeliveryQty();
         },
         error: function() {
-            $('#transactionDetailsBody').html('<tr><td colspan="9" class="text-center text-danger">Failed to load transaction details</td></tr>');
-            $('#submitDeliveryBtn').prop('disabled', true);
+            $('#transactionDetailsBody').html('<tr><td colspan="9" class="text-center text-danger">Gagal memuat detail transaksi</td></tr>');
         }
     });
-}
-
-function openCloneModal(rowId, productId) {
-    let productData = transactionProducts[productId];
-    
-    if (!productData) {
-        alert('Product data not found!');
-        return;
-    }
-    
-    currentCloneData = {
-        rowId: rowId,
-        productId: productId,
-        productName: productData.name,
-        unitName: productData.unit_name,
-        unitId: productData.unit_id,
-        maxQty: productData.max_qty
-    };
-    
-    $('#clone_product_name').text(productData.name);
-    $('#clone_current_unit').text(productData.unit_name);
-    $('#clone_max_qty').text(productData.max_qty);
-    $('#clone_unit_label').text(productData.unit_name);
-    $('#clone_qty').attr('max', productData.max_qty).val('');
-    $('#clone_conversion_info').hide();
-    $('#clone_result_info').hide();
-    $('#confirmCloneBtn').prop('disabled', true);
-    
-    $.ajax({
-        url: '<?= base_url('delivery-product/get-unit-conversions') ?>',
-        type: 'GET',
-        data: { unit_id: productData.unit_id },
-        dataType: 'json',
-        success: function(response) {
-            if (response.success && response.data.length > 0) {
-                let options = '<option value="">Select Target Unit</option>';
-                $.each(response.data, function(index, conversion) {
-                    options += '<option value="' + conversion.target_unit_id + '" ';
-                    options += 'data-ratio-from="' + conversion.ratio_from + '" ';
-                    options += 'data-ratio-to="' + conversion.ratio_to + '" ';
-                    options += 'data-unit-name="' + conversion.target_unit_name + '">';
-                    options += conversion.target_unit_name + ' (' + parseFloat(conversion.ratio_from).toFixed(2) + ':' + parseFloat(conversion.ratio_to).toFixed(2) + ')';
-                    options += '</option>';
-                });
-                $('#clone_target_unit').html(options);
-                $('#cloneProductModal').modal('show');
-            } else {
-                alert('No unit conversions available for this product');
-            }
-        },
-        error: function() {
-            alert('Failed to load unit conversions');
-        }
-    });
-}
-
-function calculateConversionPreview() {
-    let targetUnitId = $('#clone_target_unit').val();
-    let cloneQty = parseFloat($('#clone_qty').val()) || 0;
-    
-    if (!targetUnitId || !currentCloneData || cloneQty <= 0) {
-        $('#clone_conversion_info').hide();
-        $('#clone_result_info').hide();
-        $('#confirmCloneBtn').prop('disabled', true);
-        return;
-    }
-    
-    if (cloneQty > currentCloneData.maxQty) {
-        $('#clone_qty').val(currentCloneData.maxQty);
-        cloneQty = currentCloneData.maxQty;
-    }
-    
-    let selectedOption = $('#clone_target_unit option:selected');
-    let ratioFrom = parseFloat(selectedOption.data('ratio-from'));
-    let ratioTo = parseFloat(selectedOption.data('ratio-to'));
-    let targetUnitName = selectedOption.data('unit-name');
-    
-    let convertedQty = Math.floor(cloneQty / ratioFrom) * ratioTo;
-    
-    currentCloneData.targetUnitId = targetUnitId;
-    currentCloneData.targetUnitName = targetUnitName;
-    currentCloneData.cloneQty = cloneQty;
-    currentCloneData.convertedQty = convertedQty;
-    currentCloneData.ratioFrom = ratioFrom;
-    currentCloneData.ratioTo = ratioTo;
-    
-    let conversionText = ratioFrom + ' ' + currentCloneData.unitName + ' = ' + ratioTo + ' ' + targetUnitName;
-    $('#clone_conversion_info').html('<strong>Conversion:</strong> ' + conversionText).show();
-    
-    let resultText = '<strong>Result:</strong><br>';
-    resultText += cloneQty + ' ' + currentCloneData.unitName + ' will be converted to ' + convertedQty + ' ' + targetUnitName;
-    $('#clone_result_info').html(resultText).show();
-    
-    $('#confirmCloneBtn').prop('disabled', false);
-}
-
-function confirmClone() {
-    if (!currentCloneData || !currentCloneData.targetUnitId || !currentCloneData.cloneQty) {
-        return;
-    }
-    
-    productRowCounter++;
-    let newRowId = 'row-' + productRowCounter;
-    
-    let clonedRow = '<tr id="' + newRowId + '" class="cloned-row" data-original-product-id="' + currentCloneData.productId + '" data-is-clone="true">';
-    clonedRow += '<td>' + productRowCounter + '</td>';
-    clonedRow += '<td>' + transactionProducts[currentCloneData.productId].code + ' <span class="badge badge-cloned">CLONED</span></td>';
-    clonedRow += '<td>' + currentCloneData.productName + '</td>';
-    clonedRow += '<td>' + currentCloneData.targetUnitName + '</td>';
-    clonedRow += '<td class="text-center">-</td>';
-    clonedRow += '<td class="text-center">-</td>';
-    clonedRow += '<td class="text-center"><strong>-</strong></td>';
-    clonedRow += '<td style="padding:0 !important;">';
-    clonedRow += '<input type="number" class="form-control qty-input delivery-qty cloned-qty" ';
-    clonedRow += 'data-original-product-id="' + currentCloneData.productId + '" ';
-    clonedRow += 'data-target-unit-id="' + currentCloneData.targetUnitId + '" ';
-    clonedRow += 'data-clone-qty="' + currentCloneData.cloneQty + '" ';
-    clonedRow += 'data-converted-qty="' + currentCloneData.convertedQty + '" ';
-    clonedRow += 'data-ratio-from="' + currentCloneData.ratioFrom + '" ';
-    clonedRow += 'data-ratio-to="' + currentCloneData.ratioTo + '" ';
-    clonedRow += 'data-row-id="' + newRowId + '" ';
-    clonedRow += 'step="1" min="0" max="' + currentCloneData.convertedQty + '" value="' + currentCloneData.convertedQty + '" placeholder="0">';
-    clonedRow += '</td>';
-    clonedRow += '<td class="text-center">';
-    clonedRow += '<button type="button" class="btn btn-sm btn-danger" onclick="removeClonedRow(\'' + newRowId + '\')">';
-    clonedRow += '<i class="fa fa-trash"></i>';
-    clonedRow += '</button>';
-    clonedRow += '</td>';
-    clonedRow += '</tr>';
-    
-    let insertAfter = null;
-    $('#transactionDetailsBody tr').each(function() {
-        let prodId = $(this).data('original-product-id') || $(this).data('product-id');
-        if (prodId == currentCloneData.productId) {
-            insertAfter = $(this);
-        }
-    });
-    
-    if (insertAfter) {
-        insertAfter.after(clonedRow);
-    } else {
-        $('#' + currentCloneData.rowId).after(clonedRow);
-    }
-    
-    $('#' + newRowId + ' .delivery-qty').on('input', function() {
-        let max = parseFloat($(this).attr('max'));
-        let val = parseFloat($(this).val()) || 0;
-        
-        if (val > max) {
-            $(this).val(max);
-        }
-        
-        updateRemainingQty();
-        validateDeliveryQty();
-    });
-    
-    updateRemainingQty();
-    validateDeliveryQty();
-    $('#cloneProductModal').modal('hide');
-}
-
-function removeClonedRow(clonedRowId) {
-    if (!confirm('Remove this cloned product?')) {
-        return;
-    }
-    
-    $('#' + clonedRowId).remove();
-    updateRemainingQty();
-    validateDeliveryQty();
 }
 
 function validateDeliveryQty() {
     let hasQty = false;
-    
     $('.delivery-qty').each(function() {
-        let qty = parseFloat($(this).val()) || 0;
-        if (qty > 0) {
-            hasQty = true;
-            return false;
-        }
+        if (parseFloat($(this).val()) > 0) { hasQty = true; return false; }
     });
-    
     $('#submitDeliveryBtn').prop('disabled', !hasQty);
-}
-
-function updateRemainingQty() {
-    let productDeliveries = {};
-    
-    $.each(originalRemainingQty, function(productId, remainingQty) {
-        productDeliveries[productId] = {
-            totalDelivered: 0,
-            remaining: remainingQty
-        };
-    });
-    
-    $('#transactionDetailsBody tr[data-is-original="true"]').each(function() {
-        let qtyInput = $(this).find('.delivery-qty');
-        let productId = qtyInput.data('product-id');
-        let qty = parseFloat(qtyInput.val()) || 0;
-        
-        if (productDeliveries[productId]) {
-            productDeliveries[productId].totalDelivered += qty;
-        }
-    });
-    
-    $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
-        let qtyInput = $(this).find('.delivery-qty');
-        let originalProductId = qtyInput.data('original-product-id');
-        let qtyInTargetUnit = parseFloat(qtyInput.val()) || 0;
-        
-        let ratioFrom = parseFloat(qtyInput.data('ratio-from'));
-        let ratioTo = parseFloat(qtyInput.data('ratio-to')); 
-        
-        let qtyInOriginalUnit = (qtyInTargetUnit * ratioFrom) / ratioTo;
-        
-        if (productDeliveries[originalProductId]) {
-            productDeliveries[originalProductId].totalDelivered += qtyInOriginalUnit;
-        }
-    });
-    
-    $.each(productDeliveries, function(productId, data) {
-        let remaining = data.remaining - data.totalDelivered;
-
-        $('.remaining-qty[data-product-id="' + productId + '"]').html(
-            '<strong>' + remaining.toFixed(3) + '</strong>'
-        );
-
-        // Indikator visual saja — user tetap boleh input lebih, server akan validasi
-        // sesuai stok aktual subcon MAIN.
-        let originalInput = $('#transactionDetailsBody tr[data-is-original="true"][data-product-id="' + productId + '"] .delivery-qty');
-        if (remaining < 0) {
-            $('.remaining-qty[data-product-id="' + productId + '"]').addClass('text-danger');
-            originalInput.addClass('is-invalid');
-        } else {
-            $('.remaining-qty[data-product-id="' + productId + '"]').removeClass('text-danger');
-            originalInput.removeClass('is-invalid');
-        }
-    });
 }
 
 $('#addDeliveryForm').on('submit', function(e) {
     e.preventDefault();
-    
+
     let details = [];
     let hasQty = false;
-    
-    $('#transactionDetailsBody tr[data-is-original="true"]').each(function() {
-        let qtyInput = $(this).find('.delivery-qty');
-        let qty = parseFloat(qtyInput.val()) || 0;
-        
+
+    $('.delivery-qty').each(function() {
+        let qty = parseFloat($(this).val()) || 0;
         if (qty > 0) {
             hasQty = true;
             details.push({
-                original_product_id: qtyInput.data('product-id'),
-                qty: qty,
-                is_clone: false
+                transaction_id:     $(this).data('tx-id'),
+                original_product_id: $(this).data('product-id'),
+                qty:                qty,
             });
         }
     });
-    
-    $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
-        let qtyInput = $(this).find('.delivery-qty');
-        let qty = parseFloat(qtyInput.val()) || 0;
-        
-        if (qty > 0) {
-            hasQty = true;
-            let originalProductId = qtyInput.data('original-product-id');
-            let targetUnitId = qtyInput.data('target-unit-id');
-            let cloneQty = parseFloat(qtyInput.data('clone-qty'));
-            let convertedQty = parseFloat(qtyInput.data('converted-qty'));
-            
-            let ratioFrom = parseFloat(qtyInput.data('ratio-from'));
-            let ratioTo = parseFloat(qtyInput.data('ratio-to'));
-            let originalQtyUsed = (qty / ratioTo) * ratioFrom;
-            
-            details.push({
-                original_product_id: originalProductId,
-                target_unit_id: targetUnitId,
-                qty: qty,
-                is_clone: true,
-                original_qty_used: originalQtyUsed
-            });
-        }
-    });
-    
+
     if (!hasQty) {
-        alert('Please enter at least one delivery quantity!');
+        alert('Masukkan minimal satu qty kirim!');
         return false;
     }
-    
+
     $('#detailsData').val(JSON.stringify(details));
     this.submit();
 });
@@ -1058,8 +779,15 @@ function viewDelivery(id) {
         success: function(response) {
             if (response.success) {
                 let delivery = response.data;
-                
-                $('#view_code').val(delivery['details'][0].transaction_code);
+
+                // Kumpulkan semua kode transaksi unik dari detail rows
+                let txCodes = [];
+                $.each(delivery.details, function(i, d) {
+                    if (d.transaction_code && txCodes.indexOf(d.transaction_code) === -1) {
+                        txCodes.push(d.transaction_code);
+                    }
+                });
+                $('#view_code').val(txCodes.length > 0 ? txCodes.join(', ') : '-');
                 $('#view_date').val(formatDate(delivery.date));
                 $('#view_status').val(delivery.status === 'pending' ? 'Pending' : 'Confirmed');
                 
@@ -1120,31 +848,31 @@ function editDelivery(id) {
         success: function(response) {
             if (response.success) {
                 let delivery = response.data;
-                
+
                 $('#edit_code').val(delivery.code);
                 $('#edit_date').val(delivery.date);
                 $('#editDeliveryForm').attr('action', '<?= route('deliverymaterials.update', 0) ?>/' + id);
-                
+
                 let html = '';
                 let no = 1;
                 $.each(delivery.details, function(index, detail) {
-                    $.each(detail.boms, function(index2, detail2) {
-                        html += '<tr>';
-                        html += '<td>' + no + '</td>';
-                        html += '<td>' + (detail2.material_code || '-') + '</td>';
-                        html += '<td>' + (detail2.material_name || '-') + '</td>';
-                        html += '<td>' + (detail2.unit_name || '-') + '</td>';
-                        html += '<td class="text-center">' + parseFloat(detail2.materials_quantity).toFixed(3) + '</td>';
-                        html += '<td style="padding:0 !important;">';
-                        html += '<input type="number" class="form-control qty-input edit-delivery-qty" ';
-                        html += 'data-product-id="' + detail2.material_id + '" ';
-                        html += 'step="1" min="0" value="' + detail2.materials_quantity + '" required>';
-                        html += '</td>';
-                        html += '</tr>';
-                        no += 1;
-                    });
+                    const displayQty = parseFloat(detail.display_qty !== undefined ? detail.display_qty : detail.qty);
+                    const unitName = detail.display_unit_name || detail.unit_name || '-';
+                    html += '<tr>';
+                    html += '<td>' + no + '</td>';
+                    html += '<td>' + (detail.material_code || '-') + '</td>';
+                    html += '<td>' + (detail.material_name || '-') + '</td>';
+                    html += '<td>' + unitName + '</td>';
+                    html += '<td class="text-center">' + displayQty.toFixed(3) + '</td>';
+                    html += '<td style="padding:0 !important;">';
+                    html += '<input type="number" class="form-control qty-input edit-delivery-qty" ';
+                    html += 'data-product-id="' + detail.material_id + '" ';
+                    html += 'step="any" min="0" value="' + displayQty.toFixed(3) + '" required>';
+                    html += '</td>';
+                    html += '</tr>';
+                    no += 1;
                 });
-                
+
                 $('#editDetailsBody').html(html);
                 $('#editDeliveryModal').modal('show');
             } else {

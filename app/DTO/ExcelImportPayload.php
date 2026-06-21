@@ -95,6 +95,32 @@ final readonly class ExcelImportPayload
         ));
     }
 
+    /** @return list<ImportDetailRow> rows where qty is zero or negative */
+    public function zeroQtyRows(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->qty <= 0,
+        ));
+    }
+
+    /** @return list<string> product codes that appear more than once */
+    public function duplicateProductCodes(): array
+    {
+        $codes = array_map(static fn (ImportDetailRow $row): string => $row->productCode, $this->details);
+        $dupes = array_diff_assoc($codes, array_unique($codes));
+        return array_values(array_unique($dupes));
+    }
+
+    /** @return list<ImportDetailRow> rows where product found, BOM is active, but component list is empty */
+    public function emptyBomRows(): array
+    {
+        return array_values(array_filter(
+            $this->details,
+            static fn (ImportDetailRow $row): bool => $row->product !== null && $row->boms === [] && $row->mainBomStatus === 'active',
+        ));
+    }
+
     public function toArray(): array
     {
         return [

@@ -27,7 +27,7 @@ class Auth extends BaseController
         $this->subconUserModel     = new SubconUserModel();
         $this->subconModel     = new SubconModel();
 
-        $this->maxAttempts = 100000;
+        $this->maxAttempts = 5;
         $this->lockoutTime = 300;
     }
 
@@ -151,14 +151,14 @@ class Auth extends BaseController
 
     public function register()
     {
-        $email = $this->request->getPost('email');
         $email    = $this->request->getPost('email');
+        $username = $this->request->getPost('username') ?: explode('@', $email)[0];
         $password = password_hash($this->request->getPost('password'), PASSWORD_DEFAULT);
 
         $this->userModel->insert([
-            'email'      => $email,
-            'email'         => $email,
-            'password' => $password
+            'username' => $username,
+            'email'    => $email,
+            'password' => $password,
         ]);
 
         return redirect()->route('auth.login')->with('success', 'Registrasi berhasil, silakan login.');

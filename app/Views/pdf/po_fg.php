@@ -125,7 +125,18 @@
                 <td><?= esc($row['product_name'] ?? '-') ?></td>
                 <td class="center"><?= esc($row['product']['unit_name'] ?? '-') ?></td>
                 <td class="left"><?= number_format($row['qty'], 2, ',', '.') ?></td>
-                <td class="center"><?= date("t/m/Y",strtotime($tanggal)) ?></td>
+                <td class="center"><?php
+                    $ts = strtotime((string) $tanggal);
+                    if (!$ts) {
+                        $id = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+                        $en = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+                        $ts = strtotime(str_replace($id, $en, (string) $tanggal));
+                    }
+                    if (!$ts) {
+                        $ts = strtotime($transaction['created_at'] ?? 'now');
+                    }
+                    echo date('t/m/Y', $ts);
+                ?></td>
                 <td class="left">Rp <?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
                 <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>

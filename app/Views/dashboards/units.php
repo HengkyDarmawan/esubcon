@@ -8,13 +8,22 @@
                 <h2 class="text-white pb-2 fw-bold">Units Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage user units</h5>
             </div>
-            <?php if (user_permission('units.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUnitModal">
-                        <i class="fa fa-plus"></i> Add Unit
-                    </button>
-                </div>
-            <?php } ?>
+            <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
+                <?php if (!$showDeleted): ?>
+                    <?php if (user_permission('units.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUnitModal">
+                            <i class="fa fa-plus"></i> Add Unit
+                        </button>
+                    <?php } ?>
+                    <a href="?show_deleted=1" class="btn btn-outline-secondary btn-round mr-2">
+                        <i class="fa fa-eye-slash"></i> Lihat Nonaktif
+                    </a>
+                <?php else: ?>
+                    <a href="?" class="btn btn-white btn-border btn-round mr-2">
+                        <i class="fa fa-list"></i> Lihat Aktif
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </div>
@@ -57,7 +66,12 @@
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex align-items-center">
-                        <h4 class="card-title">Units List</h4>
+                        <h4 class="card-title">
+                            Units List
+                            <?php if ($showDeleted): ?>
+                                <span class="badge badge-warning ml-2">Menampilkan Data Nonaktif</span>
+                            <?php endif; ?>
+                        </h4>
                     </div>
                 </div>
                 <div class="card-body">
@@ -77,29 +91,52 @@
                                     <td><?= esc($unit['name']) ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('units.process')) { ?>
-                                                <a href="<?= route('dashboard.unit.conversions', $unit['id']) ?>" 
-                                                   class="btn btn-link btn-info btn-lg" 
-                                                   data-original-title="Unit Conversions">
-                                                    <i class="fa fa-exchange-alt"></i>
-                                                </a>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('units.edit')) { ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')" 
-                                                        data-original-title="Edit Unit">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php } ?>
-
-                                            <?php if (user_permission('units.delete')) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i>
-                                                </button>
-                                            <?php } ?>
+                                            <?php if (!$showDeleted): ?>
+                                                <?php if (user_permission('units.process')) { ?>
+                                                    <a href="<?= route('dashboard.unit.conversions', $unit['id']) ?>"
+                                                       class="btn btn-link btn-info btn-lg"
+                                                       data-original-title="Unit Conversions">
+                                                        <i class="fa fa-exchange-alt"></i>
+                                                    </a>
+                                                <?php } ?>
+                                                <?php if (user_permission('units.edit')) { ?>
+                                                    <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                            onclick="editUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')"
+                                                            data-original-title="Edit Unit">
+                                                        <i class="fa fa-edit"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('units.delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-warning"
+                                                            onclick="deleteUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')"
+                                                            title="Nonaktifkan">
+                                                        <i class="fa fa-eye-slash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                                <?php if (user_permission('units.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php else: ?>
+                                                <?php if (user_permission('units.restore')) { ?>
+                                                    <a href="<?= base_url('unit/restore/' . $unit['id']) ?>"
+                                                       class="btn btn-link btn-success"
+                                                       onclick="return confirm('Pulihkan unit ini?')"
+                                                       title="Pulihkan">
+                                                        <i class="fa fa-undo"></i>
+                                                    </a>
+                                                <?php } ?>
+                                                <?php if (user_permission('units.force_delete')) { ?>
+                                                    <button type="button" class="btn btn-link btn-danger"
+                                                            onclick="destroyUnit(<?= $unit['id'] ?>, '<?= esc($unit['name']) ?>')"
+                                                            title="Hapus Permanen">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                <?php } ?>
+                                            <?php endif; ?>
                                         </div>
                                     </td>
                                 </tr>
@@ -172,18 +209,44 @@
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteUnitModalLabel">Delete Unit</h5>
+                    <h5 class="modal-title" id="deleteUnitModalLabel">Nonaktifkan Unit</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete unit <strong id="deleteUnitName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan unit <strong id="deleteUnitName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('units.force_delete')) { ?>
+    <div class="modal fade" id="destroyUnitModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen Unit</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen unit <strong id="destroyUnitName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroyUnitBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -224,6 +287,12 @@ function deleteUnit(id, name) {
     $('#deleteUnitName').text(name);
     $('#confirmDeleteBtn').attr('href', '<?= route('units.delete', 0) ?>/' + id);
     $('#deleteUnitModal').modal('show');
+}
+
+function destroyUnit(id, name) {
+    $('#destroyUnitName').text(name);
+    $('#confirmDestroyUnitBtn').attr('href', '<?= route('units.destroy', 0) ?>/' + id);
+    $('#destroyUnitModal').modal('show');
 }
 
 function checkAction() {

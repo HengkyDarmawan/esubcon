@@ -141,7 +141,7 @@
       </div>
 
       <div class="title">
-        <div class="company-name"><?= $transaction['vendor'] ?></div>
+        <div class="company-name"><?= $transaction['subcons_name'] ?></div>
         <div class="doc-name">PURCHASE ORDER</div>
       </div>
 

@@ -88,8 +88,31 @@ class MaterialOrderModel extends Model
         $today      = date("Y-m-d");
         $poId       = (int) $purchaseOrderId;
         $subconExpr = '(SELECT subcon_id FROM transactions WHERE id = '.$poId.')';
-        return $this->select("
+        // Subquery untuk harga — mencegah duplikat baris akibat JOIN ke pricelist_details
+        // yang bisa menghasilkan N baris per material_order_detail jika ada >1 pricelist detail aktif.
+        $priceSubquery = "(SELECT prd2.total_price
+            FROM main_pricelists pr2
+            JOIN main_pricelist_details prd2
+                ON prd2.main_pricelist_id = pr2.id
+               AND prd2.main_product_id   = pd.main_product_id
+               AND prd2.status = 1
+            WHERE pr2.status = 1
+              AND pr2.subcon_id = $subconExpr
+              AND '$today' BETWEEN pr2.start_date AND pr2.end_date
+            ORDER BY pr2.end_date ASC
+            LIMIT 1)";
+        // Harga dari material_transactions diambil via subquery (bukan JOIN) agar JOIN tidak
+        // menggandakan baris saat ada >1 material_transactions untuk material_id yang sama
+        // pada transaksi yang sama — penyebab duplikasi baris di tampilan material.php.
+        $mtPriceSubquery  = "(SELECT mt.price  FROM material_transactions mt
+            WHERE mt.material_id = mod.material_id AND mt.transaction_id = $poId
+            ORDER BY mt.id DESC LIMIT 1)";
+        $mtPrice2Subquery = "(SELECT mt.price2 FROM material_transactions mt
+            WHERE mt.material_id = mod.material_id AND mt.transaction_id = $poId
+            ORDER BY mt.id DESC LIMIT 1)";
+        $rows = $this->select("
             material_orders.*,
+            mod.id as mod_id,
             mod.material_order_id,
             mod.product_id,
             mod.material_id,
@@ -104,27 +127,44 @@ class MaterialOrderModel extends Model
             mod.unit2,
             mod.notes,
             mod.notes_received,
-            p.name as material_name,
+            mod.is_manual,
+            mod.is_others_material,
+            mod.fg_ordered_qty,
+            mod.bom_per_fg,
+            COALESCE(p.name, mod.material_name) as material_name,
             p.code as material_code,
-            p.name as product_name,
-            p.code as product_code,
+            COALESCE(fgp.name, mod.material_name) as product_name,
+            fgp.code as product_code,
             units.name as unit_name,
-            COALESCE(material_transactions.price, prd.total_price, 0) as grand_total_price_per_pcs,
-            material_transactions.price2,
+            COALESCE($mtPriceSubquery, $priceSubquery, 0) as grand_total_price_per_pcs,
+            $mtPrice2Subquery as price2,
             users.username
         ")
         ->join('material_order_details mod', 'material_orders.id = mod.material_order_id','left')
         ->join('users', 'users.id = material_orders.created_by','left')
         ->join('main_product_details pd', 'pd.id = mod.material_id','left')
         ->join('main_products p', 'p.id = pd.main_product_id','left')
-        ->join('main_pricelists pr', "pr.status = 1 AND pr.subcon_id = $subconExpr AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
-        ->join('main_pricelist_details prd', "prd.main_pricelist_id = pr.id AND prd.main_product_id = pd.main_product_id AND prd.status = 1", 'left')
+        ->join('main_products fgp', 'fgp.id = mod.product_id','left')
         ->join('units', 'units.id = p.unit_id','left')
-        ->join('material_transactions', 'pd.id = material_transactions.material_id AND material_transactions.transaction_id = '.$poId, 'left')
         ->where('material_orders.purchase_order_id', $poId)
-        ->orderBy('p.id', 'ASC')
-        ->orderBy('pr.end_date', 'ASC')
+        ->orderBy('mod.id', 'ASC')
         ->findAll();
+
+        // Sabuk pengaman: dedup by mod_id seandainya ada JOIN tak terduga yang menggandakan baris.
+        $seen = [];
+        $out  = [];
+        foreach ($rows as $r) {
+            $mid = $r['mod_id'] ?? null;
+            if ($mid !== null) {
+                if (isset($seen[$mid])) {
+                    continue;
+                }
+                $seen[$mid] = true;
+            }
+            $out[] = $r;
+        }
+
+        return $out;
     }
     
     public function getMaterialOrderStats()

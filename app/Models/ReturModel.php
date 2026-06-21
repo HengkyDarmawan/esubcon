@@ -222,7 +222,7 @@ class ReturModel extends Model
                 $mainProductModel = new MainProductModel();
                 $subconModel = new SubconModel();
                 
-                $mainSubcon = $subconModel->where('main', 1)->first();
+                $mainSubcon = $subconModel->getMain();
                 
                 foreach ($retur['details'] as $detail) {
                     if ($detail['product_id']) {

@@ -124,6 +124,8 @@ $routes->group('role', [
     $routes->post('', 'Role::create', ['as' => 'roles.create', 'filter' => 'permission:roles.create']);
     $routes->post('update/(:num)', 'Role::update/$1', ['as' => 'roles.update', 'filter' => 'permission:roles.edit']);
     $routes->get('delete/(:num)', 'Role::delete/$1', ['as' => 'roles.delete', 'filter' => 'permission:roles.delete']);
+    $routes->get('restore/(:num)', 'Role::restore/$1', ['as' => 'roles.restore', 'filter' => 'permission:roles.restore']);
+    $routes->get('destroy/(:num)', 'Role::destroy/$1', ['as' => 'roles.destroy', 'filter' => 'permission:roles.force_delete']);
 });
 
 // Users
@@ -133,6 +135,8 @@ $routes->group('user', [
     $routes->post('', 'User::create', ['as' => 'users.create', 'filter' => 'permission:users.create']);
     $routes->post('update/(:num)', 'User::update/$1', ['as' => 'users.update', 'filter' => 'permission:users.edit']);
     $routes->get('delete/(:num)', 'User::delete/$1', ['as' => 'users.delete', 'filter' => 'permission:users.delete']);
+    $routes->get('restore/(:num)', 'User::restore/$1', ['as' => 'users.restore', 'filter' => 'permission:users.restore']);
+    $routes->get('destroy/(:num)', 'User::destroy/$1', ['as' => 'users.destroy', 'filter' => 'permission:users.force_delete']);
 });
 
 // Menu
@@ -179,7 +183,8 @@ $routes->group('unit', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Unit::create', ['as' => 'units.create', 'filter' => 'permission:units.create']);
     $routes->post('update/(:num)', 'Unit::update/$1', ['as' => 'units.update', 'filter' => 'permission:units.edit']);
     $routes->get('delete/(:num)', 'Unit::delete/$1', ['as' => 'units.delete', 'filter' => 'permission:units.delete']);
-
+    $routes->get('restore/(:num)', 'Unit::restore/$1', ['as' => 'units.restore', 'filter' => 'permission:units.restore']);
+    $routes->get('destroy/(:num)', 'Unit::destroy/$1', ['as' => 'units.destroy', 'filter' => 'permission:units.force_delete']);
 });
 $routes->group('conversion', ['filter' => 'auth'], function($routes) {
     $routes->post('(:num)', 'UnitConversion::create/$1', ['as' => 'units.conversions.create', 'filter' => 'permission:units.process']);
@@ -192,6 +197,8 @@ $routes->group('subcon', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Subcon::create', ['as' => 'subcons.create', 'filter' => 'permission:subcons.create']);
     $routes->post('update/(:num)', 'Subcon::update/$1', ['as' => 'subcons.update', 'filter' => 'permission:subcons.edit']);
     $routes->get('delete/(:num)', 'Subcon::delete/$1', ['as' => 'subcons.delete', 'filter' => 'permission:subcons.delete']);
+    $routes->get('restore/(:num)', 'Subcon::restore/$1', ['as' => 'subcons.restore', 'filter' => 'permission:subcons.restore']);
+    $routes->get('destroy/(:num)', 'Subcon::destroy/$1', ['as' => 'subcons.destroy', 'filter' => 'permission:subcons.force_delete']);
 
     $routes->group('(:any)/users', function($routes) {
         $routes->post('', 'Subcon::createUser/$1', ['as' => 'subcons.users.create', 'filter' => 'permission:subcons.process']);
@@ -205,6 +212,8 @@ $routes->group('machine', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Machines::create', ['as' => 'machines.create', 'filter' => 'permission:machines.create']);
     $routes->post('update/(:num)', 'Machines::update/$1', ['as' => 'machines.update', 'filter' => 'permission:machines.edit']);
     $routes->get('delete/(:num)', 'Machines::delete/$1', ['as' => 'machines.delete', 'filter' => 'permission:machines.delete']);
+    $routes->get('restore/(:num)', 'Machines::restore/$1', ['as' => 'machines.restore', 'filter' => 'permission:machines.restore']);
+    $routes->get('destroy/(:num)', 'Machines::destroy/$1', ['as' => 'machines.destroy', 'filter' => 'permission:machines.force_delete']);
 });
 
 // employee
@@ -251,7 +260,9 @@ $routes->group('main_product', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'MainProduct::create', ['as' => 'main_product.create', 'filter' => 'permission:mainproduct.create']);
     $routes->post('update/(:num)', 'MainProduct::update/$1', ['as' => 'main_product.update', 'filter' => 'permission:mainproduct.edit']);
     $routes->get('delete/(:num)', 'MainProduct::delete/$1', ['as' => 'main_product.delete', 'filter' => 'permission:mainproduct.delete']);
-    
+    $routes->get('restore/(:num)', 'MainProduct::restore/$1', ['as' => 'main_product.restore', 'filter' => 'permission:mainproduct.restore']);
+    $routes->get('destroy/(:num)', 'MainProduct::destroy/$1', ['as' => 'main_product.destroy', 'filter' => 'permission:mainproduct.force_delete']);
+
     $routes->post('import', 'MainProduct::import', ['as' => 'main_product.import', 'filter' => 'permission:mainproduct.import']);
     $routes->get('template', 'MainProduct::downloadTemplate', ['as' => 'main_product.template', 'filter' => 'permission:mainproduct.import']);
 });
@@ -271,7 +282,9 @@ $routes->group('main_bom', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'MainBom::create', ['as' => 'main_bom.create', 'filter' => 'permission:mainbom.create']);
     $routes->post('update/(:num)', 'MainBom::update/$1', ['as' => 'main_bom.update', 'filter' => 'permission:mainbom.edit']);
     $routes->get('delete/(:num)', 'MainBom::delete/$1', ['as' => 'main_bom.delete', 'filter' => 'permission:mainbom.delete']);
-    
+    $routes->get('restore/(:num)', 'MainBom::restore/$1', ['as' => 'main_bom.restore', 'filter' => 'permission:mainbom.restore']);
+    $routes->get('destroy/(:num)', 'MainBom::destroy/$1', ['as' => 'main_bom.destroy', 'filter' => 'permission:mainbom.force_delete']);
+
     $routes->post('import', 'MainBom::import', ['as' => 'main_bom.import', 'filter' => 'permission:mainbom.import']);
     $routes->get('template', 'MainBom::downloadTemplate', ['as' => 'main_bom.template', 'filter' => 'permission:mainbom.import']);
 });
@@ -291,7 +304,9 @@ $routes->group('main_pricelist', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'MainPricelist::create', ['as' => 'main_pricelist.create', 'filter' => 'permission:mainpricelist.create']);
     $routes->post('update/(:num)', 'MainPricelist::update/$1', ['as' => 'main_pricelist.update', 'filter' => 'permission:mainpricelist.edit']);
     $routes->get('delete/(:num)', 'MainPricelist::delete/$1', ['as' => 'main_pricelist.delete', 'filter' => 'permission:mainpricelist.delete']);
-    
+    $routes->get('restore/(:num)', 'MainPricelist::restore/$1', ['as' => 'main_pricelist.restore', 'filter' => 'permission:mainpricelist.restore']);
+    $routes->get('destroy/(:num)', 'MainPricelist::destroy/$1', ['as' => 'main_pricelist.destroy', 'filter' => 'permission:mainpricelist.force_delete']);
+
     $routes->post('import', 'MainPricelist::import', ['as' => 'main_pricelist.import', 'filter' => 'permission:mainpricelist.import']);
     $routes->get('template', 'MainPricelist::downloadTemplate', ['as' => 'main_pricelist.template', 'filter' => 'permission:mainpricelist.import']);
 });
@@ -344,20 +359,22 @@ $routes->group('delivery-product', ['filter' => 'auth'], function($routes) {
     $routes->post('status/(:num)', 'DeliveryProduct::updateStatus/$1', ['as' => 'deliveryproducts.status', 'filter' => 'permission:deliveryproducts.process']);
    
     $routes->get('get-transaction-details', 'DeliveryProduct::getTransactionDetails', ['filter' => 'permission:deliveryproducts.create']);
+    $routes->get('get-multi-transaction-details', 'DeliveryProduct::getMultiTransactionDetails', ['filter' => 'permission:deliveryproducts.create']);
     $routes->get('get-delivery-details', 'DeliveryProduct::getDeliveryDetails', ['filter' => 'permission:deliveryproducts.view']);
     $routes->get('get-unit-conversions', 'DeliveryProduct::getUnitConversions', ['filter' => 'permission:deliveryproducts.create']);
 });
 
 // Delivery Materials
 $routes->group('delivery-material', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'deliveryMaterial::create', ['as' => 'deliverymaterials.create', 'filter' => 'permission:deliverymaterials.create']);
-    $routes->post('update/(:num)', 'deliveryMaterial::update/$1', ['as' => 'deliverymaterials.update', 'filter' => 'permission:deliverymaterials.edit']);
-    $routes->get('delete/(:num)', 'deliveryMaterial::delete/$1', ['as' => 'deliverymaterials.delete', 'filter' => 'permission:deliverymaterials.delete']);
-    $routes->post('status/(:num)', 'deliveryMaterial::updateStatus/$1', ['as' => 'deliverymaterials.status', 'filter' => 'permission:deliverymaterials.process']);
+    $routes->post('', 'DeliveryMaterial::create', ['as' => 'deliverymaterials.create', 'filter' => 'permission:deliverymaterials.create']);
+    $routes->post('update/(:num)', 'DeliveryMaterial::update/$1', ['as' => 'deliverymaterials.update', 'filter' => 'permission:deliverymaterials.edit']);
+    $routes->get('delete/(:num)', 'DeliveryMaterial::delete/$1', ['as' => 'deliverymaterials.delete', 'filter' => 'permission:deliverymaterials.delete']);
+    $routes->post('status/(:num)', 'DeliveryMaterial::updateStatus/$1', ['as' => 'deliverymaterials.status', 'filter' => 'permission:deliverymaterials.process']);
    
-    $routes->get('get-transaction-details', 'deliveryMaterial::getTransactionDetails', ['filter' => 'permission:deliverymaterials.create']);
-    $routes->get('get-delivery-details', 'deliveryMaterial::getDeliveryDetails', ['filter' => 'permission:deliverymaterials.view']);
-    $routes->get('get-unit-conversions', 'deliveryMaterial::getUnitConversions', ['filter' => 'permission:deliverymaterials.create']);
+    $routes->get('get-transaction-details', 'DeliveryMaterial::getTransactionDetails', ['filter' => 'permission:deliverymaterials.create']);
+    $routes->get('get-multi-transaction-details', 'DeliveryMaterial::getMultiTransactionDetails', ['filter' => 'permission:deliverymaterials.create']);
+    $routes->get('get-delivery-details', 'DeliveryMaterial::getDeliveryDetails', ['filter' => 'permission:deliverymaterials.view']);
+    $routes->get('get-unit-conversions', 'DeliveryMaterial::getUnitConversions', ['filter' => 'permission:deliverymaterials.create']);
 });
 
 // Transactions
@@ -381,10 +398,22 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'filter' => 'permission:transactions.view'
     ]);
     
-    // Delete transaction
+    // Soft delete transaction
     $routes->get('delete/(:num)', 'Transaction::delete/$1', [
         'as' => 'transactions.delete',
-        'filter' => 'permission:transactions.view'
+        'filter' => 'permission:transactions.delete'
+    ]);
+
+    // Restore soft-deleted transaction
+    $routes->get('restore/(:num)', 'Transaction::restore/$1', [
+        'as' => 'transactions.restore',
+        'filter' => 'permission:transactions.delete'
+    ]);
+
+    // Hard delete transaction (permanent)
+    $routes->get('destroy/(:num)', 'Transaction::destroy/$1', [
+        'as' => 'transactions.destroy',
+        'filter' => 'permission:transactions.force_delete'
     ]);
     
     // Update status
@@ -471,7 +500,15 @@ $routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
     ]);
     $routes->get('delete/(:num)', 'TransactionMaterial::delete/$1', [
         'as' => 'transaction_material.delete',
-        'filter' => 'permission:transaction_material.view'
+        'filter' => 'permission:transaction_material.delete'
+    ]);
+    $routes->get('restore/(:num)', 'TransactionMaterial::restore/$1', [
+        'as' => 'transaction_material.restore',
+        'filter' => 'permission:transaction_material.delete'
+    ]);
+    $routes->get('destroy/(:num)', 'TransactionMaterial::destroy/$1', [
+        'as' => 'transaction_material.destroy',
+        'filter' => 'permission:transaction_material.force_delete'
     ]);
     $routes->post('update-status/(:num)', 'TransactionMaterial::updateStatus/$1', [
         'as' => 'transaction_material.updateStatus',
@@ -512,6 +549,14 @@ $routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
         'as' => 'transaction_material.material_finished',
         'filter' => 'permission:transaction_material.material'
     ]);
+    $routes->post('add-others-line/(:num)', 'TransactionMaterial::addOthersLine/$1', [
+        'as' => 'transaction_material.addOthersLine',
+        'filter' => 'permission:transaction_material.material'
+    ]);
+    $routes->post('delete-others-line/(:num)', 'TransactionMaterial::deleteOthersLine/$1', [
+        'as' => 'transaction_material.deleteOthersLine',
+        'filter' => 'permission:transaction_material.material'
+    ]);
 });
 
 // Material Orders Routes
@@ -531,6 +576,7 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
     
     // Reports
     $routes->get('reports', 'MaterialOrder::reports', ['as' => 'dashboard.material_orders.reports']);
+    $routes->get('get-unit-conversions', 'MaterialOrder::getUnitConversions', ['as' => 'dashboard.material_orders.get_unit_conversions']);
 });
 
 // Checkups

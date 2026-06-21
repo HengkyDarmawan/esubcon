@@ -56,6 +56,7 @@
                 if (!empty($assignedMenuIds)) {
                     $otherMenus = $db->table('menus')
                         ->select('id, name, code, route, icon')
+                        ->where('is_active', true)
                         ->whereNotIn('id', $assignedMenuIds)
                         ->orderBy('id', 'asc')
                         ->get()
@@ -63,6 +64,7 @@
                 } else {
                     $otherMenus = $db->table('menus')
                         ->select('id, name, code, route, icon')
+                        ->where('is_active', true)
                         ->orderBy('id', 'asc')
                         ->get()
                         ->getResultArray();
@@ -77,6 +79,7 @@
                         ->select('menus.id, menus.name, menus.code, menus.route, menus.icon')
                         ->join('menus', 'menus.id = menu_category_details.menu_id')
                         ->where('menu_category_details.menu_category_id', $category['id'])
+                        ->where('menus.is_active', true)
                         ->orderBy('menu_category_details."order"', 'asc')
                         ->get()
                         ->getResultArray();

@@ -146,8 +146,14 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <div class="d-flex align-items-center">
-                        <h4 class="card-title">Transaction Material Material List</h4>
+                    <div class="d-flex align-items-center justify-content-between">
+                        <h4 class="card-title">Transaction Material List</h4>
+                        <?php if (user_permission('transaction_material.delete')): ?>
+                        <a href="?show_deleted=<?= $showDeleted ? '0' : '1' ?>&date_from=<?= $dateFrom ?>&date_to=<?= $dateTo ?>"
+                           class="btn btn-sm <?= $showDeleted ? 'btn-warning' : 'btn-outline-secondary' ?>">
+                            <i class="fa fa-trash"></i> <?= $showDeleted ? 'Sembunyikan Terhapus' : 'Tampilkan Terhapus' ?>
+                        </a>
+                        <?php endif ?>
                     </div>
                 </div>
                 <div class="card-body">
@@ -165,14 +171,16 @@
                             </thead>
                             <tbody>
                                 <?php foreach ($transactions as $no => $transaction): ?>
-                                <tr>
+                                <?php $isDeleted = !empty($transaction['deleted_at']); ?>
+                                <tr class="<?= $isDeleted ? 'table-danger' : '' ?>">
                                     <td><?= $no+1 ?></td>
-                                    <td><strong><?= esc($transaction['code']) ?></strong></td>
-                                    <!-- <td><?= date('d/m/Y', strtotime($transaction['date'])) ?></td> -->
+                                    <td><strong><?= esc($transaction['code']) ?></strong><?= $isDeleted ? ' <span class="badge badge-danger">Dihapus</span>' : '' ?></td>
                                     <td><?= esc($transaction['date']) ?></td>
                                     <td><?= esc($transaction['vendor']) ?></td>
                                     <td>
-                                        <?php if ($transaction['status_cancel'] == 1): ?>
+                                        <?php if ($isDeleted): ?>
+                                            <span class="badge badge-danger">Dihapus</span>
+                                        <?php elseif ($transaction['status_cancel'] == 1): ?>
                                             <span class="badge badge-danger">Cancel</span>
                                         <?php elseif ($transaction['status_sj'] == 0): ?>
                                             <span class="badge badge-info">Check PO Material by Subcon</span>
@@ -186,51 +194,34 @@
                                     </td>
                                     <td>
                                         <div class="form-button-action">
-                                            <?php if (user_permission('transaction_material.view')) { ?>
-                                                <!-- <a href="<?= route('transaction_material.view', $transaction['id']) ?>" 
-                                                   class="btn m-1 btn-info btn-sm" 
-                                                   data-original-title="View Transaction">
-                                                    <i class="fa fa-eye"></i> Detail
-                                                </a> -->
-                                            <?php } ?>
-
-                                            <?php if ($transaction['status_cancel'] == 0): ?>
-                                                <!-- <a href="<?= base_url('files/po_fg/po_fg_'.$transaction['id'].'.pdf') ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a> -->
+                                            <?php if (!$isDeleted): ?>
+                                                <a href="<?= route('transaction_material.material', $transaction['id']) ?>"
+                                                   class="btn m-1 btn-info btn-sm" title="Material Order">
+                                                    <i class="fa fa-box"></i> Material Order
+                                                </a>
                                             <?php endif ?>
-
-                                            <a href="<?= route('transaction_material.material', $transaction['id']) ?>" 
-                                               class="btn m-1 btn-info btn-sm" 
-                                               data-original-title="View Transaction">
-                                                <i class="fa fa-box"></i> Material Order
-                                            </a>
+                                            <?php if ($isDeleted && user_permission('transaction_material.delete')): ?>
+                                                <a href="<?= route_to('transaction_material.restore', $transaction['id']) ?>"
+                                                   class="btn m-1 btn-success btn-sm"
+                                                   onclick="return confirm('Pulihkan transaction <?= esc($transaction['code']) ?>?')">
+                                                    <i class="fa fa-undo"></i> Pulihkan
+                                                </a>
+                                            <?php endif ?>
+                                            <?php if (!$isDeleted && user_permission('transaction_material.delete')): ?>
+                                                <button type="button" class="btn btn-warning m-1 btn-sm"
+                                                        onclick="softDeleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')"
+                                                        title="Nonaktifkan">
+                                                    <i class="fa fa-trash"></i> Hapus
+                                                </button>
+                                            <?php endif ?>
+                                            <?php if (user_permission('transaction_material.force_delete')): ?>
+                                                <button type="button" class="btn btn-danger m-1 btn-sm"
+                                                        onclick="hardDeleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')"
+                                                        title="Hapus Permanen">
+                                                    <i class="fa fa-times"></i> Hapus Permanen
+                                                </button>
+                                            <?php endif ?>
                                         </div>
-                                        <!-- <div class="form-button-action"> -->
-                                            <?php if (user_permission('transaction_material.create')) {
-                                                // && $transaction['status_sj'] == 0
-                                            ?>
-                                                <!-- <button type="button" class="btn btn-danger m-1 btn-sm" 
-                                                        onclick="deleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-trash"></i> Delete
-                                                </button> -->
-                                                <?php if ($transaction['status_sj'] == 0 && $transaction['status_cancel'] == 0): ?>
-                                                    <!-- <button type="button" class="btn btn-warning m-1 btn-sm" 
-                                                            onclick="cancelTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
-                                                            data-original-title="Remove">
-                                                        <i class="fa fa-undo"></i> Cancel
-                                                    </button> -->
-                                                <?php endif ?>
-                                            <?php } ?>
-                                            <?php if (user_permission('transaction_material.view')) { ?>
-                                                <!-- <button type="button" class="btn btn-primary m-1 btn-sm" 
-                                                        onclick="flowTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')" 
-                                                        data-original-title="Remove">
-                                                    <i class="fa fa-eye"></i> Flow
-                                                </button> -->
-                                            <?php } ?>
-
-                                            
-                                        <!-- </div> -->
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -277,69 +268,48 @@
     </div>
 <?php } ?>
 
-<?php if (user_permission('transaction_material.view')) { ?>
-    <div class="modal fade" id="deleteTransactionModal" tabindex="-1" role="dialog" aria-labelledby="deleteTransactionModalLabel" aria-hidden="true">
+<?php if (user_permission('transaction_material.delete')): ?>
+    <div class="modal fade" id="softDeleteModal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteTransactionModalLabel">Delete Transaction</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                    <h5 class="modal-title">Nonaktifkan Transaction</h5>
+                    <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete transaction <strong id="deleteTransactionNumber"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone and will also delete all related transaction details!</p>
+                    <p>Nonaktifkan transaction <strong id="softDeleteCode"></strong>?</p>
+                    <p class="text-warning">Transaction akan disembunyikan tapi bisa dipulihkan kembali.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteTransactionBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmSoftDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
                 </div>
             </div>
         </div>
     </div>
+<?php endif ?>
 
-    <div class="modal fade" id="cancelTransactionModal" tabindex="-1" role="dialog" aria-labelledby="cancelTransactionModalLabel" aria-hidden="true">
+<?php if (user_permission('transaction_material.force_delete')): ?>
+    <div class="modal fade" id="hardDeleteModal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="deleteTransactionModalLabel">Cancel Transaction</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen Transaction</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to cancel transaction <strong id="cancelTransactionNumber"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone and will also cancel all related transaction details!</p>
+                    <p>Hapus permanen transaction <strong id="hardDeleteCode"></strong>?</p>
+                    <p class="text-danger"><strong>Tindakan ini tidak bisa dibatalkan.</strong> Semua data detail akan ikut terhapus.</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <a href="#" id="confirmCancelTransactionBtn" class="btn btn-danger">Do Cancel Transaction</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmHardDeleteBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
     </div>
-
-    <div class="modal fade" id="flowTransactionModal" tabindex="-1" role="dialog" aria-labelledby="flowTransactionModalLabel" aria-hidden="true">
-        <div class="modal-dialog" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="deleteTransactionModalLabel">Delete Transaction</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <p>Are you sure you want to delete transaction <strong id="deleteTransactionNumber"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone and will also delete all related transaction details!</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteTransactionBtn" class="btn btn-danger">Delete</a>
-                </div>
-            </div>
-        </div>
-    </div>
+<?php endif ?>
+<?php if (user_permission('transaction_material.create')): ?>
     <div class="modal fade" id="addTransactionModal" tabindex="-1" role="dialog" aria-labelledby="addTransactionModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
@@ -352,11 +322,13 @@
                 <form action="<?= base_url('transaction_material/preview') ?>" method="post">
                     <div class="modal-body">
                         <div class="form-group">
-                            <label for="transaction_id">Product</label>
+                            <label for="transaction_id">Schedule / Vendor</label>
                             <select class="form-control selectpicker" data-live-search="true" id="transaction_id" name="transaction_id" required>
-                                <option value="">Select Transaction</option>
+                                <option value="">-- Pilih Schedule --</option>
                                 <?php foreach ($transaction_raw as $unit): ?>
-                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
+                                    <option value="<?= $unit['id'] ?>">
+                                        <?= esc($unit['code']) ?> &mdash; <?= esc($unit['vendor']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -369,7 +341,7 @@
             </div>
         </div>
     </div>
-<?php } ?>
+<?php endif; ?>
 
 <form id="updateStatusForm" method="post" style="display: none;">
     <input type="hidden" id="statusInput" name="status">
@@ -399,10 +371,16 @@ $(document).ready(function() {
     }).draw();
 });
 
-function deleteTransaction(id, poNumber) {
-    $('#deleteTransactionNumber').text(poNumber);
-    $('#confirmDeleteTransactionBtn').attr('href', '<?= route_to('transaction_material.delete', 0) ?>'.replace('0', id));
-    $('#deleteTransactionModal').modal('show');
+function softDeleteTransaction(id, code) {
+    $('#softDeleteCode').text(code);
+    $('#confirmSoftDeleteBtn').attr('href', '<?= route_to('transaction_material.delete', 0) ?>'.replace('0', id));
+    $('#softDeleteModal').modal('show');
+}
+
+function hardDeleteTransaction(id, code) {
+    $('#hardDeleteCode').text(code);
+    $('#confirmHardDeleteBtn').attr('href', '<?= route_to('transaction_material.destroy', 0) ?>'.replace('0', id));
+    $('#hardDeleteModal').modal('show');
 }
 
 function cancelTransaction(id, poNumber) {
@@ -417,11 +395,6 @@ function updateStatus(id, status) {
         $('#statusInput').val(status);
         $('#updateStatusForm').submit();
     }
-}
-
-function flowTransaction(id, poNumber) {
-    $('#flowTransactionNumber').text(poNumber);
-    $('#flowTransactionModal').modal('show');
 }
 
 

@@ -52,7 +52,15 @@ class MainPricelist extends BaseController
 
         $insert = $this->mainPricelistModel->insert($data);
         if ($insert) {
-            $id_pricelist = $this->mainPricelistModel->where('id',$insert)->first()['id'];
+            $id_pricelist = (int) $insert;
+
+            // Auto-nonaktif pricelist lama milik subcon yang sama (hanya jika header aktif)
+            if ($data['status'] == '1') {
+                $this->mainPricelistModel->deactivateBySubcon(
+                    (int) $data['subcon_id'], $id_pricelist
+                );
+            }
+
             foreach ($this->request->getPost('main_product_id') as $key => $value) {
                 if ($this->request->getPost('main_product_id')[$key] != null) {
                     $data_detail = [
@@ -61,7 +69,16 @@ class MainPricelist extends BaseController
                         'total_price' => $this->request->getPost('total_price')[$key] ,
                         'status' => $this->request->getPost('status') ,
                     ];
-                    $this->mainPricelistDetailModel->insert($data_detail);
+                    $detailId = $this->mainPricelistDetailModel->insert($data_detail);
+
+                    // Auto-nonaktif harga lama untuk produk+subcon sama (hanya jika detail aktif)
+                    if ($detailId && $data_detail['status'] == '1') {
+                        $this->mainPricelistDetailModel->deactivateDuplicateForSubcon(
+                            (int) $data_detail['main_product_id'],
+                            (int) $data['subcon_id'],
+                            (int) $detailId
+                        );
+                    }
                 }
             }
 
@@ -99,6 +116,12 @@ class MainPricelist extends BaseController
         ];
         
         if ($this->mainPricelistModel->update($id, $data)) {
+            // Auto-nonaktif pricelist lama milik subcon yang sama jika header diaktifkan
+            if ($data['status'] == '1') {
+                $this->mainPricelistModel->deactivateBySubcon(
+                    (int) $data['subcon_id'], (int) $id
+                );
+            }
             addLogHistory(session()->get('user_id'), 'UPDATE', 'main_pricelist');
             return redirect()->to('/dashboard/main_pricelist')->with('success', 'Main pricelist updated successfully!');
         } else {
@@ -112,21 +135,60 @@ class MainPricelist extends BaseController
         if (!$product) {
             return redirect()->to('/dashboard/main_pricelist')->with('error', 'Main pricelist not found!');
         }
-        
-        $product_delete = $this->mainPricelistModel->update($id, [
-            'status'=>'0'
-        ]);
-        
-        if ($product_delete) {
-            $this->mainPricelistDetailModel->builder()
-            ->where('main_pricelist_id', $id)
-            ->update(['status' => '0']);
 
-            addLogHistory(session()->get('user_id'), 'DELETE', 'main_pricelist');
-            return redirect()->to('/dashboard/main_pricelist')->with('success', 'Main pricelist deleted successfully!');
+        $product_delete = $this->mainPricelistModel->update($id, ['status' => '0']);
+
+        if ($product_delete) {
+            $this->mainPricelistDetailModel->builder()->where('main_pricelist_id', $id)->update(['status' => '0']);
+            addLogHistory(session()->get('user_id'), 'SOFT_DELETE', 'main_pricelist');
+            return redirect()->to('/dashboard/main_pricelist')->with('success', 'Main Pricelist berhasil dinonaktifkan!');
         } else {
-            return redirect()->to('/dashboard/main_pricelist')->with('error', 'Failed to delete main pricelist!');
+            return redirect()->to('/dashboard/main_pricelist')->with('error', 'Gagal menonaktifkan main pricelist!');
         }
+    }
+
+    public function restore($id)
+    {
+        $product = $this->mainPricelistModel->where('id', $id)->first();
+        if (!$product) {
+            return redirect()->to('/dashboard/main_pricelist')->with('error', 'Main pricelist not found!');
+        }
+
+        $this->mainPricelistModel->update($id, ['status' => '1']);
+
+        // Auto-nonaktif pricelist lain milik subcon yang sama (header-level)
+        $this->mainPricelistModel->deactivateBySubcon(
+            (int) $product['subcon_id'], (int) $id
+        );
+
+        $this->mainPricelistDetailModel->builder()->where('main_pricelist_id', $id)->update(['status' => '1']);
+
+        // Reaktivasi → untuk tiap produk di pricelist ini, nonaktifkan harga lama
+        // milik subcon yang sama di pricelist lain.
+        $details = $this->mainPricelistDetailModel->where('main_pricelist_id', $id)->findAll();
+        foreach ($details as $d) {
+            $this->mainPricelistDetailModel->deactivateDuplicateForSubcon(
+                (int) $d['main_product_id'],
+                (int) $product['subcon_id'],
+                (int) $d['id']
+            );
+        }
+
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'main_pricelist');
+        return redirect()->to('/dashboard/main_pricelist')->with('success', 'Main Pricelist berhasil dipulihkan!');
+    }
+
+    public function destroy($id)
+    {
+        $product = $this->mainPricelistModel->where('id', $id)->first();
+        if (!$product) {
+            return redirect()->to('/dashboard/main_pricelist')->with('error', 'Main pricelist not found!');
+        }
+
+        $this->mainPricelistDetailModel->builder()->where('main_pricelist_id', $id)->delete();
+        $this->mainPricelistModel->where('id', $id)->delete();
+        addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'main_pricelist');
+        return redirect()->to('/dashboard/main_pricelist')->with('success', 'Main Pricelist berhasil dihapus permanen!');
     }
 
     public function generateCodeDocument($builder, $dateField = 'created_at'){
@@ -220,7 +282,12 @@ class MainPricelist extends BaseController
                     'created_by'      => session()->get('user_id'),
                 ];
 
-                if ($this->mainPricelistModel->insert($data)) {
+                $insertId = $this->mainPricelistModel->insert($data);
+                if ($insertId) {
+                    // Auto-nonaktif pricelist lama milik subcon yang sama
+                    $this->mainPricelistModel->deactivateBySubcon(
+                        (int) $subcon_id, (int) $insertId
+                    );
                     $successCount++;
                 } else {
                     $errors[] = "Row {$rowNumber}: Failed to import main pricelist";

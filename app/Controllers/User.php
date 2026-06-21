@@ -101,17 +101,44 @@ class User extends BaseController
         if (!$user) {
             return redirect()->to('/dashboard/users')->with('error', 'User not found!');
         }
-        
-        $data_del1 = $this->logHistoryModel->where('user_id',$id)->get()->getRowArray();getRowArray();
-        if ($data_del1) {
-            return redirect()->back()->with('error', 'Data in Use');
-        }
-        
+
         if ($this->userModel->delete($id)) {
-            addLogHistory(session()->get('user_id'), 'DELETE', 'users');
-            return redirect()->to('/dashboard/users')->with('success', 'User deleted successfully!');
+            addLogHistory(session()->get('user_id'), 'SOFT_DELETE', 'users');
+            return redirect()->to('/dashboard/users')->with('success', 'User berhasil dinonaktifkan!');
         } else {
-            return redirect()->to('/dashboard/users')->with('error', 'Failed to delete user!');
+            return redirect()->to('/dashboard/users')->with('error', 'Gagal menonaktifkan user!');
         }
+    }
+
+    public function destroy($id)
+    {
+        $user = $this->userModel->withDeleted()->find($id);
+        if (!$user) {
+            return redirect()->to('/dashboard/users')->with('error', 'User not found!');
+        }
+
+        $data_del1 = $this->logHistoryModel->where('user_id', $id)->get()->getRowArray();
+        if ($data_del1) {
+            return redirect()->back()->with('error', 'Data in Use — user masih memiliki log history!');
+        }
+
+        if ($this->userModel->delete($id, true)) {
+            addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'users');
+            return redirect()->to('/dashboard/users')->with('success', 'User berhasil dihapus permanen!');
+        } else {
+            return redirect()->to('/dashboard/users')->with('error', 'Gagal menghapus user!');
+        }
+    }
+
+    public function restore($id)
+    {
+        $user = $this->userModel->withDeleted()->find($id);
+        if (!$user) {
+            return redirect()->to('/dashboard/users')->with('error', 'User not found!');
+        }
+
+        $this->userModel->update($id, ['deleted_at' => null]);
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'users');
+        return redirect()->to('/dashboard/users')->with('success', 'User berhasil dipulihkan!');
     }
 }

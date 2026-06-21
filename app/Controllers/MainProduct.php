@@ -3,25 +3,31 @@
 namespace App\Controllers;
 
 use App\Models\MainProductModel;
+use App\Models\MainProductDetailModel;
 use App\Models\UnitModel;
 use App\Models\MainBomModel;
 use App\Models\MainPricelistDetailModel;
+use App\Models\SubconModel;
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class MainProduct extends BaseController
 {
     protected $mainProductModel;
+    protected $mainProductDetailModel;
     protected $mainBomModel;
     protected $unitModel;
     protected $mainPricelistDetailModel;
-    
+    protected $subconModel;
+
     public function __construct()
     {
         $this->mainProductModel = new MainProductModel();
+        $this->mainProductDetailModel = new MainProductDetailModel();
         $this->unitModel = new UnitModel();
         $this->mainBomModel = new MainBomModel();
         $this->mainPricelistDetailModel = new MainPricelistDetailModel();
+        $this->subconModel = new SubconModel();
     }
     
     public function create()
@@ -100,6 +106,37 @@ class MainProduct extends BaseController
         }
     }
     
+    public function restore($id)
+    {
+        $product = $this->mainProductModel->where('id', $id)->first();
+        if (!$product) {
+            return redirect()->to('/dashboard/main_product')->with('error', 'Main Product not found!');
+        }
+
+        $this->mainProductModel->update($id, ['status' => '1']);
+        $this->mainPricelistDetailModel->builder()->where('main_product_id', $id)->update(['status' => '1']);
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'main_product');
+        return redirect()->to('/dashboard/main_product')->with('success', 'Main Product berhasil dipulihkan!');
+    }
+
+    public function destroy($id)
+    {
+        $product = $this->mainProductModel->where('id', $id)->first();
+        if (!$product) {
+            return redirect()->to('/dashboard/main_product')->with('error', 'Main Product not found!');
+        }
+
+        $data_del1 = $this->mainBomModel->where('main_product_id', $id)->get()->getRowArray();
+        if ($data_del1) {
+            return redirect()->back()->with('error', 'Tidak bisa hapus permanen! Main Product masih memiliki data BOM!');
+        }
+
+        $this->mainPricelistDetailModel->builder()->where('main_product_id', $id)->delete();
+        $this->mainProductModel->where('id', $id)->delete();
+        addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'main_product');
+        return redirect()->to('/dashboard/main_product')->with('success', 'Main Product berhasil dihapus permanen!');
+    }
+
     public function delete($id)
     {
         $product = $this->mainProductModel->find($id);
@@ -176,7 +213,7 @@ class MainProduct extends BaseController
                 $status = $row[4] == 'active' ? '1' : '0';
                 $note = trim($row[5]);
                 $quantity = isset($row[6]) ? (is_numeric(trim($row[6])) ? (float)trim($row[6]) : 0) : 0;
-                $subcon_code = trim($row[6]);
+                $subcon_code = isset($row[7]) ? trim($row[7]) : '';
 
                 if (empty($code) && empty($name) && empty($category)) {
                     continue;
@@ -211,15 +248,19 @@ class MainProduct extends BaseController
                     continue;
                 }
 
+                $subcon_id = null;
                 if (empty($subcon_code)) {
                     $errors[] = "Row {$rowNumber}: Subcon Code is required";
                     $errorCount++;
                     continue;
                 } else {
-                    $subcon_code = $this->subconModel->where('code', $subcon_code)->first();
-                    if ($subcon_code) {
-                        $subcon_code = $subcon_code->id;
+                    $subcon = $this->subconModel->where('code', $subcon_code)->first();
+                    if (!$subcon) {
+                        $errors[] = "Row {$rowNumber}: Subcon Code '{$subcon_code}' not found";
+                        $errorCount++;
+                        continue;
                     }
+                    $subcon_id = $subcon['id'];
                 }
 
                 $data = [
@@ -303,7 +344,7 @@ class MainProduct extends BaseController
         $hiddenSheet = $spreadsheet->createSheet();
         $hiddenSheet->setTitle('Data');
         
-        $categoryList = ['FG','Material','Service'];
+        $categoryList = ['FG','Material','Others Material','Service'];
         $row = 1;
         foreach ($categoryList as $status) {
             $hiddenSheet->setCellValue('A' . $row, $status);

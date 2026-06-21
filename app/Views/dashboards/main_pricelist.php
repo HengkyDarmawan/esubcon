@@ -162,10 +162,24 @@
                                             <?php } ?>
 
                                             <?php if (user_permission('mainpricelist.delete') && $product['status'] == 1) { ?>
-                                                <button type="button" class="btn btn-link btn-danger" 
-                                                        onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['number']) ?>')" 
-                                                        data-original-title="Remove"
-                                                        title="Delete Pricelist">
+                                                <button type="button" class="btn btn-link btn-warning"
+                                                        onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['number']) ?>')"
+                                                        title="Nonaktifkan">
+                                                    <i class="fa fa-eye-slash"></i>
+                                                </button>
+                                            <?php } ?>
+                                            <?php if (user_permission('mainpricelist.restore') && $product['status'] == 0) { ?>
+                                                <a href="<?= base_url('main_pricelist/restore/' . $product['id']) ?>"
+                                                   class="btn btn-link btn-success"
+                                                   onclick="return confirm('Pulihkan pricelist ini?')"
+                                                   title="Pulihkan">
+                                                    <i class="fa fa-undo"></i>
+                                                </a>
+                                            <?php } ?>
+                                            <?php if (user_permission('mainpricelist.force_delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger"
+                                                        onclick="destroyProduct(<?= $product['id'] ?>, '<?= esc($product['number']) ?>')"
+                                                        title="Hapus Permanen">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             <?php } ?>
@@ -341,18 +355,44 @@
         <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="deleteProductModalLabel">Delete Pricelist</h5>
+                    <h5 class="modal-title" id="deleteProductModalLabel">Nonaktifkan Pricelist</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body">
-                    <p>Are you sure you want to delete Pricelist <strong id="deleteProductName"></strong>?</p>
-                    <p class="text-danger">This action cannot be undone!</p>
+                    <p>Nonaktifkan Pricelist <strong id="deleteProductName"></strong>?</p>
+                    <p class="text-muted">Data tidak dihapus permanen — bisa dipulihkan kembali (status menjadi Inactive).</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-warning">Nonaktifkan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('mainpricelist.force_delete')) { ?>
+    <div class="modal fade" id="destroyProductModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Hapus Permanen Pricelist</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Hapus permanen Pricelist <strong id="destroyProductName"></strong>?</p>
+                    <div class="alert alert-danger mb-0">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <strong>PERINGATAN:</strong> Data akan dihapus selamanya dan TIDAK BISA dipulihkan!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <a href="#" id="confirmDestroyProductBtn" class="btn btn-danger">Hapus Permanen</a>
                 </div>
             </div>
         </div>
@@ -517,6 +557,12 @@
         $('#deleteProductName').text(name);
         $('#confirmDeleteBtn').attr('href', '<?= base_url('main_pricelist/delete') ?>/' + id);
         $('#deleteProductModal').modal('show');
+    }
+
+    function destroyProduct(id, name) {
+        $('#destroyProductName').text(name);
+        $('#confirmDestroyProductBtn').attr('href', '<?= base_url('main_pricelist/destroy') ?>/' + id);
+        $('#destroyProductModal').modal('show');
     }
 
     function addData(url) {

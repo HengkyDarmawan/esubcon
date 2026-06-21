@@ -68,6 +68,16 @@ class MainBom extends BaseController
         $insert = $this->mainBomModel->insert($data);
         if ($insert) {
             $id_bom = $this->mainBomModel->where('id',$insert)->first()['id'];
+
+            // Auto-nonaktif BOM lama yang produk+subcon-nya sama (hanya jika BOM ini aktif)
+            if ($data['status'] == '1') {
+                $this->mainBomModel->deactivateDuplicates(
+                    (int) $data['main_product_id'],
+                    (int) $data['subcon_id'],
+                    (int) $id_bom
+                );
+            }
+
             foreach ($this->request->getPost('main_material_id') as $key => $value) {
                 if ($this->request->getPost('name')[$key] != null) {
                     $data_detail = [
@@ -123,6 +133,12 @@ class MainBom extends BaseController
                 $this->mainBomDetailModel->builder()
                 ->where('main_bom_id', $id)
                 ->update(['status' => '1']);
+                // Aktif → nonaktifkan BOM lain dgn produk+subcon sama
+                $this->mainBomModel->deactivateDuplicates(
+                    (int) $data['main_product_id'],
+                    (int) $data['subcon_id'],
+                    (int) $id
+                );
             }else{
                 $this->mainBomDetailModel->builder()
                 ->where('main_bom_id', $id)
@@ -142,20 +158,47 @@ class MainBom extends BaseController
             return redirect()->to('/dashboard/main_bom')->with('error', 'Main bom not found!');
         }
 
-        $product_delete = $this->mainBomModel->update($id, [
-            'status'=>'0'
-        ]);
-        
-        if ($product_delete) {
-            $this->mainBomDetailModel->builder()
-            ->where('main_bom_id', $id)
-            ->update(['status' => '0']);
+        $product_delete = $this->mainBomModel->update($id, ['status' => '0']);
 
-            addLogHistory(session()->get('user_id'), 'DELETE', 'main_bom');
-            return redirect()->to('/dashboard/main_bom')->with('success', 'Main bom deleted successfully!');
+        if ($product_delete) {
+            $this->mainBomDetailModel->builder()->where('main_bom_id', $id)->update(['status' => '0']);
+            addLogHistory(session()->get('user_id'), 'SOFT_DELETE', 'main_bom');
+            return redirect()->to('/dashboard/main_bom')->with('success', 'Main BOM berhasil dinonaktifkan!');
         } else {
-            return redirect()->to('/dashboard/main_bom')->with('error', 'Failed to delete main bom!');
+            return redirect()->to('/dashboard/main_bom')->with('error', 'Gagal menonaktifkan main bom!');
         }
+    }
+
+    public function restore($id)
+    {
+        $product = $this->mainBomModel->where('id', $id)->first();
+        if (!$product) {
+            return redirect()->to('/dashboard/main_bom')->with('error', 'Main bom not found!');
+        }
+
+        $this->mainBomModel->update($id, ['status' => '1']);
+        $this->mainBomDetailModel->builder()->where('main_bom_id', $id)->update(['status' => '1']);
+        // Reaktivasi → nonaktifkan BOM lain dgn produk+subcon sama
+        $this->mainBomModel->deactivateDuplicates(
+            (int) $product['main_product_id'],
+            (int) $product['subcon_id'],
+            (int) $id
+        );
+        addLogHistory(session()->get('user_id'), 'RESTORE', 'main_bom');
+        return redirect()->to('/dashboard/main_bom')->with('success', 'Main BOM berhasil dipulihkan!');
+    }
+
+    public function destroy($id)
+    {
+        $product = $this->mainBomModel->where('id', $id)->first();
+        if (!$product) {
+            return redirect()->to('/dashboard/main_bom')->with('error', 'Main bom not found!');
+        }
+
+        $this->mainBomDetailModel->builder()->where('main_bom_id', $id)->delete();
+        $this->mainBomModel->where('id', $id)->delete();
+        addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'main_bom');
+        return redirect()->to('/dashboard/main_bom')->with('success', 'Main BOM berhasil dihapus permanen!');
     }
 
     public function generateCodeDocument($builder, $dateField = 'created_at'){
@@ -260,7 +303,14 @@ class MainBom extends BaseController
                     'created_by'     => session()->get('user_id'),
                 ];
 
-                if ($this->mainBomModel->insert($data)) {
+                $insertedId = $this->mainBomModel->insert($data);
+                if ($insertedId) {
+                    // Auto-nonaktif BOM lama dgn produk+subcon sama (import selalu status=1)
+                    $this->mainBomModel->deactivateDuplicates(
+                        (int) $main_product_id,
+                        (int) $subcon_id,
+                        (int) $insertedId
+                    );
                     $successCount++;
                 } else {
                     $errors[] = "Row {$rowNumber}: Failed to import main bom";

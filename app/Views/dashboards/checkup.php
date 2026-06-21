@@ -735,7 +735,7 @@
                         </div>
                         <div class="form-group">
                             <label for="employee_id">Employee</label>
-                            <select class="form-control selectpicker" id="employee_id" name="employee_id" data-live-search="true"  readonly>
+                            <select class="form-control selectpicker" id="employee_id" name="employee_id" data-live-search="true">
                                 <option value="">Choose Employee</option>
                                 <?php foreach($employee as $value): ?>
                                     <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
@@ -778,10 +778,7 @@
                             <label for="note2">Catatan 2</label>
                             <textarea class="form-control" id="note2" name="note2"></textarea>
                         </div>
-                        <div class="form-group d-none">
-                            <label for="confirm2_by">Confirm 2 By</label>
-                            <input type="number" class="form-control" id="confirm2_by" name="confirm2_by"value="<?= session()->get('user_id') ?>">
-                        </div>
+                        <input type="hidden" id="confirm2_by" name="confirm2_by" value="<?= session()->get('user_id') ?>">
                         <div class="form-group d-none">
                             <label for="confirm2_at">Confirm 2 At</label>
                             <input type="date" class="form-control" id="confirm2_at" name="confirm2_at"value="<?= date("Y-m-d") ?>">
@@ -800,10 +797,7 @@
                             <label for="note3">Catatan 3</label>
                             <textarea class="form-control" id="note3" name="note3"></textarea>
                         </div>
-                        <div class="form-group d-none">
-                            <label for="confirm3_by">Confirm 3 By</label>
-                            <input type="number" class="form-control" id="confirm3_by" name="confirm3_by"value="<?= session()->get('user_id') ?>">
-                        </div>
+                        <input type="hidden" id="confirm3_by" name="confirm3_by" value="<?= session()->get('user_id') ?>">
                         <div class="form-group d-none">
                             <label for="confirm3_at">Confirm 3 At</label>
                             <input type="date" class="form-control" id="confirm3_at" name="confirm3_at"value="<?= date("Y-m-d") ?>">
@@ -1070,6 +1064,7 @@ function processCheckup(id, date_fix, date_use, employee_id, employee_id2, emplo
     $('#processCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
     $('#processCheckupModal #product_id').val(product_id).selectpicker('refresh');
     $('#processCheckupModal #transaction_id').val(transaction_id).selectpicker('refresh');
+    $('#processCheckupModal #employee_id').val('').selectpicker('refresh');
     $('#processCheckupModal #total_production').val(total_production);
     $('#processCheckupModal #note_ok1').val(total_ok1);
     $('#processCheckupModal #note_ok2').val(total_ok2);

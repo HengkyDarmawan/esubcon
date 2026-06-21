@@ -235,7 +235,8 @@
                         </a>
                         <form action="<?= route_to('transactions.save') ?>" method="post" class="d-inline">
                             <input type="hidden" name="action" value="save_draft">
-                            <button type="submit" class="btn btn-info btn-lg">
+                            <button type="submit" class="btn btn-info btn-lg"
+                                    onclick="return confirm('Simpan transaksi ini? Pastikan semua data sudah benar.')">
                                 <i class="fa fa-save"></i> Save
                             </button>
                         </form>

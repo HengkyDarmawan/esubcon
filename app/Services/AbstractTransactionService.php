@@ -11,6 +11,7 @@ use App\Enums\LogAction;
 use App\Enums\TransactionStatus;
 use App\Exceptions\BusinessRuleException;
 use App\Exceptions\PricelistExpiredException;
+use App\Repositories\DeliveryProductDetailRepository;
 use App\Repositories\MainProductDetailRepository;
 use App\Repositories\MaterialOrderDetailRepository;
 use App\Repositories\MaterialOrderRepository;
@@ -47,10 +48,14 @@ abstract class AbstractTransactionService extends BaseService
         protected readonly ExcelImportService $excelImportService,
         protected readonly PurchaseOrderRepository $purchaseOrderRepository,
         protected readonly StockReservationRepository $stockReservationRepository,
+        protected readonly DeliveryProductDetailRepository $deliveryProductDetailRepository,
         LoggerInterface $logger,
     ) {
         parent::__construct($logger);
     }
+
+    /** Header material_orders aktif untuk satu siklus generateMaterialOrder (satu header per transaksi). */
+    private ?int $currentMaterialOrderId = null;
 
     abstract protected function importMode(): ImportMode;
     abstract protected function finishedMaterialTable(): string;
@@ -85,17 +90,28 @@ abstract class AbstractTransactionService extends BaseService
     {
         return $this->execute('generateMaterialOrder', function () use ($transactionId, $actorId, $straightCutProductIds): int {
             $transaction = $this->transactionRepository->findByIdOrFail($transactionId);
+            $this->guardNotCancelled($transaction);
+            $this->guardStatus($transaction, TransactionStatus::DRAFT, 'Generate PO Material');
 
             if ($this->transactionFlagValue() !== null) {
                 $this->transactionRepository->flagAsMaterial($transactionId);
             }
 
             return $this->transactionRepository->transaction(function () use ($transactionId, $straightCutProductIds, $actorId, $transaction): int {
-                // Idempotent: kalau user re-generate, lepas reservasi lama dulu supaya tidak double-count.
+                // Idempotent: kalau user re-generate, lepas reservasi lama dan hapus baris PO auto lama
+                // supaya tidak double-count / duplikat. Baris manual (Others Material) dipertahankan.
                 $this->stockReservationRepository->releaseByTransaction($transactionId, 'regenerate');
+                $this->materialOrderDetailRepository->deleteAutoByTransaction($transactionId);
+                // Bersihkan header kosong (termasuk sisa generate lama 1-header-per-material).
+                $this->materialOrderRepository->deleteEmptyByTransaction($transactionId);
+
+                // Satu header material_orders per transaksi: reuse yang sudah ada (mis. dari baris manual),
+                // atau dibuat lazily saat ada baris PO pertama (lihat processMaterialOrderLine).
+                $this->currentMaterialOrderId = $this->materialOrderRepository->findHeaderIdByTransaction($transactionId);
 
                 $withDetails = $this->transactionRepository->findWithDetailsOrFail($transactionId);
-                $globalStock = $this->stockAllocator->buildGlobalStock($withDetails['details']);
+                // Pakai stok live dengan FOR UPDATE lock — mencegah race condition concurrent generate.
+                $globalStock = $this->stockAllocator->buildLiveStock($withDetails['details'], withLock: true);
 
                 // Subscribe reservasi aktif milik subcon ini ke globalStock — supaya stok yg sudah
                 // di-reserve oleh transaksi lain TIDAK terbaca sebagai available untuk dipotong lagi.
@@ -112,14 +128,25 @@ abstract class AbstractTransactionService extends BaseService
 
                 $cutSet = array_map('intval', $straightCutProductIds);
 
+                // FG yang sudah diproduksi lewat checkup untuk transaksi ini (per product_id).
+                // Dipakai di processMaterialOrderLine() agar tidak meminjam FG transaksi lain.
+                $checkupFgMap = $this->loadCheckupFgByTransaction($transactionId);
+
                 foreach ($withDetails['details'] as $detail) {
+                    $detail['fg_from_checkup'] = (float) ($checkupFgMap[(int)($detail['product_id'] ?? 0)] ?? 0.0);
                     $this->maybeMarkStraightCut($detail, $straightCutProductIds);
 
                     // Cut-Qty checkbox semantik: cut HANYA bila product_id dicentang user.
                     // Sebelumnya selalu cut (flag straight_cut cuma ditulis ke DB tapi tidak dibaca).
                     $cutStock = in_array((int) ($detail['product_id'] ?? 0), $cutSet, true);
 
-                    foreach ($detail['boms'] as $material) {
+                    // Gabungkan baris BOM yang menunjuk material yang sama dalam satu FG menjadi satu
+                    // entri agar tidak menghasilkan >1 baris PO untuk kombinasi (FG + material) yang
+                    // sama — selaras dengan aturan "satu baris per (FG + material)" dan unique index
+                    // di material_order_details.
+                    $aggregatedBoms = $this->aggregateBomsByMaterial($detail['boms']);
+
+                    foreach ($aggregatedBoms as $material) {
                         $key = $this->stockAllocator->materialKey($material);
                         if ($key === null) {
                             continue;
@@ -149,26 +176,79 @@ abstract class AbstractTransactionService extends BaseService
     public function confirmBySubcon(int $transactionId, int $actorId): Result
     {
         return $this->execute('confirmBySubcon', function () use ($transactionId, $actorId): void {
-            $this->transactionRepository->updateById($transactionId, [
-                'status_sj' => TransactionStatus::CONFIRMED_SUBCON->value,
-                'confirm_po_material_subcon_by' => $actorId,
-                'confirm_po_material_subcon_at' => date('Y-m-d H:i:s'),
-            ]);
-            try {
-                \App\Support\ServiceFactory::poMaterialPdfService()->saveToFile($transactionId);
-            } catch (\Throwable $e) {
-                log_message('warning', 'PDF PO Material save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
-            }
-            $this->audit($actorId, LogAction::APPROVE, 'Transaction.SubconConfirm', ['transaction_id' => $transactionId]);
+            $tx = $this->transactionRepository->findByIdOrFail($transactionId);
+            $this->guardNotCancelled($tx);
+            $this->guardStatus($tx, TransactionStatus::DRAFT, 'Konfirmasi Subcon');
+
+            $this->transactionRepository->transaction(function () use ($transactionId, $actorId): void {
+                $this->transactionRepository->updateById($transactionId, [
+                    'status_sj'                    => TransactionStatus::FINISHED->value,
+                    'confirm_po_material_subcon_by' => $actorId,
+                    'confirm_po_material_subcon_at' => date('Y-m-d H:i:s'),
+                    'finished_irc_by'              => $actorId,
+                    'finished_irc_at'              => date('Y-m-d H:i:s'),
+                ]);
+
+                try {
+                    \App\Support\ServiceFactory::poMaterialPdfService()->saveToFile($transactionId);
+                } catch (\Throwable $e) {
+                    log_message('warning', 'PDF PO Material save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+                }
+
+                $materialOrders = $this->materialOrderRepository->findOrdersByTransaction($transactionId);
+                if (!empty($materialOrders)) {
+                    try {
+                        $deliveryMaterialModel       = new \App\Models\DeliveryMaterialModel();
+                        $deliveryMaterialDetailModel = new \App\Models\DeliveryMaterialDetailModel();
+                        $deliveryId = $deliveryMaterialModel->insert([
+                            'date'           => date('Y-m-d'),
+                            'transaction_id' => $transactionId,
+                            'status'         => 'pending',
+                        ]);
+                        if (!$deliveryId) {
+                            log_message('error', 'Delivery material insert failed for transaction ' . $transactionId . ': ' . json_encode($deliveryMaterialModel->errors()));
+                        } else {
+                            foreach ($materialOrders as $order) {
+                                if (! empty($order['is_manual']) || ! empty($order['is_others_material'])) {
+                                    continue;
+                                }
+                                $materialId = (int) ($order['material_id'] ?? 0);
+                                if ($materialId === 0) {
+                                    continue;
+                                }
+                                $deliveryMaterialDetailModel->insert([
+                                    'delivery_material_id' => $deliveryId,
+                                    'material_id'          => $materialId,
+                                    'transaction_id'       => $transactionId,
+                                    'qty'                  => (float) $order['quantity_ordered'],
+                                    'qty_received'         => 0,
+                                    'price'                => 0,
+                                    'price_service'        => 0,
+                                ]);
+                            }
+                        }
+                    } catch (\Throwable $e) {
+                        log_message('error', 'Auto-create delivery material failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+                    }
+                }
+
+                $this->releaseProductTemporaryQuantity($transactionId);
+                $this->stockReservationRepository->releaseByTransaction($transactionId, 'finished');
+                $this->audit($actorId, LogAction::APPROVE, 'Transaction.SubconConfirm', ['transaction_id' => $transactionId]);
+            });
         });
     }
 
-    /** Set the IRC-side approval status. */
+    /** Set the IRC-side approval status. Alur selesai di sini — penjahit hanya lihat PDF PO. */
     public function approveByIrc(int $transactionId, int $actorId): Result
     {
         return $this->execute('approveByIrc', function () use ($transactionId, $actorId): void {
+            $tx = $this->transactionRepository->findByIdOrFail($transactionId);
+            $this->guardNotCancelled($tx);
+            $this->guardStatus($tx, TransactionStatus::CONFIRMED_SUBCON, 'Approve IRC');
+
             $this->transactionRepository->updateById($transactionId, [
-                'status_sj' => TransactionStatus::APPROVED_IRC->value,
+                'status_sj'                  => TransactionStatus::APPROVED_IRC->value,
                 'confirm_po_material_irc_by' => $actorId,
                 'confirm_po_material_irc_at' => date('Y-m-d H:i:s'),
             ]);
@@ -177,10 +257,47 @@ abstract class AbstractTransactionService extends BaseService
             } catch (\Throwable $e) {
                 log_message('warning', 'PDF PO Material save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
             }
-            try {
-                \App\Support\ServiceFactory::sjMoPdfService()->saveToFile($transactionId);
-            } catch (\Throwable $e) {
-                log_message('warning', 'PDF SJ Material Order save failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+            $materialOrders = $this->materialOrderRepository->findOrdersByTransaction($transactionId);
+            if (!empty($materialOrders)) {
+                try {
+                    $deliveryMaterialModel       = new \App\Models\DeliveryMaterialModel();
+                    $deliveryMaterialDetailModel = new \App\Models\DeliveryMaterialDetailModel();
+                    $deliveryId = $deliveryMaterialModel->insert([
+                        'date'           => date('Y-m-d'),
+                        'transaction_id' => $transactionId,
+                        'status'         => 'pending',
+                    ]);
+                    if (!$deliveryId) {
+                        log_message('error', 'Delivery material insert failed for transaction ' . $transactionId . ': ' . json_encode($deliveryMaterialModel->errors()));
+                    } else {
+                        foreach ($materialOrders as $order) {
+                            // Skip baris Others Material (manual) — material_id NULL dan tidak ikut stok.
+                            if (! empty($order['is_manual']) || ! empty($order['is_others_material'])) {
+                                continue;
+                            }
+                            $materialId = (int) ($order['material_id'] ?? 0);
+                            if ($materialId === 0) {
+                                continue;
+                            }
+
+                            // Selalu simpan qty dalam base unit (quantity_ordered = base unit).
+                            // quantity_ordered2 hanya untuk display — tidak dipakai untuk delivery.
+                            $qty = (float) $order['quantity_ordered'];
+
+                            $deliveryMaterialDetailModel->insert([
+                                'delivery_material_id' => $deliveryId,
+                                'material_id'          => $materialId,
+                                'transaction_id'       => $transactionId,
+                                'qty'                  => $qty,
+                                'qty_received'         => 0,
+                                'price'                => 0,
+                                'price_service'        => 0,
+                            ]);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    log_message('error', 'Auto-create delivery material failed for transaction ' . $transactionId . ': ' . $e->getMessage());
+                }
             }
             $this->audit($actorId, LogAction::APPROVE, 'Transaction.IrcApprove', ['transaction_id' => $transactionId]);
         });
@@ -190,6 +307,16 @@ abstract class AbstractTransactionService extends BaseService
     public function finishTransaction(int $transactionId, int $actorId, ?string $finishedAt, bool $skipMaterialReconcile = false): Result
     {
         return $this->execute('finishTransaction', function () use ($transactionId, $actorId, $finishedAt, $skipMaterialReconcile): void {
+            $tx = $this->transactionRepository->findByIdOrFail($transactionId);
+            $this->guardNotCancelled($tx);
+            // Boleh finish dari APPROVED_IRC (2 — data lama) atau FINISHED (3 retry). Status 1 tidak dipakai lagi.
+            if (! in_array((int) ($tx['status_sj'] ?? 0), [
+                TransactionStatus::APPROVED_IRC->value,
+                TransactionStatus::FINISHED->value,
+            ], true)) {
+                throw BusinessRuleException::ruleViolation('Finish Transaction hanya dapat dilakukan setelah PO Material disimpan.', ['transaction_id' => $transactionId]);
+            }
+
             $this->transactionRepository->transaction(function () use ($transactionId, $actorId, $finishedAt, $skipMaterialReconcile): void {
                 if (! $skipMaterialReconcile) {
                     $this->reconcileReceivedMaterials($transactionId);
@@ -248,7 +375,25 @@ abstract class AbstractTransactionService extends BaseService
         });
     }
 
-    /** Delete a transaction and its details inside one DB transaction. */
+    /** Soft-delete a transaction (sets deleted_at, details preserved). */
+    public function softDeleteTransaction(int $transactionId, int $actorId): Result
+    {
+        return $this->execute('softDeleteTransaction', function () use ($transactionId, $actorId): void {
+            $this->transactionRepository->softDelete($transactionId);
+            $this->audit($actorId, LogAction::DELETE, 'Transaction.SoftDelete', ['transaction_id' => $transactionId]);
+        });
+    }
+
+    /** Restore a soft-deleted transaction (clears deleted_at). */
+    public function restoreTransaction(int $transactionId, int $actorId): Result
+    {
+        return $this->execute('restoreTransaction', function () use ($transactionId, $actorId): void {
+            $this->transactionRepository->restore($transactionId);
+            $this->audit($actorId, LogAction::UPDATE, 'Transaction.Restore', ['transaction_id' => $transactionId]);
+        });
+    }
+
+    /** Hard-delete a transaction and its details inside one DB transaction. */
     public function deleteTransaction(int $transactionId, int $actorId): Result
     {
         return $this->execute('deleteTransaction', function () use ($transactionId, $actorId): void {
@@ -262,6 +407,9 @@ abstract class AbstractTransactionService extends BaseService
 
     private function insertTransactionHeader(ExcelImportPayload $payload, array $subcon, int $actorId): int
     {
+        // Snapshot subcon utama saat ini → dokumen PDF transaksi ini terkunci ke subcon ini
+        $mainSubcon = (new \App\Models\SubconModel())->getMain();
+
         $headerData = $payload->header->toArray() + [
             'created_by'         => $actorId,
             'updated_by'         => $actorId,
@@ -272,6 +420,7 @@ abstract class AbstractTransactionService extends BaseService
             'status_fg'          => '0',
             'status_bill'        => '0',
             'subcon_id'          => (int) $subcon['id'],
+            'main_subcon_id'     => $mainSubcon ? (int) $mainSubcon['id'] : null,
         ];
 
         return $this->transactionRepository->create($headerData);
@@ -346,7 +495,11 @@ abstract class AbstractTransactionService extends BaseService
         // qty_available is the FG stock snapshot at save time — using product['quantity']
         // here would be wrong, because COALESCE(product_transactions.quantity, ...) overrides
         // it to 0 on re-read of an already-saved transaction.
-        $needed     = ($detail['qty'] - (float) ($detail['qty_available'] ?? 0)) * (float) $material['material_quantity'];
+        //
+        // Konversi ke base unit (stock unit) dengan dibagi ratio agar konsisten dengan
+        // material_order_details.quantity_needed yang juga dalam base unit.
+        $ratio      = $this->unitConverter->pickBomRatio($material);
+        $needed     = (($detail['qty'] - (float) ($detail['qty_available'] ?? 0)) * (float) $material['material_quantity']) / $ratio;
         $allocation = $this->stockAllocator->computeShortage($availableBefore, $needed);
 
         $this->materialTransactionRepository->record(
@@ -360,10 +513,50 @@ abstract class AbstractTransactionService extends BaseService
         return $allocation['available_after'];
     }
 
+    /**
+     * Gabungkan baris BOM dengan material yang sama (material key sama) menjadi satu entri,
+     * menjumlahkan material_quantity (kebutuhan per FG). Entri pertama dipakai sebagai
+     * representasi unit/harga; penjumlahan material_quantity akurat saat unit sama (kasus
+     * normal) dan tetap menghasilkan satu baris saat unit berbeda. Entri tanpa material key
+     * dibiarkan apa adanya (akan di-skip di loop utama).
+     *
+     * @param array<int, array<string, mixed>> $boms
+     * @return array<int, array<string, mixed>>
+     */
+    private function aggregateBomsByMaterial(array $boms): array
+    {
+        $merged      = [];
+        $unmergeable = [];
+        foreach ($boms as $material) {
+            $key = $this->stockAllocator->materialKey($material);
+            if ($key === null) {
+                $unmergeable[] = $material;
+                continue;
+            }
+            if (isset($merged[$key])) {
+                $merged[$key]['material_quantity'] =
+                    (float) ($merged[$key]['material_quantity'] ?? 0)
+                    + (float) ($material['material_quantity'] ?? 0);
+            } else {
+                $merged[$key] = $material;
+            }
+        }
+
+        return array_merge(array_values($merged), $unmergeable);
+    }
+
     private function processMaterialOrderLine(int $transactionId, array $detail, array $material, float $availableBefore, int $actorId, bool $cutStock = true): float
     {
-        // Convert needed to stock unit FIRST so we compare apples to apples with $availableBefore.
-        $qtyAvailable = (float) ($detail['qty_available'] ?? 0);
+        // FG yang tersedia untuk transaksi ini (transaction-scoped, bukan global live stock).
+        // Pakai snapshot saat import + FG yang diproduksi checkup milik transaksi ini.
+        // Tidak pakai main_product_details.quantity (live global) karena bisa include FG transaksi lain
+        // yang menyebabkan under-order. fgDelivered adalah subset dari kedua komponen ini sehingga
+        // tidak perlu ditambahkan tersendiri (menghindari double-count).
+        $fgInStock    = (float) ($detail['qty_available'] ?? 0)       // snapshot saat import
+                      + (float) ($detail['fg_from_checkup'] ?? 0.0);  // QC-passed untuk tx ini
+
+        $qtyAvailable = $fgInStock;
+
         $ratio        = $this->unitConverter->pickBomRatio($material);
         $needed_stock = (($detail['qty'] - $qtyAvailable) * (float) $material['material_quantity']) / $ratio;
 
@@ -385,22 +578,39 @@ abstract class AbstractTransactionService extends BaseService
         $cutAmount = $cutStock ? max(0.0, (float) $quantityNeeded - (float) $quantityOrdered) : 0.0;
         $createPo  = $quantityOrdered > 0;
 
+        // Ambil harga aktif sebelum recordLine agar total_price langsung benar.
+        $pricelist = $this->pricelistRepository->findActiveForMaterial(
+            materialId: (int) $material['material_id'],
+            referenceDate: date('Y-m-d'),
+        );
+        $unitPrice = (float) ($pricelist['grand_total_price_per_pcs'] ?? 0);
+
         $materialOrderDetailId = null;
         if ($createPo) {
-            $materialOrderId = $this->materialOrderRepository->createPending(
-                purchaseOrderId: $transactionId,
-                createdBy: $actorId,
-                orderDate: date('Y-m-d'),
-            );
+            // Satu header per transaksi: buat sekali (lazy) lalu reuse untuk semua baris material.
+            if ($this->currentMaterialOrderId === null) {
+                $this->currentMaterialOrderId = $this->materialOrderRepository->createPending(
+                    purchaseOrderId: $transactionId,
+                    createdBy: $actorId,
+                    orderDate: date('Y-m-d'),
+                );
+            }
+            $materialOrderId = $this->currentMaterialOrderId;
 
+            $unit1 = (string) ($material['unit_name']     ?? '');
+            $unit2 = (string) ($material['bom_unit_name'] ?? '');
             $materialOrderDetailId = $this->materialOrderDetailRepository->recordLine(
                 materialOrderId: $materialOrderId,
                 productId: (int) $detail['product']['id'],
                 materialId: (int) $material['material_id'],
                 quantityNeeded: $quantityNeeded,
                 quantityOrdered: $quantityOrdered,
-                totalPrice: $quantityOrdered,
-                unit: (string) ($material['unit_name'] ?? ''),
+                unit: $unit1,
+                unitPrice: $unitPrice,
+                unitStock: $unit1 ?: null,
+                unit2: ($unit2 !== '' && $unit2 !== $unit1) ? $unit2 : '',
+                fgOrderedQty: (float) ($detail['qty'] ?? 0),
+                bomPerFg: (float) ($material['material_quantity'] ?? 0),
             );
         }
 
@@ -417,20 +627,27 @@ abstract class AbstractTransactionService extends BaseService
             return $availableAfter;
         }
 
-        $pricelist = $this->pricelistRepository->findActiveForMaterial(
-            materialId: (int) $material['material_id'],
-            referenceDate: date('Y-m-d'),
-        );
-
         if ($pricelist !== null) {
             $this->materialTransactionRepository->updatePrice(
                 transactionId: $transactionId,
                 materialId: (int) $material['material_id'],
-                price: (float) ($pricelist['grand_total_price_per_pcs'] ?? 0),
+                price: $unitPrice,
             );
         }
 
         return $availableAfter;
+    }
+
+    private function loadCheckupFgByTransaction(int $transactionId): array
+    {
+        $rows = \Config\Database::connect()
+            ->table('checkups')
+            ->select('product_id, COALESCE(SUM(total_ok3), 0) as fg_total')
+            ->where('transaction_id', $transactionId)
+            ->where('status', 3)
+            ->groupBy('product_id')
+            ->get()->getResultArray();
+        return array_column($rows, 'fg_total', 'product_id');
     }
 
     private function reconcileReceivedMaterials(int $transactionId): void
@@ -441,15 +658,25 @@ abstract class AbstractTransactionService extends BaseService
         );
 
         foreach ($orders as $order) {
+            // Baris manual (Others Material) tidak ikut perhitungan/pengurangan stok
+            if (!empty($order['mod_is_manual'])) {
+                continue;
+            }
+
             $quantityReceived = (float) $order['mod_quantity_received'];
             $quantityNeeded   = (float) $order['mod_quantity_needed'];
             $materialId       = (int) $order['mod_material_id'];
 
-            if (! empty($order['mod_unit1']) && ! empty($order['mod_unit2'])) {
+            // quantity_received tersimpan dalam unit kirim (unit2 / display unit).
+            // Harus dikonversi FROM unit2 TO unit1 (base/stock unit) sebelum update stok.
+            // Jika unit2 kosong atau sama dengan unit1, tidak perlu konversi.
+            $unit1 = (string) ($order['mod_unit1'] ?? '');
+            $unit2 = (string) ($order['mod_unit2'] ?? '');
+            if ($unit2 !== '' && $unit1 !== '' && $unit1 !== $unit2) {
                 $quantityReceived = $this->unitConverter->convertByUnitNames(
                     $quantityReceived,
-                    (string) $order['mod_unit1'],
-                    (string) $order['mod_unit2'],
+                    $unit2,  // FROM delivery/display unit
+                    $unit1,  // TO base/stock unit
                 );
             }
 
@@ -483,6 +710,29 @@ abstract class AbstractTransactionService extends BaseService
         $productId = (int) ($detail['product_id'] ?? 0);
         if ($productId !== 0 && in_array($productId, array_map('intval', $straightCutProductIds), true)) {
             $this->detailRepository->markStraightCut((int) $detail['id']);
+        }
+    }
+
+    /** Lempar exception jika transaksi sudah dibatalkan. */
+    private function guardNotCancelled(array $transaction): void
+    {
+        if ((int) ($transaction['status_cancel'] ?? 0) === CancelFlag::CANCELLED->value) {
+            throw BusinessRuleException::ruleViolation(
+                'Transaksi ini sudah dibatalkan dan tidak dapat diproses lebih lanjut.',
+                ['transaction_id' => $transaction['id'] ?? null],
+            );
+        }
+    }
+
+    /** Lempar exception jika status_sj transaksi tidak sesuai yang diharapkan. */
+    private function guardStatus(array $transaction, TransactionStatus $expected, string $action): void
+    {
+        $current = (int) ($transaction['status_sj'] ?? -1);
+        if ($current !== $expected->value) {
+            throw BusinessRuleException::ruleViolation(
+                sprintf('%s hanya dapat dilakukan saat status "%s" (saat ini: %d).', $action, $expected->label(), $current),
+                ['transaction_id' => $transaction['id'] ?? null, 'expected' => $expected->value, 'current' => $current],
+            );
         }
     }
 }

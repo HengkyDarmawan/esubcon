@@ -10,9 +10,9 @@ class SubconModel extends Model
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
+    protected $useSoftDeletes   = true;
     protected $protectFields    = true;
-    protected $allowedFields    = ['code', 'name', 'email', 'phone', 'address', 'main'];
+    protected $allowedFields    = ['code', 'name', 'email', 'phone', 'address', 'main', 'npwp', 'fax', 'sk_pengukuhan'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
@@ -43,6 +43,34 @@ class SubconModel extends Model
     protected $afterFind      = [];
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
+
+    /**
+     * Subcon utama (admin/principal, mis. PT IRC) — sumber kebenaran tunggal.
+     * Menghormati soft delete (hanya yang aktif). Dipakai di PDF, transaksi,
+     * delivery, dan retur agar definisi "subcon utama" konsisten di seluruh sistem.
+     *
+     * @return array|null
+     */
+    public function getMain()
+    {
+        return $this->where('main', 1)->first();
+    }
+
+    /**
+     * Subcon utama untuk dokumen sebuah transaksi.
+     * Jika transaksi punya snapshot (main_subcon_id), pakai itu — TERKUNCI,
+     * tetap tampil walau subcon kemudian dinonaktifkan (withDeleted).
+     * Bila tidak ada snapshot (data sangat lama), fallback ke main aktif sekarang.
+     *
+     * @return array|null
+     */
+    public function getMainForTransaction(int|string|null $snapshotId)
+    {
+        if (!empty($snapshotId)) {
+            return $this->withDeleted()->find($snapshotId);
+        }
+        return $this->getMain();
+    }
 
     protected function generateCode(array $data)
     {

@@ -34,6 +34,50 @@ final class MaterialOrderRepository extends BaseRepository
         ]);
     }
 
+    /**
+     * Hapus header material_orders milik transaksi yang tidak punya baris detail apa pun.
+     * Membersihkan sisa header kosong (mis. dari generate lama yang membuat 1 header per material).
+     */
+    public function deleteEmptyByTransaction(int $purchaseOrderId): void
+    {
+        $this->safeCall(
+            operation: 'deleteEmptyByTransaction',
+            callback: function () use ($purchaseOrderId): bool {
+                $usedRows = $this->db()->table('material_order_details')
+                    ->select('material_order_id')
+                    ->distinct()
+                    ->get()->getResultArray();
+                $usedIds = array_map(static fn ($r): int => (int) $r['material_order_id'], $usedRows);
+
+                $builder = $this->db()->table('material_orders')
+                    ->where('purchase_order_id', $purchaseOrderId);
+                if ($usedIds !== []) {
+                    $builder->whereNotIn('id', $usedIds);
+                }
+
+                return $builder->delete();
+            },
+            context: ['purchase_order_id' => $purchaseOrderId],
+        );
+    }
+
+    /** Return the (first) material_orders header id for a transaction, or null when none exists. */
+    public function findHeaderIdByTransaction(int $purchaseOrderId): ?int
+    {
+        return $this->safeCall(
+            operation: 'findHeaderIdByTransaction',
+            callback: function () use ($purchaseOrderId): ?int {
+                $row = $this->model
+                    ->where('purchase_order_id', $purchaseOrderId)
+                    ->orderBy('id', 'ASC')
+                    ->first();
+
+                return $row ? (int) $row['id'] : null;
+            },
+            context: ['purchase_order_id' => $purchaseOrderId],
+        );
+    }
+
     /** Proxy to the model's hand-rolled join query. */
     public function findOrdersByTransaction(int $purchaseOrderId): array
     {
@@ -54,7 +98,8 @@ final class MaterialOrderRepository extends BaseRepository
             mod.quantity_needed as mod_quantity_needed,
             mod.material_id as mod_material_id,
             mod.unit1 as mod_unit1,
-            mod.unit2 as mod_unit2
+            mod.unit2 as mod_unit2,
+            mod.is_manual as mod_is_manual
         ';
 
         return $this->safeCall(

@@ -320,14 +320,11 @@ class PdfController extends BaseController
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         $transaction_no = $this->getNumber($id,'created_at');
-        $irc = $this->subconModel->where('main',1)->first();
+        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
 
         $data = [
-            'company_name' => 'PT Subcon',
-            'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat' => $transaction['code'],
             'tanggal' => $transaction['date'],
-            'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
             'items' => $materialOrders,
             'total_qty' => 15,
@@ -350,14 +347,11 @@ class PdfController extends BaseController
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         $transaction_no = $this->getNumber($id,'created_at');
-        $irc = $this->subconModel->where('main',1)->first();
+        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
 
         $data = [
-            'company_name' => 'PT Subcon',
-            'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat' => $transaction['code'],
             'tanggal' => $transaction['date'],
-            'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
             'items' => $materialOrders,
             'total_qty' => 15,
@@ -381,16 +375,24 @@ class PdfController extends BaseController
         if ($deliveryProduct == null) {
             $deliveryProduct = $this->deliveryMaterialModel->getWithDetails($id);
         }
-        $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
+
+        // transaction_id bisa NULL untuk multi-transaction delivery material
+        // Fallback ke transaction_id dari detail baris pertama
+        $transactionId = $deliveryProduct['transaction_id']
+            ?? $deliveryProduct['details'][0]['detail_transaction_id']
+            ?? null;
+
+        $transaction = $transactionId ? $this->transactionModel->getWithDetails($transactionId) : null;
+        if (!$transaction) {
+            return redirect()->back()->with('error', 'Transaksi tidak ditemukan untuk SJ ini');
+        }
+
         $transaction_no = $this->getNumberDelivery($id,'created_at');
-        $irc = $this->subconModel->where('main',1)->first();
+        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
 
         $data = [
-            'company_name' => 'PT Subcon',
-            'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat' => $transaction['code'],
             'tanggal' => $transaction['date'],
-            'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
             'total_qty' => 15,
             'transaction_no' => $transaction_no,
@@ -414,16 +416,22 @@ class PdfController extends BaseController
         if ($deliveryProduct == null) {
             $deliveryProduct = $this->deliveryMaterialModel->getWithDetails($id);
         }
-        $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
+
+        $transactionId = $deliveryProduct['transaction_id']
+            ?? $deliveryProduct['details'][0]['detail_transaction_id']
+            ?? null;
+
+        $transaction = $transactionId ? $this->transactionModel->getWithDetails($transactionId) : null;
+        if (!$transaction) {
+            return redirect()->back()->with('error', 'Transaksi tidak ditemukan untuk dokumen ini');
+        }
+
         $transaction_no = $this->getNumberDelivery($id,'created_at');
-        $irc = $this->subconModel->where('main',1)->first();
+        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
 
         $data = [
-            'company_name' => 'PT Subcon',
-            'company_address' => 'Jl. Contoh No.1, Jakarta',
             'no_surat' => $transaction['code'],
             'tanggal' => $transaction['date'],
-            'pengirim_name' => 'Subcon',
             'penerima_name' => $transaction['vendor'],
             'total_qty' => 15,
             'transaction' => $transaction,
@@ -453,7 +461,7 @@ class PdfController extends BaseController
                 
                 $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
                 $transaction_no = $this->getNumberRetur($id, 'created_at');
-                $irc = $this->subconModel->where('main', 1)->first();
+                $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
                 
                 $returDetails = [];
                 foreach ($retur['details'] as $detail) {
@@ -497,7 +505,7 @@ class PdfController extends BaseController
                 $deliveryProduct = $this->deliveryProductModel->getWithDetails($retur['delivery_product_id']);
                 $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
                 $transaction_no = $this->getNumber($deliveryProduct['transaction_id'], 'created_at');
-                $irc = $this->subconModel->where('main', 1)->first();
+                $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
                 
                 $returDetails = [];
                 foreach ($retur['details'] as $detail) {
@@ -553,7 +561,7 @@ class PdfController extends BaseController
         }
         
         $transaction_no = $this->getNumberRetur($id, 'created_at');
-        $irc = $this->subconModel->where('main', 1)->first();
+        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
         
         $data = [
             'transaction' => $transaction,

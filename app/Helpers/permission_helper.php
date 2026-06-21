@@ -22,6 +22,7 @@ if (! function_exists('permission_options')) {
             'restore',
             'manage',
             'material',
+            'force_delete',
         ];
     }
 }

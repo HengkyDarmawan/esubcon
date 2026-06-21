@@ -97,6 +97,7 @@ final class ServiceFactory
             self::excelImportService(),
             self::purchaseOrderRepository(),
             self::stockReservationRepository(),
+            self::deliveryProductDetailRepository(),
             self::logger(),
         ));
     }
@@ -120,6 +121,7 @@ final class ServiceFactory
             self::excelImportService(),
             self::purchaseOrderRepository(),
             self::stockReservationRepository(),
+            self::deliveryProductDetailRepository(),
             self::logger(),
         ));
     }
