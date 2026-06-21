@@ -560,17 +560,14 @@ abstract class AbstractTransactionService extends BaseService
         $ratio        = $this->unitConverter->pickBomRatio($material);
         $needed_stock = (($detail['qty'] - $qtyAvailable) * (float) $material['material_quantity']) / $ratio;
 
-        if ($cutStock) {
-            $allocation      = $this->stockAllocator->computeShortage($availableBefore, $needed_stock);
-            $quantityNeeded  = $allocation['needed'];
-            $quantityOrdered = $allocation['shortage'];
-            $availableAfter  = $allocation['available_after'];
-        } else {
-            // Cut-Qty checkbox tidak dicentang → pesan full needed_stock, stok gudang subcon tidak terpakai.
-            $quantityNeeded  = $needed_stock;
-            $quantityOrdered = $needed_stock;
-            $availableAfter  = $availableBefore;
-        }
+        // Selalu hitung shortage — quantity_ordered = shortage, bukan full needed.
+        // cutStock hanya mengontrol apakah stok gudang di-consume (availableAfter berkurang) dan di-reserve.
+        $allocation      = $this->stockAllocator->computeShortage($availableBefore, $needed_stock);
+        $quantityNeeded  = $allocation['needed'];
+        $quantityOrdered = $allocation['shortage'];
+        $availableAfter  = $cutStock
+            ? $allocation['available_after']   // stok dikurangi jika Cut Qty dicentang
+            : $availableBefore;                // stok tidak disentuh jika tidak dicentang
 
         // Pisahkan dua keputusan: buat PO (perlu shortage) vs tulis reservasi (cut dari stok).
         // Reservasi harus tetap ditulis saat stok cukup penuh (full coverage) — kalau tidak,

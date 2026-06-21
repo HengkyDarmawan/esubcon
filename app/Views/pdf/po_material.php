@@ -304,7 +304,7 @@
         <tr>
           <td class="label"><strong>GRAND TOTAL</strong></td>
           <td class="label"></td>
-          <td class="value"><strong>Rp <?= number_format($grand_total_qty - ($grand_total_qty *11/100), 0, ',', '.') ?></strong></td>
+          <td class="value"><strong>Rp <?= number_format($grand_total_qty + ($grand_total_qty *11/100), 0, ',', '.') ?></strong></td>
         </tr>
         <tr>
           <td class="label" style="text-align:center">Prepared</td>

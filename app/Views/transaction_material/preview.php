@@ -70,7 +70,7 @@ foreach ($transaction['details'] as $detail) {
         if ($key === null) {
             continue;
         }
-        $globalStock[$key] = $globalStock[$key] ?? (float) ($mat['material_quantity_real'] ?? 0);
+        $globalStock[$key] = $globalStock[$key] ?? (float) ($mat['materials_quantity'] ?? $mat['material_quantity_real'] ?? 0);
     }
 }
 // Subtract active stock_reservations from other transactions so Cut Qty persists across previews.
@@ -133,7 +133,7 @@ foreach ($globalStock as $key => $val) {
                         <h6 class="mb-0">Material Requirements</h6>
                     </div>
                     <div class="card-body p-2">
-                        <?php if (($detail['product'] ? $detail['product']['quantity'] : 0) - $detail['qty'] < 0): ?>
+                        <?php if ((float) ($detail['qty_available'] ?? 0) < (float) $detail['qty']): ?>
                             <div class="table-responsive">
                                 <table class="table table-sm table-bordered mb-0">
                                     <thead class="thead-light">
@@ -165,7 +165,9 @@ foreach ($globalStock as $key => $val) {
                                                 // needed_in_stock_unit = FG_shortage * BOM_ratio / unit_ratio.
                                                 // Always reduced to stock unit so it can be compared directly
                                                 // with available_before (also stock unit).
-                                                $fgShortage = (float) $detail['qty'] - (float) $detail['qty_available'];
+                                                $fgShortage = (float) $detail['qty']
+                                                    - ((float) ($detail['qty_available'] ?? 0)
+                                                    + (float) ($checkupFgMap[(int) ($detail['product_id'] ?? 0)] ?? 0.0));
                                                 $needed_stock = ($fgShortage * (float) $material['material_quantity']) / $ratio;
 
                                                 $shortage_stock = 0.0;

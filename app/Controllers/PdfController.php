@@ -90,106 +90,46 @@ class PdfController extends BaseController
 
 
     public function getNumberDelivery($id, $column){
-        $no = "-";
-        $data_no = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_no as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $no = "NO".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
+        return $this->buildDeliveryNumbers($id, $column, $this->deliveryProductModel);
+    }
 
-        $po = "-";
-        $data_po = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_po as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $po = "PO".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
+    public function getNumberDeliveryMaterial($id, $column){
+        return $this->buildDeliveryNumbers($id, $column, $this->deliveryMaterialModel);
+    }
 
-        $so = "-";
-        $data_so = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_so as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $so = "SO".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $pr = "-";
-        $data_pr = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_pr as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $pr = "PR".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $bob = "-";
-        $data_bob = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_bob as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $bob = "BOB".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $sj = "-";
-        $data_sj = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_sj as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $sj = "SJ".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        $sjlc = "-";
-        $data_sjlc = $this->deliveryProductModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
-        foreach ($data_sjlc as $i => $value) {
-            if ($value['id'] == $id) {
-                $thn = date("Y",strtotime($value[$column]));
-                $bln = date("m",strtotime($value[$column]));
-                $tgl = date("d",strtotime($value[$column]));
-                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
-                $sjlc = "SJLC".$thn.$bln.$tgl.$urutan;
-                break;
-            }
-        }
-
-        return [
-            'no' => $no,
-            'po' => $po,
-            'so' => $so,
-            'pr' => $pr,
-            'bob' => $bob,
-            'sj' => $sj,
-            'sjlc' => $sjlc,
+    private function buildDeliveryNumbers($id, $column, $model): array
+    {
+        $result = [
+            'no' => '-', 'po' => '-', 'so' => '-', 'pr' => '-',
+            'bob' => '-', 'sj' => '-', 'sjlc' => '-',
         ];
+
+        $data = $model->where('EXTRACT(YEAR FROM ' . $column . ')', date('Y'), false)
+            ->get()->getResultArray();
+
+        foreach ($data as $i => $value) {
+            if ($value['id'] == $id) {
+                $ts     = strtotime($value[$column]);
+                $thn    = date('Y', $ts);
+                $bln    = date('m', $ts);
+                $tgl    = date('d', $ts);
+                $urutan = str_pad($i + 1, 3, '0', STR_PAD_LEFT);
+                $suffix = $thn . $bln . $tgl . $urutan;
+
+                $result = [
+                    'no'   => 'NO'   . $suffix,
+                    'po'   => 'PO'   . $suffix,
+                    'so'   => 'SO'   . $suffix,
+                    'pr'   => 'PR'   . $suffix,
+                    'bob'  => 'BOB'  . $suffix,
+                    'sj'   => 'SJ'   . $suffix,
+                    'sjlc' => 'SJLC' . $suffix,
+                ];
+                break;
+            }
+        }
+
+        return $result;
     }
 
     public function getNumberRetur($id, $column){
@@ -317,29 +257,12 @@ class PdfController extends BaseController
 
     public function download_sj_mo($id)
     {
-        $transaction = $this->transactionModel->getWithDetails($id);
-        $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
-        $transaction_no = $this->getNumber($id,'created_at');
-        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
-
-        $data = [
-            'no_surat' => $transaction['code'],
-            'tanggal' => $transaction['date'],
-            'penerima_name' => $transaction['vendor'],
-            'items' => $materialOrders,
-            'total_qty' => 15,
-            'transaction_no' => $transaction_no,
-            'irc' => $irc,
-            'transaction' => $transaction,
-        ];
-
-        $html = view('pdf/sj_mo', $data);
-
-        $dompdf = new Dompdf();
-        $dompdf->loadHtml($html);
-        $dompdf->setPaper('A4', 'portrait');
-        $dompdf->render();
-        $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+        $service = \App\Support\ServiceFactory::sjMoPdfService();
+        $path    = $service->saveToFile((int) $id);
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
     }
 
     public function poGr($id)
@@ -371,82 +294,30 @@ class PdfController extends BaseController
 
     public function deliverySj($id)
     {
-        $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
-        if ($deliveryProduct == null) {
-            $deliveryProduct = $this->deliveryMaterialModel->getWithDetails($id);
+        $isProduct = $this->deliveryProductModel->getWithDetails($id) !== null;
+        if ($isProduct) {
+            $path = \App\Support\ServiceFactory::deliveryProductSjPdfService()->saveToFile((int) $id);
+        } else {
+            $path = \App\Support\ServiceFactory::deliveryMaterialSjPdfService()->saveToFile((int) $id);
         }
-
-        // transaction_id bisa NULL untuk multi-transaction delivery material
-        // Fallback ke transaction_id dari detail baris pertama
-        $transactionId = $deliveryProduct['transaction_id']
-            ?? $deliveryProduct['details'][0]['detail_transaction_id']
-            ?? null;
-
-        $transaction = $transactionId ? $this->transactionModel->getWithDetails($transactionId) : null;
-        if (!$transaction) {
-            return redirect()->back()->with('error', 'Transaksi tidak ditemukan untuk SJ ini');
-        }
-
-        $transaction_no = $this->getNumberDelivery($id,'created_at');
-        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
-
-        $data = [
-            'no_surat' => $transaction['code'],
-            'tanggal' => $transaction['date'],
-            'penerima_name' => $transaction['vendor'],
-            'total_qty' => 15,
-            'transaction_no' => $transaction_no,
-            'irc' => $irc,
-            'transaction' => $transaction,
-            'deliveryProduct' => $deliveryProduct
-        ];
-
-        $html = view('pdf/sj_delivery', $data);
-
-        $dompdf = new Dompdf();
-        $dompdf->loadHtml($html);
-        $dompdf->setPaper('A4', 'portrait');
-        $dompdf->render();
-        $dompdf->stream('surat_jalan_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
     }
 
     public function deliveryPoGr($id)
     {
-        $deliveryProduct = $this->deliveryProductModel->getWithDetails($id);
-        if ($deliveryProduct == null) {
-            $deliveryProduct = $this->deliveryMaterialModel->getWithDetails($id);
+        $isProduct = $this->deliveryProductModel->getWithDetails($id) !== null;
+        if ($isProduct) {
+            $path = \App\Support\ServiceFactory::deliveryProductPoGrPdfService()->saveToFile((int) $id);
+        } else {
+            $path = \App\Support\ServiceFactory::deliveryMaterialPoGrPdfService()->saveToFile((int) $id);
         }
-
-        $transactionId = $deliveryProduct['transaction_id']
-            ?? $deliveryProduct['details'][0]['detail_transaction_id']
-            ?? null;
-
-        $transaction = $transactionId ? $this->transactionModel->getWithDetails($transactionId) : null;
-        if (!$transaction) {
-            return redirect()->back()->with('error', 'Transaksi tidak ditemukan untuk dokumen ini');
-        }
-
-        $transaction_no = $this->getNumberDelivery($id,'created_at');
-        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
-
-        $data = [
-            'no_surat' => $transaction['code'],
-            'tanggal' => $transaction['date'],
-            'penerima_name' => $transaction['vendor'],
-            'total_qty' => 15,
-            'transaction' => $transaction,
-            'transaction_no' => $transaction_no,
-            'irc' => $irc,
-            'deliveryProduct' => $deliveryProduct
-        ];
-
-        $html = view('pdf/po_gr_delivery', $data);
-
-        $dompdf = new Dompdf();
-        $dompdf->loadHtml($html);
-        $dompdf->setPaper('A4', 'portrait');
-        $dompdf->render();
-        $dompdf->stream('po_material_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
     }
     
     public function returSj($type, $id)

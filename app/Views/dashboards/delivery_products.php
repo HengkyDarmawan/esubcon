@@ -148,14 +148,14 @@
                                                 <i class="fa fa-eye"></i>
                                             </button>
                                             <button type="button" class="btn btn-link btn-primary btn-lg"
-                                                    onclick="window.open('<?= route_to('dashboard.transactions.delivery-sj', $delivery['id']) ?>')"
+                                                    onclick="window.open('<?= base_url('files/delivery_product_sj/delivery_product_sj_' . $delivery['id'] . '.pdf') ?>')"
                                                     data-toggle="tooltip" title="SJ Delivery">
                                                 <i class="fa fa-file-invoice"></i>
                                             </button>
 
                                             <?php if ($delivery['status'] === 'confirm' && user_permission('deliveryproducts.process')): ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg"
-                                                        onclick="window.open('<?= route_to('dashboard.transactions.delivery-po-gr', $delivery['id']) ?>')"
+                                                        onclick="window.open('<?= base_url('files/delivery_product_po_gr/delivery_product_po_gr_' . $delivery['id'] . '.pdf') ?>')"
                                                         data-toggle="tooltip" title="PO GR Delivery">
                                                     <i class="fas fa-file-download"></i>
                                                 </button>

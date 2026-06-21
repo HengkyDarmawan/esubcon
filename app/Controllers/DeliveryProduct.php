@@ -262,6 +262,12 @@ class DeliveryProduct extends BaseController
                 return redirect()->back()->with('error', 'Failed to create delivery product');
             }
 
+            try {
+                \App\Support\ServiceFactory::deliveryProductSjPdfService()->saveToFile((int) $deliveryId);
+            } catch (\Throwable $e) {
+                log_message('warning', '[DeliveryProduct::create] PDF SJ: ' . $e->getMessage());
+            }
+
             addLogHistory(session()->get('user_id'), 'CREATE', 'Delivery Product');
             return redirect()->to(route_to('dashboard.deliveryproducts'))
                 ->with('success', 'Delivery product created successfully');
@@ -557,6 +563,12 @@ class DeliveryProduct extends BaseController
             $db->transComplete();
             if ($db->transStatus() === false) {
                 return redirect()->back()->with('error', 'Failed to approve delivery product');
+            }
+
+            try {
+                \App\Support\ServiceFactory::deliveryProductPoGrPdfService()->saveToFile((int) $id);
+            } catch (\Throwable $e) {
+                log_message('warning', '[DeliveryProduct::updateStatus] PDF PO GR: ' . $e->getMessage());
             }
 
             addLogHistory(session()->get('user_id'), 'APPROVE', 'Delivery Product');

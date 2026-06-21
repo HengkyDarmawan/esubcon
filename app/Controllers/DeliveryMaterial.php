@@ -270,6 +270,12 @@ class DeliveryMaterial extends BaseController
                 return redirect()->back()->with('error', 'Failed to create delivery material');
             }
 
+            try {
+                \App\Support\ServiceFactory::deliveryMaterialSjPdfService()->saveToFile((int) $deliveryId);
+            } catch (\Throwable $e) {
+                log_message('warning', '[DeliveryMaterial::create] PDF SJ: ' . $e->getMessage());
+            }
+
             addLogHistory(session()->get('user_id'), 'CREATE', 'Delivery material');
             return redirect()->to(route_to('dashboard.deliverymaterials'))
                 ->with('success', 'Delivery material created successfully');
@@ -535,6 +541,12 @@ class DeliveryMaterial extends BaseController
                 } catch (\Throwable $e) {
                     log_message('warning', '[DeliveryMaterial::updateStatus] PDF PO Material txId=' . $txId . ': ' . $e->getMessage());
                 }
+            }
+
+            try {
+                \App\Support\ServiceFactory::deliveryMaterialPoGrPdfService()->saveToFile((int) $id);
+            } catch (\Throwable $e) {
+                log_message('warning', '[DeliveryMaterial::updateStatus] PDF PO GR: ' . $e->getMessage());
             }
 
             addLogHistory(session()->get('user_id'), 'APPROVE', 'Delivery material');

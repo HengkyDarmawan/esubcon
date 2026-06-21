@@ -121,7 +121,7 @@ foreach ($transaction['details'] as $detail) {
                             
                             <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 1)): ?>
                                 <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
-                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= base_url('files/po_material/po_material_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
 
                                 <?php if (user_permission('transactions.create')): ?>
                                 <form action="<?= route('transactions.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
@@ -133,7 +133,7 @@ foreach ($transaction['details'] as $detail) {
                             <?php endif ?>
                             
                             <?php if ($transaction['status_sj'] == 3): ?>
-                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= base_url('files/po_material/po_material_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
                                 <span class="badge badge-success">PO Material Terkirim</span>
                             <?php endif ?>
                         </div>

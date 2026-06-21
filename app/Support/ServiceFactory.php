@@ -55,6 +55,10 @@ use App\Services\DeliveryQueryService;
 use App\Services\ExcelImportService;
 use App\Services\ExcelTemplateService;
 use App\Services\ExpiryCheckService;
+use App\Services\DeliveryMaterialPoGrPdfService;
+use App\Services\DeliveryMaterialSjPdfService;
+use App\Services\DeliveryProductPoGrPdfService;
+use App\Services\DeliveryProductSjPdfService;
 use App\Services\PoFgPdfService;
 use App\Services\PoMaterialPdfService;
 use App\Services\SjMoPdfService;
@@ -189,6 +193,46 @@ final class ServiceFactory
         return self::memo(SjMoPdfService::class, fn (): SjMoPdfService => new SjMoPdfService(
             new Transactions(),
             new MaterialOrderModel(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function deliveryProductSjPdfService(): DeliveryProductSjPdfService
+    {
+        return self::memo(DeliveryProductSjPdfService::class, fn (): DeliveryProductSjPdfService => new DeliveryProductSjPdfService(
+            new \App\Models\DeliveryProductModel(),
+            new Transactions(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function deliveryProductPoGrPdfService(): DeliveryProductPoGrPdfService
+    {
+        return self::memo(DeliveryProductPoGrPdfService::class, fn (): DeliveryProductPoGrPdfService => new DeliveryProductPoGrPdfService(
+            new \App\Models\DeliveryProductModel(),
+            new Transactions(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function deliveryMaterialSjPdfService(): DeliveryMaterialSjPdfService
+    {
+        return self::memo(DeliveryMaterialSjPdfService::class, fn (): DeliveryMaterialSjPdfService => new DeliveryMaterialSjPdfService(
+            new \App\Models\DeliveryMaterialModel(),
+            new Transactions(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    public static function deliveryMaterialPoGrPdfService(): DeliveryMaterialPoGrPdfService
+    {
+        return self::memo(DeliveryMaterialPoGrPdfService::class, fn (): DeliveryMaterialPoGrPdfService => new DeliveryMaterialPoGrPdfService(
+            new \App\Models\DeliveryMaterialModel(),
+            new Transactions(),
             new SubconModel(),
             self::logger(),
         ));

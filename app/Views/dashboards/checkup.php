@@ -137,7 +137,7 @@
                                             </button>
                                             <?php if ($value['status'] < 3): ?>
                                                 <?php if (user_permission('checkups.edit')) { ?>
-                                                <!-- <button type="button" class="btn m-1 btn-primary btn-sm" 
+                                                <button type="button" class="btn m-1 btn-primary btn-sm" 
                                                         onclick="editCheckup(
                                                         '<?= $value['id'] ?>',
                                                         '<?= $value['date_fix'] ?>',
@@ -172,7 +172,7 @@
                                                         )" 
                                                         data-original-title="Edit Data">
                                                     Edit
-                                                </button> -->
+                                                </button> 
                                                 <?php } ?>
                                                 <?php if ($value['status'] == 1 && user_permission('checkups.process')): ?>
                                                     <button type="button" class="btn m-1 btn-primary btn-sm" 

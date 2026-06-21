@@ -146,17 +146,15 @@
                                                     data-toggle="tooltip" title="View Details">
                                                 <i class="fa fa-eye"></i>
                                             </button>
-                                            <?php if ($delivery['status'] != 'confirm'): ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="window.open('<?= route_to('dashboard.transactions.delivery-sj', $delivery['id']) ?>')" 
-                                                        data-toggle="tooltip" title="SJ Delivery">
-                                                    <i class="fa fa-file-invoice"></i>
-                                                </button>
-                                            <?php endif; ?>
-                                            
+                                            <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                    onclick="window.open('<?= base_url('files/delivery_material_sj/delivery_material_sj_' . $delivery['id'] . '.pdf') ?>')"
+                                                    data-toggle="tooltip" title="SJ Delivery">
+                                                <i class="fa fa-file-invoice"></i>
+                                            </button>
+
                                             <?php if ($delivery['status'] === 'confirm' && user_permission('deliverymaterials.process')): ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="window.open('<?= route_to('dashboard.transactions.delivery-po-gr', $delivery['id']) ?>')" 
+                                                <button type="button" class="btn btn-link btn-primary btn-lg"
+                                                        onclick="window.open('<?= base_url('files/delivery_material_po_gr/delivery_material_po_gr_' . $delivery['id'] . '.pdf') ?>')"
                                                         data-toggle="tooltip" title="PO GR Delivery">
                                                     <i class="fas fa-file-download"></i>
                                                 </button>

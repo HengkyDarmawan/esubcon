@@ -112,7 +112,8 @@
                                         <?php endfor; ?>
                                         <td><strong><?= number_format($row['total'], 0) ?></strong></td>
                                         <td><strong class="text-success"><?= number_format($received[($row['subcon_id'] ?? 0) . '_' . ($row['main_product_id'] ?? 0)] ?? 0, 0) ?></strong></td>
-                                        <td><strong><?= number_format($row['balance'], 0) ?></strong></td>
+                                        <?php $balance = $row['total'] - ($received[($row['subcon_id'] ?? 0) . '_' . ($row['main_product_id'] ?? 0)] ?? 0); ?>
+                                        <td><strong><?= number_format($balance, 0) ?></strong></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>

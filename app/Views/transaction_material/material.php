@@ -207,7 +207,7 @@ $shortage_total = $needs_material ? 99 : 0;
                             <?php endif ?>
                             
                             <?php if ($transaction['status_sj'] == 3): ?>
-                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= base_url('files/po_material/po_material_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
                                 <span class="badge badge-success">PO Material Terkirim</span>
                             <?php endif ?>
                         </div>

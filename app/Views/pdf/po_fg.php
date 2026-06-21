@@ -129,7 +129,7 @@
                     $ts = strtotime((string) $tanggal);
                     if (!$ts) {
                         $id = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-                        $en = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+                        $en = ['January','February','March','April','May','June','Juli','August','September','October','November','December'];
                         $ts = strtotime(str_replace($id, $en, (string) $tanggal));
                     }
                     if (!$ts) {

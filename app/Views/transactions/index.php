@@ -204,7 +204,7 @@
                                                 </a>
                                             <?php endif ?>
                                             <?php if (!$isDeleted): ?>
-                                                <a href="<?= route('dashboard.transactions.download_po_fg', $transaction['id']) ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a>
+                                                <a href="<?= base_url('files/po_fg/po_fg_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a>
                                             <?php endif ?>
                                             <?php if ($isDeleted && user_permission('transactions.delete')): ?>
                                                 <a href="<?= route_to('transactions.restore', $transaction['id']) ?>"

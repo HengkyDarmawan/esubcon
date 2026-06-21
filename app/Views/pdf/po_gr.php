@@ -89,7 +89,7 @@
   </tr>
   <tr>
     <td><strong>PO No.</strong> : <?= $transaction_no['po'] ?></td>
-    <td><strong>Tanggal</strong> : 01/10/2025</td>
+    <td><strong>Tanggal</strong> : <?= isset($transaction['date']) ? date('d/m/Y', strtotime($transaction['date'])) : date('d/m/Y') ?></td>
   </tr>
 </table>
 

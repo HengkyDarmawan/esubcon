@@ -59,9 +59,22 @@ class TransactionMaterial extends BaseController
         $reservedMap = ServiceFactory::stockReservationRepository()
             ->sumActiveBySubcon((int) ($transaction['subcon_id'] ?? 0), (int) $transaction['id']);
 
+        $checkupRows = \Config\Database::connect()
+            ->table('checkups')
+            ->select('product_id, COALESCE(SUM(total_ok3), 0) as fg_total')
+            ->where('transaction_id', $id)
+            ->where('status', 3)
+            ->groupBy('product_id')
+            ->get()->getResultArray();
+        $checkupFgMap = [];
+        foreach ($checkupRows as $r) {
+            $checkupFgMap[(int) $r['product_id']] = (float) $r['fg_total'];
+        }
+
         return view('transaction_material/preview', [
-            'transaction' => $transaction,
-            'reservedMap' => $reservedMap,
+            'transaction'  => $transaction,
+            'reservedMap'  => $reservedMap,
+            'checkupFgMap' => $checkupFgMap,
         ]);
     }
 
@@ -346,9 +359,17 @@ class TransactionMaterial extends BaseController
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
+        $result = ServiceFactory::transactionMaterialService()->confirmBySubcon($id, (int) session()->get('user_id'));
+        if ($result->isSuccess()) {
+            try {
+                ServiceFactory::poMaterialPdfService()->saveToFile($id);
+            } catch (\Throwable $e) {
+                log_message('warning', '[TransactionMaterial::material_save] PDF PO Material: ' . $e->getMessage());
+            }
+        }
         return FlashResponder::redirect(
             redirect()->back(),
-            ServiceFactory::transactionMaterialService()->confirmBySubcon($id, (int) session()->get('user_id')),
+            $result,
             successMessage: 'Surat Jalan Generated!',
         );
     }
@@ -358,9 +379,17 @@ class TransactionMaterial extends BaseController
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
+        $result = ServiceFactory::transactionMaterialService()->approveByIrc($id, (int) session()->get('user_id'));
+        if ($result->isSuccess()) {
+            try {
+                ServiceFactory::poMaterialPdfService()->saveToFile($id);
+            } catch (\Throwable $e) {
+                log_message('warning', '[TransactionMaterial::material_approve] PDF PO Material: ' . $e->getMessage());
+            }
+        }
         return FlashResponder::redirect(
             redirect()->back(),
-            ServiceFactory::transactionMaterialService()->approveByIrc($id, (int) session()->get('user_id')),
+            $result,
             successMessage: 'Surat Jalan Generated!',
         );
     }
