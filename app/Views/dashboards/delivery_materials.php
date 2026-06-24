@@ -399,12 +399,13 @@
                     <table class="table table-bordered">
                         <thead class="bg-light">
                             <tr>
-                                <th width="5%">#</th>
-                                <th width="20%">Product Code</th>
-                                <th width="25%">Product Name</th>
-                                <th width="15%">Unit</th>
-                                <th width="15%" class="text-right">Delivery Qty</th>
-                                <th width="15%" class="text-right" id="qtyReceivedHeader" style="display: none;">Received</th>
+                                <th width="4%">#</th>
+                                <th width="13%">Transaksi</th>
+                                <th width="16%">Product Code</th>
+                                <th width="22%">Product Name</th>
+                                <th width="12%">Unit</th>
+                                <th width="13%" class="text-right">Delivery Qty</th>
+                                <th width="13%" class="text-right" id="qtyReceivedHeader" style="display: none;">Received</th>
                                 <th width="5%" class="text-center" id="statusHeader" style="display: none;">Status</th>
                             </tr>
                         </thead>
@@ -807,6 +808,7 @@ function viewDelivery(id) {
 
                     html += '<tr>';
                     html += '<td>' + no + '</td>';
+                    html += '<td>' + (detail.transaction_code || '-') + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
                     html += '<td>' + (detail.material_name || '-') + '</td>';
                     html += '<td>' + unitName + '</td>';
