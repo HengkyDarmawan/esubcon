@@ -269,9 +269,11 @@ class TransactionMaterial extends BaseController
             'units'              => ServiceFactory::unitRepository()->allNewestFirst(),
             'unitConversions'    => ServiceFactory::unitConversionRepository()->allNewestFirst(),
             'othersMaterials'    => (new \App\Models\MainProductModel())
-                ->where('category', 'Others Material')
-                ->where('status', '1')
-                ->orderBy('name', 'ASC')
+                ->select('main_products.*, units.name as unit_name')
+                ->join('units', 'units.id = main_products.unit_id', 'left')
+                ->where('main_products.category', 'Others Material')
+                ->where('main_products.status', '1')
+                ->orderBy('main_products.name', 'ASC')
                 ->findAll(),
             'checkupFgByProduct' => $checkupFgByProduct,
             'deliveryFgByProduct'=> $deliveryFgByProduct,
@@ -336,7 +338,7 @@ class TransactionMaterial extends BaseController
             'notes'              => $this->request->getPost('notes'),
         ]);
 
-        addLogHistory(session()->get('user_id'), 'ADD_OTHERS_MATERIAL', 'material_order_details');
+        addLogHistory((int) session()->get('user_id'), 'ADD_OTHERS_MATERIAL', 'material_order_details');
         return redirect()->back()->with('success', 'Others Material ditambahkan (tidak masuk perhitungan stok).');
     }
 
@@ -350,7 +352,7 @@ class TransactionMaterial extends BaseController
         }
 
         $orderDetailModel->delete($detailId);
-        addLogHistory(session()->get('user_id'), 'DELETE_OTHERS_MATERIAL', 'material_order_details');
+        addLogHistory((int) session()->get('user_id'), 'DELETE_OTHERS_MATERIAL', 'material_order_details');
         return redirect()->back()->with('success', 'Baris Others Material dihapus.');
     }
 

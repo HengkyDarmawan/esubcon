@@ -253,19 +253,22 @@
             <?php 
                 foreach ($items as $i => $row): 
                 $quantity_ordered = ($row['quantity_ordered2'] == 0) ? $row['quantity_ordered'] : $row['quantity_ordered2'];
-                $grand_total_price_per_pcs = $row['price2'] != 0 ? $row['price2'] : $row['grand_total_price_per_pcs'];
+                $price_from_pricelist = $row['price2'] != 0 ? $row['price2'] : $row['grand_total_price_per_pcs'];
+                $grand_total_price_per_pcs = $price_from_pricelist != 0 ? $price_from_pricelist : (float)($row['unit_price'] ?? 0);
                 $total_qty = $quantity_ordered*$grand_total_price_per_pcs;
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
               <td class="center"><?= $i+1 ?></td>
               <td>
-                <?= esc($row['material_code'] ?? '-') ?>
-                 - 
-                <?= esc($row['material_name'] ?? '-') ?>
+                <?php if (!empty($row['material_code'])): ?>
+                    <?= esc($row['material_code']) ?> - <?= esc($row['material_name'] ?? '-') ?>
+                <?php else: ?>
+                    <?= esc($row['material_name'] ?? '-') ?>
+                <?php endif ?>
               </td>
               <td class="center"><?= esc($quantity_ordered ?? '-') ?></td>
-              <td class="center"><?= esc($row['unit2'] != null ? $row['unit2'] : $row['unit1'] ?? '-') ?></td>
+              <td class="center"><?= esc(($row['quantity_ordered2'] != 0 && $row['unit2'] != null) ? $row['unit2'] : ($row['unit1'] ?? '-')) ?></td>
               <td class="left">Rp <?= number_format($grand_total_price_per_pcs, 2, ',', '.') ?></td>
               <td class="left">Rp <?= number_format($total_qty, 2, ',', '.') ?></td>
             </tr>

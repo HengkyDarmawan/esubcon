@@ -317,8 +317,6 @@ class DeliveryMaterial extends BaseController
         $db->transStart();
 
         try {
-            $transactionId = (int) $delivery['transaction_id'];
-
             $this->deliveryMaterialDetailModel->deleteByDeliveryId($id);
 
             // Step 2: Update header
@@ -341,15 +339,13 @@ class DeliveryMaterial extends BaseController
                 if (!$penjahitRow) {
                     throw new \Exception("Baris BOM material (id=$penjahitDetailId) tidak ditemukan");
                 }
-                $mainProductId   = (int) $penjahitRow['main_product_id'];
-                $product         = $this->mainProductModel->find($mainProductId);
-                $warehouseUnitId = (int) $product['unit_id'];
-                $qtyBase = $this->deliveryQtyToWarehouse($detail, $transactionId, $warehouseUnitId);
+                $detailTxId = !empty($detail['transaction_id']) ? (int) $detail['transaction_id'] : null;
 
                 $this->deliveryMaterialDetailModel->insert([
                     'delivery_material_id' => $id,
                     'material_id'          => $penjahitDetailId,
-                    'qty'                  => $qtyBase,
+                    'transaction_id'       => $detailTxId,
+                    'qty'                  => (float) $detail['qty'],
                     'qty_received'         => 0,
                     'price'                => 0,
                     'price_service'        => 0,
@@ -513,13 +509,13 @@ class DeliveryMaterial extends BaseController
 
                 // Update material_order_details.quantity_received
                 if ($detailTxId > 0 && $qtyReceivedBase > 0) {
-                    $modRow = $db->table('material_order_details mod')
+                    $modRows = $db->table('material_order_details mod')
                         ->select('mod.id')
                         ->join('material_orders mo', 'mo.id = mod.material_order_id')
                         ->where('mo.purchase_order_id', $detailTxId)
                         ->where('mod.material_id', $penjahitDetailId)
-                        ->get()->getFirstRow('array');
-                    if ($modRow) {
+                        ->get()->getResultArray();
+                    foreach ($modRows as $modRow) {
                         $this->materialOrderDetailModel->updateReceived((int) $modRow['id'], $qtyReceivedBase);
                     }
                 }

@@ -181,7 +181,7 @@ $shortage_total = $needs_material ? 99 : 0;
                     <div class="d-flex align-items-center justify-content-between">
                         <h4 class="card-title">Material Orders</h4>
                         <div>
-                            <?php if ($materialOrders != null && user_permission('transaction_material.material')): ?>
+                            <?php if ($materialOrders != null && user_permission('transaction_material.material') && $transaction['status_sj'] != 3): ?>
                                 <button type="button" class="btn btn-sm btn-warning" data-toggle="modal" data-target="#addOthersModal">
                                     <i class="fa fa-plus"></i> Tambah Others Material
                                 </button>
@@ -275,10 +275,10 @@ $shortage_total = $needs_material ? 99 : 0;
                                                     <i class="fa fa-edit"></i>
                                                 </button>
                                                 <a href="#" class="btn btn-sm btn-link btn-danger" title="Hapus Others Material"
-                                                   onclick="if(confirm('Hapus baris Others Material ini?')){document.getElementById('delOthers<?= $materialOrder['id'] ?>').submit();} return false;">
+                                                   onclick="if(confirm('Hapus baris Others Material ini?')){document.getElementById('delOthers<?= $materialOrder['mod_id'] ?>').submit();} return false;">
                                                     <i class="fa fa-trash"></i>
                                                 </a>
-                                                <form id="delOthers<?= $materialOrder['id'] ?>" action="<?= route('transaction_material.deleteOthersLine', $materialOrder['id']) ?>" method="post" class="d-none"></form>
+                                                <form id="delOthers<?= $materialOrder['mod_id'] ?>" action="<?= route('transaction_material.deleteOthersLine', $materialOrder['mod_id']) ?>" method="post" class="d-none"></form>
                                             <?php endif ?>
                                         <?php endif ?>
                                         <?php if (empty($materialOrder['is_manual']) && $transaction['status_sj'] == 0 && (user_permission('transaction_material.approve') || user_permission('transaction_material.create') || user_permission('transaction_material.material'))): ?>
@@ -329,7 +329,7 @@ $shortage_total = $needs_material ? 99 : 0;
                         <select class="form-control" id="others_main_product_id" name="main_product_id" required>
                             <option value="">Pilih produk Others Material</option>
                             <?php foreach (($othersMaterials ?? []) as $om): ?>
-                                <option value="<?= $om['id'] ?>"><?= esc($om['code']) ?> - <?= esc($om['name']) ?></option>
+                                <option value="<?= $om['id'] ?>" data-unit="<?= esc($om['unit_name'] ?? '') ?>"><?= esc($om['code']) ?> - <?= esc($om['name']) ?></option>
                             <?php endforeach ?>
                         </select>
                     </div>
@@ -346,6 +346,11 @@ $shortage_total = $needs_material ? 99 : 0;
                                 <option value="<?= esc($u['name']) ?>"><?= esc($u['name']) ?></option>
                             <?php endforeach ?>
                         </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="others_unit_price">Unit Price (Rp)</label>
+                        <input type="text" class="form-control" id="others_unit_price" name="unit_price" value="0"
+                               oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
                     </div>
                     <div class="form-group">
                         <label for="others_notes">Note</label>
@@ -474,6 +479,11 @@ $(document).ready(function() {
                      cell.innerHTML = i++;
                  });
         }).draw();
+    });
+
+    $('#others_main_product_id').on('change', function() {
+        var unitName = $(this).find(':selected').data('unit');
+        $('#others_unit').val(unitName || '');
     });
 
     var _conversionData = {}; // ponytail: per-open cache of unit conversions keyed by target unit name

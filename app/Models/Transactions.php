@@ -350,14 +350,21 @@ class Transactions extends Model
                             ->whereIn('delivery_materials.status', ['pending', 'confirm'])
                             ->get()->getResultArray();
 
+                        // Rasio konversi: display unit → base unit.
+                        // qty di delivery_material_details disimpan dalam display unit (sama seperti create()).
+                        // qty_received disimpan dalam base unit (oleh updateStatus).
+                        $qtyOrdered  = (float) ($value_d['quantity_ordered'] ?? 0);
+                        $qtyOrdered2 = (float) ($value_d['quantity_ordered2'] ?? 0);
+                        $dispToBase  = ($qtyOrdered2 > 0 && $qtyOrdered > 0) ? ($qtyOrdered / $qtyOrdered2) : 1.0;
+
                         $delivered_qty = 0.0;
                         foreach ($get_delivery as $value_g) {
                             if (($value_g['status'] ?? '') === 'confirm') {
+                                // qty_received sudah dalam base unit
                                 $delivered_qty += (float) ($value_g['qty_received'] ?? 0);
                             } else {
-                                // qty di delivery_material_details disimpan dalam base unit (quantity_ordered).
-                                // Tidak perlu konversi — langsung tambahkan.
-                                $delivered_qty += (float) ($value_g['qty'] ?? 0);
+                                // qty dalam display unit → konversi ke base unit sebelum dibanding
+                                $delivered_qty += (float) ($value_g['qty'] ?? 0) * $dispToBase;
                             }
                         }
 

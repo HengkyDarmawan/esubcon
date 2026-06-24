@@ -457,12 +457,13 @@
                             <table class="table table-bordered">
                                 <thead class="bg-light">
                                     <tr>
-                                        <th width="5%">#</th>
-                                        <th width="20%">Product Code</th>
-                                        <th width="25%">Product Name</th>
-                                        <th width="12%">Unit</th>
-                                        <th width="15%" class="text-center">Qty Delivered</th>
-                                        <th width="18%" class="text-center">Qty Received <span class="text-danger">*</span></th>
+                                        <th width="4%">#</th>
+                                        <th width="14%">Transaksi</th>
+                                        <th width="14%">Product Code</th>
+                                        <th width="20%">Product Name</th>
+                                        <th width="9%">Unit</th>
+                                        <th width="13%" class="text-center">Qty Delivered</th>
+                                        <th width="16%" class="text-center">Qty Received <span class="text-danger">*</span></th>
                                         <th width="5%" class="text-center">Status</th>
                                     </tr>
                                 </thead>
@@ -930,6 +931,7 @@ function confirmDelivery(id) {
 
                     html += '<tr>';
                     html += '<td>' + (index + 1) + '</td>';
+                    html += '<td>' + (detail.transaction_code || '-') + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
                     html += '<td>' + (detail.material_name || '-') + '</td>';
                     html += '<td>' + unitName + '</td>';
@@ -941,7 +943,7 @@ function confirmDelivery(id) {
                     html += 'data-qty-delivered="' + displayQty + '" ';
                     html += 'step="any" min="0" max="' + displayQty + '" value="' + displayQty.toFixed(3) + '" required>';
                     html += '</td>';
-                    html += '<td class="text-center status-indicator-' + detail.material_id + '">';
+                    html += '<td class="text-center status-indicator-detail-' + detail.id + '">';
                     html += '<span class="badge badge-match">Match</span>';
                     html += '</td>';
                     html += '</tr>';
@@ -950,7 +952,7 @@ function confirmDelivery(id) {
                 $('#confirmDetailsBody').html(html);
 
                 $('.confirm-qty-received').on('input', function() {
-                    let productId = $(this).data('product-id');
+                    let detailId = $(this).data('detail-id');
                     let qtyDelivered = parseFloat($(this).data('qty-delivered'));
                     let qtyReceived = parseFloat($(this).val()) || 0;
 
@@ -959,7 +961,7 @@ function confirmDelivery(id) {
                         qtyReceived = qtyDelivered;
                     }
 
-                    let statusCell = $('.status-indicator-' + productId);
+                    let statusCell = $('.status-indicator-detail-' + detailId);
 
                     if (Math.abs(qtyReceived - qtyDelivered) < 0.0001) {
                         statusCell.html('<span class="badge badge-match">Match</span>');
