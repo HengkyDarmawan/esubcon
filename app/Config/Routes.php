@@ -619,10 +619,10 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
 
 // Checkups
 $routes->group('checkup', ['filter' => 'auth'], function($routes) {
-    $routes->post('', 'Checkup::create', ['as' => 'checkups.create', 'filter' => 'permission:checkups.process']);
-    $routes->post('update/(:num)', 'Checkup::update/$1', ['as' => 'checkups.update', 'filter' => 'permission:checkups.process']);
-    $routes->post('process/(:num)', 'Checkup::process/$1', ['as' => 'checkups.process', 'filter' => 'permission:checkups.process']);
-    $routes->get('delete/(:num)', 'Checkup::delete/$1', ['as' => 'checkups.delete', 'filter' => 'permission:checkups.process']);
+    $routes->post('', 'Checkup::create', ['as' => 'checkups.create', 'filter' => 'permission:checkups.create']);
+    $routes->post('update/(:num)', 'Checkup::update/$1', ['as' => 'checkups.update']);
+    $routes->post('process/(:num)', 'Checkup::process/$1', ['as' => 'checkups.process']);
+    $routes->get('delete/(:num)', 'Checkup::delete/$1', ['as' => 'checkups.delete', 'filter' => 'permission:checkups.delete']);
 });
 
 // Master Checkup

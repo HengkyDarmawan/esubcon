@@ -174,8 +174,8 @@
                                                     Edit
                                                 </button> 
                                                 <?php } ?>
-                                                <?php if ($value['status'] == 1 && user_permission('checkups.process')): ?>
-                                                    <button type="button" class="btn m-1 btn-primary btn-sm" 
+                                                <?php if ($value['status'] == 1 && user_permission('checkups.process2')): ?>
+                                                    <button type="button" class="btn m-1 btn-primary btn-sm"
                                                             onclick="processCheckup(
                                                             '<?= $value['id'] ?>',
                                                             '<?= $value['date_fix'] ?>',
@@ -827,7 +827,7 @@
     </div>
 </div>
 
-<?php if (user_permission('checkups.process')) { ?>
+<?php if (user_permission('checkups.delete')) { ?>
     <div class="modal fade" id="deleteCheckupModal" role="dialog" aria-labelledby="deleteCheckupModalLabel" aria-hidden="true">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
