@@ -683,6 +683,68 @@ $routes->get('pdf/delivery/po-gr/(:num)', 'PdfController::deliveryPoGr/$1', ['as
 $routes->get('pdf/retur/sj/(:any)/(:num)', 'PdfController::returSj/$1/$2', ['as' => 'dashboard.transactions.retur-sj']);
 $routes->get('pdf/retur/po-gr/(:num)', 'PdfController::returPoGr/$1', ['as' => 'dashboard.transactions.retur-po-gr']);
 
+// ── Akuntansi: Jurnal Umum ────────────────────────────────────────────────────
+$routes->get('jurnal-umum', 'JurnalUmum::index', [
+    'as'     => 'dashboard.jurnal_umum',
+    'filter' => 'permission:jurnal_umum.view',
+]);
+$routes->group('jurnal-umum', ['filter' => 'auth'], function ($routes) {
+    $routes->get('create', 'JurnalUmum::create', [
+        'as'     => 'jurnal_umum.create',
+        'filter' => 'permission:jurnal_umum.create',
+    ]);
+    $routes->post('store', 'JurnalUmum::store', [
+        'as'     => 'jurnal_umum.store',
+        'filter' => 'permission:jurnal_umum.create',
+    ]);
+    $routes->get('view/(:num)', 'JurnalUmum::view/$1', [
+        'as'     => 'jurnal_umum.view',
+        'filter' => 'permission:jurnal_umum.view',
+    ]);
+    $routes->get('edit/(:num)', 'JurnalUmum::edit/$1', [
+        'as'     => 'jurnal_umum.edit',
+        'filter' => 'permission:jurnal_umum.edit',
+    ]);
+    $routes->post('update/(:num)', 'JurnalUmum::update/$1', [
+        'as'     => 'jurnal_umum.update',
+        'filter' => 'permission:jurnal_umum.edit',
+    ]);
+    $routes->get('delete/(:num)', 'JurnalUmum::delete/$1', [
+        'as'     => 'jurnal_umum.delete',
+        'filter' => 'permission:jurnal_umum.delete',
+    ]);
+});
+
+// ── Akuntansi: Buku Besar ─────────────────────────────────────────────────────
+$routes->get('buku-besar', 'BukuBesar::index', [
+    'as'     => 'dashboard.buku_besar',
+    'filter' => 'permission:buku_besar.view',
+]);
+
+// ── Akuntansi: Jurnal Penutup ─────────────────────────────────────────────────
+$routes->get('jurnal-penutup', 'JurnalPenutup::index', [
+    'as'     => 'dashboard.jurnal_penutup',
+    'filter' => 'permission:jurnal_penutup.view',
+]);
+$routes->group('jurnal-penutup', ['filter' => 'auth'], function ($routes) {
+    $routes->get('view/(:num)', 'JurnalPenutup::view/$1', [
+        'as'     => 'jurnal_penutup.view',
+        'filter' => 'permission:jurnal_penutup.view',
+    ]);
+    $routes->post('generate', 'JurnalPenutup::generate', [
+        'as'     => 'jurnal_penutup.generate',
+        'filter' => 'permission:jurnal_penutup.generate',
+    ]);
+    $routes->post('confirm/(:num)', 'JurnalPenutup::confirm/$1', [
+        'as'     => 'jurnal_penutup.confirm',
+        'filter' => 'permission:jurnal_penutup.confirm',
+    ]);
+    $routes->get('delete/(:num)', 'JurnalPenutup::delete/$1', [
+        'as'     => 'jurnal_penutup.delete',
+        'filter' => 'permission:jurnal_penutup.generate',
+    ]);
+});
+
 
 
 
