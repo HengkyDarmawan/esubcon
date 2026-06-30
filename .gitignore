@@ -124,3 +124,8 @@ _modules/*
 
 /results/
 /phpunit*.xml
+
+#-------------------------
+# Generated PDF Files
+#-------------------------
+public/files/**/*.pdf

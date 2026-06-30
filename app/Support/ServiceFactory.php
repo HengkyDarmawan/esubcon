@@ -66,6 +66,8 @@ use App\Services\StockAllocationService;
 use App\Services\TransactionMaterialService;
 use App\Services\TransactionService;
 use App\Services\UnitConversionService;
+use App\Models\TransactionServiceModel;
+use App\Repositories\TransactionServiceRepository;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -367,6 +369,14 @@ final class ServiceFactory
     public static function unitConversionRepository(): UnitConversionRepository
     {
         return self::memo(UnitConversionRepository::class, fn (): UnitConversionRepository => new UnitConversionRepository(new UnitConversionModel(), self::logger()));
+    }
+
+    public static function transactionServiceRepository(): TransactionServiceRepository
+    {
+        return self::memo(TransactionServiceRepository::class, fn (): TransactionServiceRepository => new TransactionServiceRepository(
+            new TransactionServiceModel(),
+            self::logger(),
+        ));
     }
 
     private static function logger(): LoggerInterface

@@ -149,10 +149,10 @@
                     <div class="d-flex align-items-center justify-content-between">
                         <h4 class="card-title">Transaction Material List</h4>
                         <?php if (user_permission('transaction_material.delete')): ?>
-                        <a href="?show_deleted=<?= $showDeleted ? '0' : '1' ?>&date_from=<?= $dateFrom ?>&date_to=<?= $dateTo ?>"
+                        <!-- <a href="?show_deleted=<?= $showDeleted ? '0' : '1' ?>&date_from=<?= $dateFrom ?>&date_to=<?= $dateTo ?>"
                            class="btn btn-sm <?= $showDeleted ? 'btn-warning' : 'btn-outline-secondary' ?>">
                             <i class="fa fa-trash"></i> <?= $showDeleted ? 'Sembunyikan Terhapus' : 'Tampilkan Terhapus' ?>
-                        </a>
+                        </a> -->
                         <?php endif ?>
                     </div>
                 </div>
@@ -201,11 +201,11 @@
                                                 </a>
                                             <?php endif ?>
                                             <?php if ($isDeleted && user_permission('transaction_material.delete')): ?>
-                                                <a href="<?= route_to('transaction_material.restore', $transaction['id']) ?>"
+                                                <!-- <a href="<?= route_to('transaction_material.restore', $transaction['id']) ?>"
                                                    class="btn m-1 btn-success btn-sm"
                                                    onclick="return confirm('Pulihkan transaction <?= esc($transaction['code']) ?>?')">
                                                     <i class="fa fa-undo"></i> Pulihkan
-                                                </a>
+                                                </a> -->
                                             <?php endif ?>
                                             <?php if (!$isDeleted && user_permission('transaction_material.delete')): ?>
                                                 <button type="button" class="btn btn-warning m-1 btn-sm"
@@ -215,11 +215,11 @@
                                                 </button>
                                             <?php endif ?>
                                             <?php if (user_permission('transaction_material.force_delete')): ?>
-                                                <button type="button" class="btn btn-danger m-1 btn-sm"
+                                                <!-- <button type="button" class="btn btn-danger m-1 btn-sm"
                                                         onclick="hardDeleteTransaction(<?= $transaction['id'] ?>, '<?= esc($transaction['code']) ?>')"
                                                         title="Hapus Permanen">
                                                     <i class="fa fa-times"></i> Hapus Permanen
-                                                </button>
+                                                </button> -->
                                             <?php endif ?>
                                         </div>
                                     </td>

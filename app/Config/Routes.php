@@ -559,6 +559,44 @@ $routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
     ]);
 });
 
+// Transaction Service
+$routes->get('transaction_service', 'TransactionService::index', [
+    'as'     => 'dashboard.transaction_service',
+    'filter' => 'permission:transactionservice.view',
+]);
+$routes->group('transaction_service', ['filter' => 'auth'], function ($routes) {
+    $routes->post('import', 'TransactionService::import', [
+        'as'     => 'transaction_service.import',
+        'filter' => 'permission:transactionservice.create',
+    ]);
+    $routes->post('save', 'TransactionService::save', [
+        'as'     => 'transaction_service.save',
+        'filter' => 'permission:transactionservice.create',
+    ]);
+    $routes->get('cancel-import', 'TransactionService::cancelImport', [
+        'as' => 'transaction_service.cancelImport',
+    ]);
+    $routes->get('download-template', 'TransactionService::downloadTemplate', [
+        'as' => 'transaction_service.downloadTemplate',
+    ]);
+    $routes->get('view/(:num)', 'TransactionService::view/$1', [
+        'as'     => 'transaction_service.view',
+        'filter' => 'permission:transactionservice.view',
+    ]);
+    $routes->get('delete/(:num)', 'TransactionService::delete/$1', [
+        'as'     => 'transaction_service.delete',
+        'filter' => 'permission:transactionservice.delete',
+    ]);
+    $routes->get('restore/(:num)', 'TransactionService::restore/$1', [
+        'as'     => 'transaction_service.restore',
+        'filter' => 'permission:transactionservice.delete',
+    ]);
+    $routes->get('destroy/(:num)', 'TransactionService::destroy/$1', [
+        'as'     => 'transaction_service.destroy',
+        'filter' => 'permission:transactionservice.force_delete',
+    ]);
+});
+
 // Material Orders Routes
 $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', 'filter' => 'auth'], function($routes) {
     $routes->get('/', 'MaterialOrder::index', ['as' => 'dashboard.material_orders']);
