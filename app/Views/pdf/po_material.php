@@ -198,9 +198,9 @@
             <tr>
               <td style="border-top:none"></td>
               <td style="border-top:none" class="col-label">Attention</td>
-              <td style="border-top:none" class="col-value">: Gita</td>
+              <td style="border-top:none" class="col-value">: <?= esc($attention_kiri ?? '-') ?></td>
               <td style="border-top:none" class="col-supp-label">Attention</td>
-              <td style="border-top:none" class="col-supp-value">: Bp. Agus Shobirin</td>
+              <td style="border-top:none" class="col-supp-value">: <?= esc($attention_kanan ?? '-') ?></td>
             </tr>
 
             <!-- baris Payment / Currency / Delivery (menjajah kedua kolom) -->
@@ -326,9 +326,9 @@
           </th>
         </tr>
         <tr>
-          <td class="names" style="text-align:center">Gita</td>
-          <td class="names" style="text-align:center">Hwang S. R</td>
-          <td class="names" style="text-align:center">Ye Woon Hae</td>
+          <td class="names" style="text-align:center"><?= esc($sign_prepared ?? '') ?></td>
+          <td class="names" style="text-align:center"><?= esc($sign_checked ?? '') ?></td>
+          <td class="names" style="text-align:center"><?= esc($sign_approved ?? '') ?></td>
         </tr>
       </table>
     </div>

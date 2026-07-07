@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Models\SubconModel;
 use App\Models\TransactionServiceModel;
 use App\Models\TransactionServiceDetailModel;
 use App\Repositories\TransactionServiceRepository;
@@ -281,11 +282,13 @@ class TransactionService extends BaseController
             }
             $path = $dir . 'po_service_' . $transactionId . '.pdf';
             if (! is_file($path)) {
+                $irc  = (new SubconModel())->getMain();
                 $html = view('pdf/po_service', [
                     'transaction' => array_merge(
                         $sessionData['header'],
                         ['id' => $transactionId, 'details' => $finalDetails]
                     ),
+                    'irc' => $irc,
                 ]);
                 $dompdf = new Dompdf();
                 $dompdf->loadHtml($html);

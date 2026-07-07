@@ -203,10 +203,16 @@ class Checkup extends BaseController
             ]);
         }elseif ($this->request->getPost('status') == 1) {
             $confirmAt2 = $this->request->getPost('confirm2_at');
+            $total_ok2 = $this->request->getPost('total_ok2');
+            $total_ng2 = $this->request->getPost('total_ng2');
+            $employee_id = $this->request->getPost('employee_id');
+            if ($total_ok2 == null && $total_ng2 == null && $employee_id == null ) {
+                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
+            }
             $data = array_merge($data, [
-                'total_ok2'    => $this->request->getPost('total_ok2') !== '' ? $this->request->getPost('total_ok2') : null,
-                'total_ng2'    => $this->request->getPost('total_ng2') !== '' ? $this->request->getPost('total_ng2') : null,
-                'employee_id2' => $this->request->getPost('employee_id') ?: null,
+                'total_ok2'    => $total_ok2,
+                'total_ng2'    => $total_ng2,
+                'employee_id2' => $employee_id,
                 'note2'        => $this->request->getPost('note2'),
                 'confirm2_by'  => $this->request->getPost('confirm2_by') ?: null,
                 'confirm2_at'  => $confirmAt2 ? $confirmAt2 . date(' H:i:s') : null,
@@ -214,10 +220,16 @@ class Checkup extends BaseController
             ]);
         }elseif ($this->request->getPost('status') == 2) {
             $confirmAt3 = $this->request->getPost('confirm3_at');
+            $total_ok3 = $this->request->getPost('total_ok3');
+            $total_ng3 = $this->request->getPost('total_ng3');
+            $employee_id = $this->request->getPost('employee_id');
+            if ($total_ok3 == null && $total_ng3 == null && $employee_id == null ) {
+                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
+            }
             $data = array_merge($data, [
-                'total_ok3'    => $this->request->getPost('total_ok3') !== '' ? $this->request->getPost('total_ok3') : null,
-                'total_ng3'    => $this->request->getPost('total_ng3') !== '' ? $this->request->getPost('total_ng3') : null,
-                'employee_id3' => $this->request->getPost('employee_id') ?: null,
+                'total_ok3'    => $total_ok3,
+                'total_ng3'    => $total_ng3,
+                'employee_id3' => $employee_id,
                 'note3'        => $this->request->getPost('note3'),
                 'confirm3_by'  => $this->request->getPost('confirm3_by') ?: null,
                 'confirm3_at'  => $confirmAt3 ? $confirmAt3 . date(' H:i:s') : null,

@@ -44,9 +44,9 @@
 
 <div class="header">
     <div class="company">
-        <strong style="font-size:14px;">PT. IRC INOAC INDONESIA</strong><br>
-        Jl. Hayam Wuruk No.8 Wisma Hayam Wuruk Lt. 7<br>
-        Telepon : (021) 3500909
+        <strong style="font-size:14px;"><?= esc($irc['name'] ?? '-') ?></strong><br>
+        <?= esc($irc['address'] ?? '') ?><br>
+        Telepon : <?= esc($irc['phone'] ?? '') ?>
     </div>
     <div class="po-info">
         <strong>No. Dokumen:</strong> <?= esc($transaction['code'] ?? '-') ?><br>

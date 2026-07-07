@@ -71,6 +71,11 @@ final class PoMaterialPdfService
             'transaction'     => $transaction,
             'transaction_no'  => $transactionNo,
             'irc'             => $irc,
+            'attention_kiri'  => null,
+            'attention_kanan' => null,
+            'sign_prepared'   => null,
+            'sign_checked'    => null,
+            'sign_approved'   => null,
         ]);
 
         $dompdf = new Dompdf();

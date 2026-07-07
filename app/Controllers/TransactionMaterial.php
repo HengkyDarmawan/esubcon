@@ -392,7 +392,7 @@ class TransactionMaterial extends BaseController
         return FlashResponder::redirect(
             redirect()->back(),
             $result,
-            successMessage: 'Surat Jalan Generated!',
+            successMessage: 'Transaction Material Approved',
         );
     }
 

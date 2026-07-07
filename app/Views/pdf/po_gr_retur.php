@@ -146,7 +146,7 @@
       <table>
         <tr>
           <td>
-            Based On Purchase Request 250004663. Based On Purchase Orders 251004228. <br><br>
+            Based On Purchase Request <?= $transaction_no['bob'] ?>. Based On Purchase Orders <?= $transaction_no['po'] ?>. <br><br>
           </td>
         </tr>
         <tr>

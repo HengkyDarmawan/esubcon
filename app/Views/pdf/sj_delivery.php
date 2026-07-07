@@ -162,19 +162,19 @@
         <tr>
           <td>PO No.</td>
           <td>:</td>
-          <td><?= esc($po_no ?? '28050003') ?></td>
+          <td><?= esc($po_no ?? '-') ?></td>
         </tr>
 
         <tr>
           <td>SO No.</td>
           <td>:</td>
-          <td><?= esc($so_no ?? 'ARSO26282006483') ?></td>
+          <td><?= esc($so_no ?? '-') ?></td>
         </tr>
 
         <tr>
           <td>Langganan No.</td>
           <td>:</td>
-          <td><?= esc($langganan_no ?? 'C-AD157') ?></td>
+          <td><?= esc($langganan_no ?? '-') ?></td>
         </tr>
       </table>
 
@@ -189,7 +189,7 @@
 </div>
 
 <div class="sj-number">
-  NO. <?= esc($transaction_no['sj'] ?? '260027579') ?>
+  NO. <?= esc($transaction_no['sj'] ?? '-') ?>
 </div>
 
 <!-- CUSTOMER -->
@@ -197,12 +197,12 @@
   Kepada Yth<br>
 
   <b>
-    <?= esc($customer_name ?? 'PT. ASTHA GUNA POLYGOMU') ?>
+    <?= esc($customer_name ?? '-') ?>
   </b><br>
 
-  <?= esc($customer_address ?? 'JALAN MILLENIUM, KAWASAN INDUSTRI MILLENIUM') ?><br>
-  <?= esc($customer_address2 ?? 'BLOK E2 NO.17 PEUSAR, PANONGAN KAB.') ?><br>
-  <?= esc($customer_city ?? 'TANGERANG BANTEN') ?>
+  <?= esc($customer_address ?? '') ?><br>
+  <?= esc($customer_address2 ?? '') ?><br>
+  <?= esc($customer_city ?? '') ?>
 </div>
 
 <!-- TABEL -->
@@ -258,31 +258,8 @@
 
     <?php else: ?>
 
-      <!-- DATA STATIS -->
       <tr>
-
-        <td class="center">1</td>
-
-        <td>
-          AG-4615FMT-029.0
-        </td>
-
-        <td>
-          AG-4615FMT-029.0
-        </td>
-
-        <td>
-          COMPOUND
-        </td>
-
-        <td class="center">
-          72.00 KILOGR.
-        </td>
-
-        <td>
-          -
-        </td>
-
+        <td colspan="6" class="center">Tidak ada barang</td>
       </tr>
 
     <?php endif; ?>
@@ -316,10 +293,10 @@
 
   <div class="small">
     Kirim Ke :
-    <?= esc($ship_to ?? 'KOMPLEK IPI PASAR KEMIS') ?>
+    <?= esc($ship_to ?? '-') ?>
     <br>
 
-    <?= esc($ship_to_address ?? 'JL. AGARINDO RAYA, SUKAMANTRI, PASAR KEMIS TANGERANG') ?>
+    <?= esc($ship_to_address ?? '') ?>
   </div>
 
 </div>
@@ -347,7 +324,7 @@
       <div class="sign-space"></div>
 
       <div class="sign-name">
-        <?= esc($sender_name ?? 'NURYADI') ?>
+        <?= esc($sender_name ?? '') ?>
       </div>
 
     </td>
