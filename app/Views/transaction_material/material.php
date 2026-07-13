@@ -198,10 +198,10 @@ $shortage_total = $needs_material ? 99 : 0;
                                 </form>
                             <?php endif ?>
 
-                            <?php if ($shortage_total == 99 && $materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transaction_material.approve')): ?>
+                            <?php if ($shortage_total == 99 && !empty($transaction['generate_po_material_subcon_at']) && ($transaction['status_sj'] == 0) && user_permission('transaction_material.approve')): ?>
                                 <form action="<?= route('transaction_material.material_save', $transaction['id']) ?>" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Create material order for this purchase order?')">
-                                        <i class="fa fa-plus"></i> Save PO Material
+                                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Simpan &amp; selesaikan PO Material untuk transaksi ini?')">
+                                        <i class="fa fa-check"></i> Save PO Material
                                     </button>
                                 </form>
                             <?php endif ?>
@@ -322,7 +322,7 @@ $shortage_total = $needs_material ? 99 : 0;
             <form action="<?= route('transaction_material.addOthersLine', $transaction['id']) ?>" method="post">
                 <div class="modal-body">
                     <div class="alert alert-info py-2">
-                        <small>Baris Others Material hanya tampil di dokumen & PO Material. <strong>Tidak</strong> ikut perhitungan/pengurangan stok.</small>
+                        <small>Baris Others Material tampil di dokumen &amp; PO Material dan <strong>ikut mengurangi stok</strong> (via reservasi) saat <strong>Generate PO Material</strong>, sesuai quantity yang diinput.</small>
                     </div>
                     <div class="form-group">
                         <label for="others_main_product_id">Produk (Others Material)</label>

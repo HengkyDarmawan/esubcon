@@ -697,6 +697,39 @@ function loadMultiTransactionDetails(txIds) {
                     });
                 });
 
+                // Baris Others Material — ber-material_id nyata, di-render seperti material biasa.
+                $.each(txData.others || [], function(index, detail) {
+                    hasMaterials = true;
+                    rowNo++;
+                    let key = txId + '_' + detail.material_id;
+
+                    const unitDisplay = detail.order_unit1 || detail.unit_name || '-';
+                    const orderedDisplay = parseFloat(detail.quantity_ordered || 0);
+                    const deliveredDisplay = parseFloat(detail.delivered_qty || 0);
+                    const remainingDisplay = parseFloat(detail.materials_quantity || 0);
+
+                    txRemainingQty[key] = remainingDisplay;
+
+                    html += '<tr data-tx-id="' + txId + '" data-product-id="' + detail.material_id + '">';
+                    html += '<td>' + rowNo + '</td>';
+                    html += '<td><small class="text-muted">' + txCode + '</small></td>';
+                    html += '<td>' + (detail.material_code || '-') + '</td>';
+                    html += '<td>' + detail.material_name + ' <span class="badge badge-warning">Others</span></td>';
+                    html += '<td>' + unitDisplay + '</td>';
+                    html += '<td class="text-center">' + orderedDisplay.toFixed(3) + '</td>';
+                    html += '<td class="text-center">' + deliveredDisplay.toFixed(3) + '</td>';
+                    html += '<td class="text-center remaining-qty" data-key="' + key + '">'
+                          + '<strong>' + remainingDisplay.toFixed(3) + '</strong></td>';
+                    html += '<td style="padding:0 !important;">';
+                    html += '<input type="number" class="form-control qty-input delivery-qty" ';
+                    html += 'data-tx-id="' + txId + '" ';
+                    html += 'data-product-id="' + detail.material_id + '" ';
+                    html += 'data-key="' + key + '" ';
+                    html += 'step="any" min="0" max="' + remainingDisplay + '" value="0" placeholder="0">';
+                    html += '</td>';
+                    html += '</tr>';
+                });
+
                 if (!hasMaterials) {
                     html += '<tr><td colspan="9" class="text-center text-success"><em>' + txCode + ': Semua material sudah terkirim</em></td></tr>';
                 }
@@ -806,11 +839,13 @@ function viewDelivery(id) {
                     const displayQtyRecv = parseFloat(detail.display_qty_received !== undefined ? detail.display_qty_received : (detail.qty_received || 0));
                     const unitName = detail.display_unit_name || detail.unit_name || '-';
 
+                    const isOthers = !!parseInt(detail.is_others_material || 0);
                     html += '<tr>';
                     html += '<td>' + no + '</td>';
                     html += '<td>' + (detail.transaction_code || '-') + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
-                    html += '<td>' + (detail.material_name || '-') + '</td>';
+                    html += '<td>' + (detail.material_name || '-')
+                          + (isOthers ? ' <span class="badge badge-warning">Others</span>' : '') + '</td>';
                     html += '<td>' + unitName + '</td>';
                     html += '<td class="text-right"><strong>' + displayQty.toFixed(3) + '</strong></td>';
 
@@ -859,15 +894,19 @@ function editDelivery(id) {
                 $.each(delivery.details, function(index, detail) {
                     const displayQty = parseFloat(detail.display_qty !== undefined ? detail.display_qty : detail.qty);
                     const unitName = detail.display_unit_name || detail.unit_name || '-';
+                    const isOthers = !!parseInt(detail.is_others_material || 0);
+                    const nameCell = (detail.material_name || '-')
+                        + (isOthers ? ' <span class="badge badge-warning">Others</span>' : '');
                     html += '<tr>';
                     html += '<td>' + no + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
-                    html += '<td>' + (detail.material_name || '-') + '</td>';
+                    html += '<td>' + nameCell + '</td>';
                     html += '<td>' + unitName + '</td>';
                     html += '<td class="text-center">' + displayQty.toFixed(3) + '</td>';
                     html += '<td style="padding:0 !important;">';
                     html += '<input type="number" class="form-control qty-input edit-delivery-qty" ';
                     html += 'data-product-id="' + detail.material_id + '" ';
+                    html += 'data-tx-id="' + (detail.detail_transaction_id || '') + '" ';
                     html += 'step="any" min="0" value="' + displayQty.toFixed(3) + '" required>';
                     html += '</td>';
                     html += '</tr>';
@@ -897,6 +936,7 @@ $('#editDeliveryForm').on('submit', function(e) {
         if (qty > 0) {
             hasQty = true;
             details.push({
+                transaction_id:      $(this).data('tx-id'),
                 original_product_id: $(this).data('product-id'),
                 qty: qty
             });
@@ -933,9 +973,11 @@ function confirmDelivery(id) {
 
                     html += '<tr>';
                     html += '<td>' + (index + 1) + '</td>';
+                    const isOthers = !!parseInt(detail.is_others_material || 0);
                     html += '<td>' + (detail.transaction_code || '-') + '</td>';
                     html += '<td>' + (detail.material_code || '-') + '</td>';
-                    html += '<td>' + (detail.material_name || '-') + '</td>';
+                    html += '<td>' + (detail.material_name || '-')
+                          + (isOthers ? ' <span class="badge badge-warning">Others</span>' : '') + '</td>';
                     html += '<td>' + unitName + '</td>';
                     html += '<td class="text-center"><strong>' + displayQty.toFixed(3) + '</strong></td>';
                     html += '<td style="padding:0 !important;">';

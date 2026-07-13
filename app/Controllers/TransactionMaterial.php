@@ -321,9 +321,30 @@ class TransactionMaterial extends BaseController
         $qty       = (float) $this->request->getPost('quantity_ordered');
         $unitPrice = (float) ($this->request->getPost('unit_price') ?: 0);
 
+        // Design B: Others diperlakukan seperti material biasa → butuh main_product_details.id.
+        // Produk Others tidak otomatis punya baris per-subcon, jadi get-or-create untuk
+        // subcon transaksi ini (pola sama dgn DeliveryMaterial::getOrCreateSubconStockRow).
+        $transaction = (new \App\Models\Transactions())->find($id);
+        $subconId    = (int) ($transaction['subcon_id'] ?? 0);
+        $mpdModel    = new \App\Models\MainProductDetailModel();
+        $mpd         = $mpdModel->where('main_product_id', $product['id'])
+                                ->where('subcon_id', $subconId)
+                                ->first();
+        if ($mpd) {
+            $materialDetailId = (int) $mpd['id'];
+        } else {
+            $materialDetailId = (int) $mpdModel->insert([
+                'main_product_id' => $product['id'],
+                'subcon_id'       => $subconId,
+                'quantity'        => 0,
+                'created_by'      => session()->get('user_id'),
+                'updated_by'      => session()->get('user_id'),
+            ]);
+        }
+
         $orderDetailModel->insert([
             'material_order_id'  => $orderId,
-            'material_id'        => null,
+            'material_id'        => $materialDetailId,
             'product_id'         => null,
             'is_manual'          => true,
             'is_others_material' => true,
@@ -339,7 +360,7 @@ class TransactionMaterial extends BaseController
         ]);
 
         addLogHistory((int) session()->get('user_id'), 'ADD_OTHERS_MATERIAL', 'material_order_details');
-        return redirect()->back()->with('success', 'Others Material ditambahkan (tidak masuk perhitungan stok).');
+        return redirect()->back()->with('success', 'Others Material ditambahkan (ikut mengurangi stok saat Generate PO Material).');
     }
 
     /** Hapus baris Others Material manual. */
@@ -349,6 +370,21 @@ class TransactionMaterial extends BaseController
         $detail = $orderDetailModel->find($detailId);
         if (! $detail || empty($detail['is_manual'])) {
             return redirect()->back()->with('error', 'Baris bukan Others Material manual.');
+        }
+
+        // Lepas reservasi stok yang mungkin ditulis untuk baris ini saat Generate PO Material.
+        // Others kini ikut mengurangi stok (via reservasi), jadi hapus baris harus mengembalikannya.
+        $order       = (new \App\Models\MaterialOrderModel())->find($detail['material_order_id']);
+        $transactionId = (int) ($order['purchase_order_id'] ?? 0);
+        $materialId  = (int) ($detail['material_id'] ?? 0);
+        $qty         = (float) ($detail['quantity_ordered'] ?? 0);
+        if ($transactionId > 0 && $materialId > 0 && $qty > 0) {
+            \App\Support\ServiceFactory::stockReservationRepository()->releaseByMaterial(
+                transactionId: $transactionId,
+                materialId: $materialId,
+                maxQty: $qty,
+                reason: 'others_deleted',
+            );
         }
 
         $orderDetailModel->delete($detailId);

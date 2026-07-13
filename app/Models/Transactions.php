@@ -391,6 +391,62 @@ class Transactions extends Model
             $data['details'][$no]['product'] = $product;
         }
 
+        // Baris Others Material (manual) milik transaksi ini.
+        // Others bukan komponen BOM → query terpisah, tapi ber-material_id NYATA
+        // (main_product_details.id) sehingga diperlakukan seperti material biasa
+        // di render/create/confirm delivery.
+        $data['others'] = [];
+        $othersRows = $this->db->table('material_order_details mord')
+            ->select('mord.id as mod_id, mord.material_id, mord.material_name, mord.unit1,
+                      mord.quantity_ordered, mp.code as material_code, mp.name as mp_name, mp.id as main_product_id')
+            ->join('material_orders mo', 'mo.id = mord.material_order_id')
+            ->join('main_product_details mpd', 'mpd.id = mord.material_id', 'left')
+            ->join('main_products mp', 'mp.id = mpd.main_product_id', 'left')
+            ->where('mo.purchase_order_id', $id)
+            ->where('mord.is_others_material', 1)
+            ->get()->getResultArray();
+
+        foreach ($othersRows as $o) {
+            $materialId = (int) ($o['material_id'] ?? 0);
+            if ($materialId <= 0) {
+                continue; // Others lama tanpa material_id (pre Design B) → dilewati
+            }
+
+            // Delivered = pending(qty) + confirm(qty_received), di-key material_id (nyata) + transaction_id.
+            // Others tanpa unit2 → dispToBase = 1.
+            $get_delivery = $this->db->table('delivery_material_details')
+                ->select('delivery_material_details.*, delivery_materials.status')
+                ->join('delivery_materials', 'delivery_material_details.delivery_material_id = delivery_materials.id', 'inner')
+                ->where('delivery_material_details.material_id', $materialId)
+                ->where('delivery_material_details.transaction_id', $id)
+                ->whereIn('delivery_materials.status', ['pending', 'confirm'])
+                ->get()->getResultArray();
+
+            $delivered_qty = 0.0;
+            foreach ($get_delivery as $g) {
+                $delivered_qty += (($g['status'] ?? '') === 'confirm')
+                    ? (float) ($g['qty_received'] ?? 0)
+                    : (float) ($g['qty'] ?? 0);
+            }
+
+            $ordered = (float) ($o['quantity_ordered'] ?? 0);
+            $data['others'][] = [
+                'material_id'              => $materialId,
+                'main_product_details_id'  => $materialId,
+                'main_product_id'          => $o['main_product_id'] ?? null,
+                'is_others_material'       => true,
+                'material_name'            => $o['mp_name'] ?: $o['material_name'],
+                'material_code'            => $o['material_code'] ?: '-',
+                'order_unit1'              => $o['unit1'],
+                'order_unit2'              => null,
+                'unit_name'                => $o['unit1'],
+                'quantity_ordered'         => $ordered,
+                'quantity_ordered2'        => 0,
+                'delivered_qty'            => $delivered_qty,
+                'materials_quantity'       => max($ordered - $delivered_qty, 0),
+            ];
+        }
+
         return $data;
     }
 

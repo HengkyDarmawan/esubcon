@@ -158,7 +158,8 @@ class DeliveryMaterialModel extends Model
             // Lookup order row untuk mengetahui display unit (unit2/unit1) dari transaksi material
             $orderRow = $this->db->table('material_order_details')
                 ->select('material_order_details.unit1, material_order_details.unit2,
-                          material_order_details.quantity_ordered, material_order_details.quantity_ordered2')
+                          material_order_details.quantity_ordered, material_order_details.quantity_ordered2,
+                          material_order_details.is_others_material')
                 ->join('material_orders', 'material_orders.id = material_order_details.material_order_id')
                 ->where('material_orders.purchase_order_id', $detailTxId)
                 ->where('material_order_details.material_id', (int) $detail['material_id'])
@@ -168,6 +169,7 @@ class DeliveryMaterialModel extends Model
             $detail['order_unit2'] = $orderRow['unit2'] ?? null;
             $detail['order_qty1']  = $orderRow['quantity_ordered'] ?? null;
             $detail['order_qty2']  = $orderRow['quantity_ordered2'] ?? null;
+            $detail['is_others_material'] = $orderRow['is_others_material'] ?? 0;
 
             // qty = display unit as-is (IRC unit, mis. kg)
             // qty_received = base unit (mis. gram) — perlu dikonversi ke display untuk UI
@@ -222,7 +224,7 @@ class DeliveryMaterialModel extends Model
         ")
         ->join('transactions', 'transactions.id = delivery_materials.transaction_id', 'left');
 
-        if (isset($filters['status'])) {
+        if (!empty($filters['status'])) {
             $builder->where('delivery_materials.status', $filters['status']);
         }
 
@@ -244,16 +246,23 @@ class DeliveryMaterialModel extends Model
 
         if (session()->get('main') == 0) {
             $subconId = (int) session()->get('subcon_id');
-            // Untuk multi-transaction delivery, cek via detail rows
-            $builder->where("delivery_materials.id IN (
-                SELECT dmd.delivery_material_id
-                FROM delivery_material_details dmd
-                JOIN transactions tx ON tx.id = dmd.transaction_id
-                WHERE tx.subcon_id = $subconId
+            // Delivery "milik" penjahit bila transaksi header ATAU salah satu transaksi
+            // detail ber-subcon = penjahit. Header menangani delivery single-transaksi
+            // (termasuk yang belum punya detail); detail menangani multi-transaksi.
+            $builder->where("(
+                delivery_materials.transaction_id IN (
+                    SELECT id FROM transactions WHERE subcon_id = $subconId
+                )
+                OR delivery_materials.id IN (
+                    SELECT dmd.delivery_material_id
+                    FROM delivery_material_details dmd
+                    JOIN transactions tx ON tx.id = dmd.transaction_id
+                    WHERE tx.subcon_id = $subconId
+                )
             )", null, false);
         }
 
-        if (isset($filters['search'])) {
+        if (!empty($filters['search'])) {
             $builder->groupStart()
                 ->like('delivery_materials.code', $filters['search'])
                 ->orLike('transactions.code', $filters['search'])

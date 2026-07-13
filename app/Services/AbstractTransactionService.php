@@ -162,6 +162,30 @@ abstract class AbstractTransactionService extends BaseService
                     }
                 }
 
+                // Others Material ikut mengurangi stok — diperlakukan seperti order material biasa.
+                // Baris manual tidak lewat loop BOM di atas, jadi reservasikan qty penuh atas material_id-nya
+                // di sini. Idempotent: reservasi lama transaksi ini sudah dilepas di awal (releaseByTransaction).
+                foreach ($this->materialOrderRepository->findOrdersByTransaction($transactionId) as $othersOrder) {
+                    if (empty($othersOrder['is_others_material'])) {
+                        continue;
+                    }
+                    $othersMaterialId = (int) ($othersOrder['material_id'] ?? 0);
+                    $othersQty        = (float) ($othersOrder['quantity_ordered'] ?? 0);
+                    if ($othersMaterialId <= 0 || $othersQty <= 0) {
+                        continue;
+                    }
+                    $this->stockReservationRepository->reserve(
+                        transactionId: $transactionId,
+                        materialId: $othersMaterialId,
+                        qty: $othersQty,
+                        materialOrderDetailId: (int) ($othersOrder['mod_id'] ?? 0),
+                    );
+                    $othersKey = (string) $othersMaterialId;
+                    if (isset($globalStock[$othersKey])) {
+                        $globalStock[$othersKey] = max($globalStock[$othersKey] - $othersQty, 0.0);
+                    }
+                }
+
                 $this->transactionRepository->updateById($transactionId, [
                     'generate_po_material_subcon_by' => $actorId,
                     'generate_po_material_subcon_at' => date('Y-m-d H:i:s'),
