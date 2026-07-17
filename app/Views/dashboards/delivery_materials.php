@@ -373,19 +373,25 @@
             </div>
             <div class="modal-body">
                 <div class="row">
-                    <div class="col-md-5">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Kode Delivery</label>
+                            <input type="text" class="form-control" id="view_delivery_code" readonly>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
                         <div class="form-group">
                             <label>Kode Transaksi</label>
                             <input type="text" class="form-control" id="view_code" readonly>
                         </div>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <div class="form-group">
                             <label>Date</label>
                             <input type="text" class="form-control" id="view_date" readonly>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <div class="form-group">
                             <label>Status</label>
                             <input type="text" class="form-control" id="view_status" readonly>
@@ -770,10 +776,14 @@ function loadMultiTransactionDetails(txIds) {
 
 function validateDeliveryQty() {
     let hasQty = false;
+    let hasInvalid = false;
     $('.delivery-qty').each(function() {
-        if (parseFloat($(this).val()) > 0) { hasQty = true; return false; }
+        let val = parseFloat($(this).val()) || 0;
+        let max = parseFloat($(this).attr('max')) || 0;
+        if (val > 0) { hasQty = true; }
+        if (val > max + 0.000001) { hasInvalid = true; }
     });
-    $('#submitDeliveryBtn').prop('disabled', !hasQty);
+    $('#submitDeliveryBtn').prop('disabled', !hasQty || hasInvalid);
 }
 
 $('#addDeliveryForm').on('submit', function(e) {
@@ -781,9 +791,12 @@ $('#addDeliveryForm').on('submit', function(e) {
 
     let details = [];
     let hasQty = false;
+    let hasInvalid = false;
 
     $('.delivery-qty').each(function() {
         let qty = parseFloat($(this).val()) || 0;
+        let max = parseFloat($(this).attr('max')) || 0;
+        if (qty > max + 0.000001) { hasInvalid = true; }
         if (qty > 0) {
             hasQty = true;
             details.push({
@@ -793,6 +806,11 @@ $('#addDeliveryForm').on('submit', function(e) {
             });
         }
     });
+
+    if (hasInvalid) {
+        alert('Qty kirim melebihi sisa order! Periksa baris yang ditandai merah.');
+        return false;
+    }
 
     if (!hasQty) {
         alert('Masukkan minimal satu qty kirim!');
@@ -820,6 +838,7 @@ function viewDelivery(id) {
                         txCodes.push(d.transaction_code);
                     }
                 });
+                $('#view_delivery_code').val(delivery.code || '-');
                 $('#view_code').val(txCodes.length > 0 ? txCodes.join(', ') : '-');
                 $('#view_date').val(formatDate(delivery.date));
                 $('#view_status').val(delivery.status === 'pending' ? 'Pending' : 'Confirmed');

@@ -135,6 +135,60 @@ class DeliveryMaterial extends BaseController
     }
 
     /**
+     * Sisa qty (dalam DISPLAY unit) yang masih boleh dikirim untuk (transaksi, material).
+     * Logika sama dengan Transactions::getWithDetailDelivery: ordered − delivered,
+     * di mana delivered = pending(qty, display) + confirm(qty_received, base → display).
+     * $excludeDeliveryId mengabaikan detail milik delivery tertentu (dipakai saat update).
+     */
+    private function getRemainingDeliveryQty(int $transactionId, int $materialId, ?int $excludeDeliveryId = null): float
+    {
+        $db = \Config\Database::connect();
+
+        // Total order untuk material ini pada PO (bisa >1 baris untuk FG berbeda)
+        $orderRows = $db->table('material_order_details')
+            ->select('material_order_details.quantity_ordered, material_order_details.quantity_ordered2')
+            ->join('material_orders', 'material_orders.id = material_order_details.material_order_id')
+            ->where('material_orders.purchase_order_id', $transactionId)
+            ->where('material_order_details.material_id', $materialId)
+            ->get()->getResultArray();
+
+        if (empty($orderRows)) {
+            // Material tidak pernah di-order di transaksi ini → tidak boleh dikirim sama sekali
+            return 0.0;
+        }
+
+        $orderedBase    = 0.0;
+        $orderedDisplay = 0.0;
+        foreach ($orderRows as $r) {
+            $orderedBase    += (float) $r['quantity_ordered'];
+            $orderedDisplay += (float) $r['quantity_ordered2'];
+        }
+
+        // Rasio display→base; 1.0 jika order tidak pakai unit2
+        $dispToBase       = ($orderedDisplay > 0 && $orderedBase > 0) ? ($orderedBase / $orderedDisplay) : 1.0;
+        $orderedInDisplay = $orderedDisplay > 0 ? $orderedDisplay : $orderedBase;
+
+        $builder = $db->table('delivery_material_details dmd')
+            ->select('dmd.qty, dmd.qty_received, dm.status')
+            ->join('delivery_materials dm', 'dm.id = dmd.delivery_material_id')
+            ->where('dmd.material_id', $materialId)
+            ->where('dmd.transaction_id', $transactionId)
+            ->whereIn('dm.status', ['pending', 'confirm']);
+        if ($excludeDeliveryId !== null) {
+            $builder->where('dmd.delivery_material_id !=', $excludeDeliveryId);
+        }
+
+        $deliveredDisplay = 0.0;
+        foreach ($builder->get()->getResultArray() as $g) {
+            $deliveredDisplay += (($g['status'] ?? '') === 'confirm')
+                ? ((float) ($g['qty_received'] ?? 0)) / $dispToBase
+                : (float) ($g['qty'] ?? 0);
+        }
+
+        return max($orderedInDisplay - $deliveredDisplay, 0.0);
+    }
+
+    /**
      * Ambil (atau buat) row main_product_details untuk pasangan (main_product_id, subcon_id).
      * Pakai direct DB query agar tidak terpengaruh state builder Model.
      */
@@ -252,6 +306,20 @@ class DeliveryMaterial extends BaseController
 
                 $detailTxId = !empty($detail['transaction_id']) ? (int) $detail['transaction_id'] : null;
 
+                // Validasi over-delivery: qty kirim tidak boleh melebihi sisa order.
+                // Detail delivery ini yang sudah ter-insert di iterasi sebelumnya ikut terhitung
+                // (status pending) sehingga duplikat baris material yang sama juga tertangkap.
+                if ($detailTxId !== null) {
+                    $remaining = $this->getRemainingDeliveryQty($detailTxId, $penjahitDetailId);
+                    if ((float) $detail['qty'] > $remaining + 1e-6) {
+                        $productRow  = $this->mainProductModel->find((int) $penjahitRow['main_product_id']);
+                        $productName = $productRow['name'] ?? ('material id=' . $penjahitDetailId);
+                        throw new \Exception(
+                            "Qty kirim ({$detail['qty']}) melebihi sisa order (" . round($remaining, 3) . ") untuk material '$productName'."
+                        );
+                    }
+                }
+
                 // Simpan qty dalam display unit (IRC unit, mis. kg) — tidak konversi ke base
                 $this->deliveryMaterialDetailModel->insert([
                     'delivery_material_id' => $deliveryId,
@@ -341,6 +409,19 @@ class DeliveryMaterial extends BaseController
                 }
                 $detailTxId = !empty($detail['transaction_id']) ? (int) $detail['transaction_id'] : null;
 
+                // Validasi over-delivery (detail lama delivery ini sudah dihapus di atas,
+                // jadi tidak ikut terhitung; baris baru yang sudah ter-insert ikut terhitung)
+                if ($detailTxId !== null) {
+                    $remaining = $this->getRemainingDeliveryQty($detailTxId, $penjahitDetailId);
+                    if ((float) $detail['qty'] > $remaining + 1e-6) {
+                        $productRow  = $this->mainProductModel->find((int) $penjahitRow['main_product_id']);
+                        $productName = $productRow['name'] ?? ('material id=' . $penjahitDetailId);
+                        throw new \Exception(
+                            "Qty kirim ({$detail['qty']}) melebihi sisa order (" . round($remaining, 3) . ") untuk material '$productName'."
+                        );
+                    }
+                }
+
                 $this->deliveryMaterialDetailModel->insert([
                     'delivery_material_id' => $id,
                     'material_id'          => $penjahitDetailId,
@@ -355,6 +436,13 @@ class DeliveryMaterial extends BaseController
             $db->transComplete();
             if ($db->transStatus() === false) {
                 return redirect()->back()->with('error', 'Failed to update delivery material');
+            }
+
+            // Regenerate PDF SJ agar tidak basi setelah detail berubah (pola sama dengan create)
+            try {
+                \App\Support\ServiceFactory::deliveryMaterialSjPdfService()->saveToFile((int) $id);
+            } catch (\Throwable $e) {
+                log_message('warning', '[DeliveryMaterial::update] PDF SJ: ' . $e->getMessage());
             }
 
             addLogHistory(session()->get('user_id'), 'UPDATE', 'Delivery material');
@@ -394,6 +482,16 @@ class DeliveryMaterial extends BaseController
                 return redirect()->back()->with('error', 'Failed to delete delivery material');
             }
 
+            // Hapus file PDF statis agar tidak jadi orphan setelah delivery dihapus
+            foreach ([
+                FCPATH . 'files/delivery_material_sj/delivery_material_sj_' . $id . '.pdf',
+                FCPATH . 'files/delivery_material_po_gr/delivery_material_po_gr_' . $id . '.pdf',
+            ] as $pdfPath) {
+                if (is_file($pdfPath)) {
+                    @unlink($pdfPath);
+                }
+            }
+
             addLogHistory(session()->get('user_id'), 'DELETE', 'Delivery material');
             return redirect()->to(route_to('dashboard.deliverymaterials'))
                 ->with('success', 'Delivery material deleted successfully');
@@ -424,36 +522,65 @@ class DeliveryMaterial extends BaseController
                 $materials = [];
             }
 
-            // Tentukan penjahitSubconId dari transaction_id di detail row pertama yang valid
-            $penjahitSubconId = null;
+            // Map qty_received dari form, keyed by detail id
+            $postedQty = [];
             foreach ($materials as $value) {
-                $detail = $this->deliveryMaterialDetailModel->find($value['id']);
-                if (!$detail) continue;
-                $detailTxId = (int) ($detail['transaction_id'] ?? 0);
-                if ($detailTxId > 0) {
-                    $txRow = $this->transactionModel->find($detailTxId);
-                    if ($txRow) {
-                        $penjahitSubconId = (int) $txRow['subcon_id'];
-                        break;
-                    }
+                if (isset($value['id'])) {
+                    $postedQty[(int) $value['id']] = (float) ($value['qty_received'] ?? 0);
                 }
             }
 
-            if ($penjahitSubconId === null) {
+            // Iterate dari DB (bukan dari POST) agar SEMUA baris delivery terproses —
+            // baris yang tidak dikirim client = data konfirmasi tidak lengkap → tolak.
+            $detailRows = $this->deliveryMaterialDetailModel
+                ->where('delivery_material_id', $id)
+                ->findAll();
+            if (empty($detailRows)) {
+                throw new \Exception('Delivery tidak memiliki detail material');
+            }
+
+            // Subcon penerima ditentukan PER BARIS dari transaction_id-nya
+            // (delivery multi-transaksi bisa mencakup subcon berbeda).
+            $txSubconMap = [];
+            $resolveSubconId = function (int $txId) use (&$txSubconMap): ?int {
+                if ($txId <= 0) {
+                    return null;
+                }
+                if (!array_key_exists($txId, $txSubconMap)) {
+                    $txRow = $this->transactionModel->find($txId);
+                    $txSubconMap[$txId] = $txRow ? (int) $txRow['subcon_id'] : null;
+                }
+                return $txSubconMap[$txId];
+            };
+
+            // Fallback untuk baris tanpa transaction_id: subcon valid pertama
+            $fallbackSubconId = null;
+            foreach ($detailRows as $detailRow) {
+                $sid = $resolveSubconId((int) ($detailRow['transaction_id'] ?? 0));
+                if ($sid !== null) {
+                    $fallbackSubconId = $sid;
+                    break;
+                }
+            }
+            if ($fallbackSubconId === null) {
                 throw new \Exception('Tidak dapat menentukan subcon penerima material');
             }
+
+            // Subcon MAIN (IRC) — stok gudang berkurang sebesar qty yang diterima penjahit
+            $mainSubcon   = $this->subconModel->getMain();
+            $mainSubconId = $mainSubcon ? (int) $mainSubcon['id'] : 0;
 
             $this->deliveryMaterialModel->update($id, ['status' => 'confirm']);
 
             $uniqueTxIds = [];
 
-            foreach ($materials as $value) {
-                $detail = $this->deliveryMaterialDetailModel->find($value['id']);
-                if (!$detail) {
-                    continue;
+            foreach ($detailRows as $detail) {
+                if (!array_key_exists((int) $detail['id'], $postedQty)) {
+                    throw new \Exception('Data konfirmasi tidak lengkap: detail id=' . $detail['id'] . ' tidak ada di form');
                 }
 
                 $detailTxId       = (int) ($detail['transaction_id'] ?? 0);
+                $penjahitSubconId = $resolveSubconId($detailTxId) ?? $fallbackSubconId;
                 $penjahitDetailId = (int) $detail['material_id'];
                 $penjahitRow      = $this->mainProductDetailModel->find($penjahitDetailId);
                 if (!$penjahitRow) {
@@ -474,7 +601,7 @@ class DeliveryMaterial extends BaseController
                 );
 
                 // qty_received dari form dalam display unit — validasi, lalu konversi ke base unit
-                $qtyReceivedDisplay = (float) $value['qty_received'];
+                $qtyReceivedDisplay = $postedQty[(int) $detail['id']];
 
                 if ($qtyReceivedDisplay > $qtyDeliveredDisplay + 1e-9) {
                     throw new \Exception(
@@ -493,9 +620,17 @@ class DeliveryMaterial extends BaseController
                     'qty_received' => $qtyReceivedBase,
                 ]);
 
-                // Tambah stok penjahit (base unit)
-                $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
-                $this->adjustStock((int) $penjahitStock['id'], $qtyReceivedBase);
+                // Mutasi stok (base unit): gudang IRC berkurang, penjahit bertambah.
+                // Skip keduanya bila penerima = subcon main (net 0, hindari mutasi row yang sama).
+                if ($qtyReceivedBase > 0 && $penjahitSubconId !== $mainSubconId) {
+                    $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
+                    $this->adjustStock((int) $penjahitStock['id'], $qtyReceivedBase);
+
+                    if ($mainSubconId > 0) {
+                        $ircStock = $this->getOrCreateSubconStockRow($mainProductId, $mainSubconId);
+                        $this->adjustStock((int) $ircStock['id'], -$qtyReceivedBase);
+                    }
+                }
 
                 // Release reservasi stok
                 if ($detailTxId > 0 && $qtyReceivedBase > 0) {
@@ -507,16 +642,31 @@ class DeliveryMaterial extends BaseController
                     );
                 }
 
-                // Update material_order_details.quantity_received
+                // Update material_order_details.quantity_received — distribusikan qty ke
+                // baris-baris order secara berurutan (fill-up) agar agregat received naik
+                // persis sebesar qty diterima, bukan dikalikan jumlah baris (material yang
+                // sama bisa punya >1 baris order untuk FG berbeda).
                 if ($detailTxId > 0 && $qtyReceivedBase > 0) {
                     $modRows = $db->table('material_order_details mo_det')
-                        ->select('mo_det.id')
+                        ->select('mo_det.id, mo_det.quantity_needed, mo_det.quantity_received')
                         ->join('material_orders mo', 'mo.id = mo_det.material_order_id')
                         ->where('mo.purchase_order_id', $detailTxId)
                         ->where('mo_det.material_id', $penjahitDetailId)
+                        ->orderBy('mo_det.id', 'ASC')
                         ->get()->getResultArray();
+
+                    $sisaQty = $qtyReceivedBase;
                     foreach ($modRows as $modRow) {
-                        $this->materialOrderDetailModel->updateReceived((int) $modRow['id'], $qtyReceivedBase);
+                        if ($sisaQty <= 0) {
+                            break;
+                        }
+                        $rowRemaining = max((float) $modRow['quantity_needed'] - (float) $modRow['quantity_received'], 0.0);
+                        $take = min($rowRemaining, $sisaQty);
+                        if ($take <= 0) {
+                            continue;
+                        }
+                        $this->materialOrderDetailModel->updateReceived((int) $modRow['id'], $take);
+                        $sisaQty -= $take;
                     }
                 }
 

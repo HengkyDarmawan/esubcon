@@ -269,6 +269,6 @@ class DeliveryMaterialModel extends Model
                 ->groupEnd();
         }
 
-        return $builder->orderBy('delivery_materials.id', 'asc');
+        return $builder->orderBy('delivery_materials.id', 'DESC');
     }
 }

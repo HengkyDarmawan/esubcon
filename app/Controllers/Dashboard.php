@@ -1664,7 +1664,7 @@ class Dashboard extends BaseController
             $filters['date_from'] = $this->request->getGet('date_from');
         }
 
-        $builder = $deliveryMaterialModel->orderBy('id', 'DESC')->getList($filters);
+        $builder = $deliveryMaterialModel->getList($filters);
         $deliveryMaterials = $builder->findAll();
 
         // Transactions for Create dropdown — only those NOT yet fully received
