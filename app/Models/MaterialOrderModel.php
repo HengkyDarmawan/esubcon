@@ -105,49 +105,49 @@ class MaterialOrderModel extends Model
         // menggandakan baris saat ada >1 material_transactions untuk material_id yang sama
         // pada transaksi yang sama — penyebab duplikasi baris di tampilan material.php.
         $mtPriceSubquery  = "(SELECT mt.price  FROM material_transactions mt
-            WHERE mt.material_id = mod.material_id AND mt.transaction_id = $poId
+            WHERE mt.material_id = mo_det.material_id AND mt.transaction_id = $poId
             ORDER BY mt.id DESC LIMIT 1)";
         $mtPrice2Subquery = "(SELECT mt.price2 FROM material_transactions mt
-            WHERE mt.material_id = mod.material_id AND mt.transaction_id = $poId
+            WHERE mt.material_id = mo_det.material_id AND mt.transaction_id = $poId
             ORDER BY mt.id DESC LIMIT 1)";
         $rows = $this->select("
             material_orders.*,
-            mod.id as mod_id,
-            mod.material_order_id,
-            mod.product_id,
-            mod.material_id,
-            mod.quantity_needed,
-            mod.quantity_ordered,
-            mod.quantity_ordered2,
-            mod.quantity_received,
-            mod.total_price,
-            mod.status,
-            mod.unit_price,
-            mod.unit1,
-            mod.unit2,
-            mod.notes,
-            mod.notes_received,
-            mod.is_manual,
-            mod.is_others_material,
-            mod.fg_ordered_qty,
-            mod.bom_per_fg,
-            COALESCE(p.name, mod.material_name) as material_name,
+            mo_det.id as mod_id,
+            mo_det.material_order_id,
+            mo_det.product_id,
+            mo_det.material_id,
+            mo_det.quantity_needed,
+            mo_det.quantity_ordered,
+            mo_det.quantity_ordered2,
+            mo_det.quantity_received,
+            mo_det.total_price,
+            mo_det.status,
+            mo_det.unit_price,
+            mo_det.unit1,
+            mo_det.unit2,
+            mo_det.notes,
+            mo_det.notes_received,
+            mo_det.is_manual,
+            mo_det.is_others_material,
+            mo_det.fg_ordered_qty,
+            mo_det.bom_per_fg,
+            COALESCE(p.name, mo_det.material_name) as material_name,
             p.code as material_code,
-            COALESCE(fgp.name, mod.material_name) as product_name,
+            COALESCE(fgp.name, mo_det.material_name) as product_name,
             fgp.code as product_code,
             units.name as unit_name,
             COALESCE($mtPriceSubquery, $priceSubquery, 0) as grand_total_price_per_pcs,
             $mtPrice2Subquery as price2,
             users.username
         ")
-        ->join('material_order_details mod', 'material_orders.id = mod.material_order_id','left')
+        ->join('material_order_details mo_det', 'material_orders.id = mo_det.material_order_id','left')
         ->join('users', 'users.id = material_orders.created_by','left')
-        ->join('main_product_details pd', 'pd.id = mod.material_id','left')
+        ->join('main_product_details pd', 'pd.id = mo_det.material_id','left')
         ->join('main_products p', 'p.id = pd.main_product_id','left')
-        ->join('main_products fgp', 'fgp.id = mod.product_id','left')
+        ->join('main_products fgp', 'fgp.id = mo_det.product_id','left')
         ->join('units', 'units.id = p.unit_id','left')
         ->where('material_orders.purchase_order_id', $poId)
-        ->orderBy('mod.id', 'ASC')
+        ->orderBy('mo_det.id', 'ASC')
         ->findAll();
 
         // Sabuk pengaman: dedup by mod_id seandainya ada JOIN tak terduga yang menggandakan baris.

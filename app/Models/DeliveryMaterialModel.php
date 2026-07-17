@@ -216,7 +216,7 @@ class DeliveryMaterialModel extends Model
             delivery_materials.*,
             transactions.code as transaction_code,
             (
-                SELECT STRING_AGG(DISTINCT t2.code, ', ' ORDER BY t2.code)
+                SELECT GROUP_CONCAT(DISTINCT t2.code ORDER BY t2.code SEPARATOR ', ')
                 FROM delivery_material_details dmd2
                 JOIN transactions t2 ON t2.id = dmd2.transaction_id
                 WHERE dmd2.delivery_material_id = delivery_materials.id

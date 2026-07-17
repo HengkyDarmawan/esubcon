@@ -94,12 +94,12 @@ final class MaterialOrderRepository extends BaseRepository
         $select = '
             material_orders.*,
             p.code as material_code,
-            mod.quantity_received as mod_quantity_received,
-            mod.quantity_needed as mod_quantity_needed,
-            mod.material_id as mod_material_id,
-            mod.unit1 as mod_unit1,
-            mod.unit2 as mod_unit2,
-            mod.is_manual as mod_is_manual
+            mo_det.quantity_received as mod_quantity_received,
+            mo_det.quantity_needed as mod_quantity_needed,
+            mo_det.material_id as mod_material_id,
+            mo_det.unit1 as mod_unit1,
+            mo_det.unit2 as mod_unit2,
+            mo_det.is_manual as mod_is_manual
         ';
 
         return $this->safeCall(
@@ -107,14 +107,14 @@ final class MaterialOrderRepository extends BaseRepository
             callback: function () use ($purchaseOrderId, $materialJoin, $select): array {
                 $builder = $this->model
                     ->select($select)
-                    ->join('material_order_details mod', 'material_orders.id = mod.material_order_id');
+                    ->join('material_order_details mo_det', 'material_orders.id = mo_det.material_order_id');
 
                 if ($materialJoin === 'main_product_details') {
                     $builder = $builder
-                        ->join('main_product_details pd', 'pd.id = mod.material_id', 'left')
+                        ->join('main_product_details pd', 'pd.id = mo_det.material_id', 'left')
                         ->join('main_products p', 'p.id = pd.main_product_id', 'left');
                 } else {
-                    $builder = $builder->join('materials p', 'p.id = mod.material_id');
+                    $builder = $builder->join('materials p', 'p.id = mo_det.material_id');
                 }
 
                 return $builder

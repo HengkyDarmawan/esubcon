@@ -509,11 +509,11 @@ class DeliveryMaterial extends BaseController
 
                 // Update material_order_details.quantity_received
                 if ($detailTxId > 0 && $qtyReceivedBase > 0) {
-                    $modRows = $db->table('material_order_details mod')
-                        ->select('mod.id')
-                        ->join('material_orders mo', 'mo.id = mod.material_order_id')
+                    $modRows = $db->table('material_order_details mo_det')
+                        ->select('mo_det.id')
+                        ->join('material_orders mo', 'mo.id = mo_det.material_order_id')
                         ->where('mo.purchase_order_id', $detailTxId)
-                        ->where('mod.material_id', $penjahitDetailId)
+                        ->where('mo_det.material_id', $penjahitDetailId)
                         ->get()->getResultArray();
                     foreach ($modRows as $modRow) {
                         $this->materialOrderDetailModel->updateReceived((int) $modRow['id'], $qtyReceivedBase);

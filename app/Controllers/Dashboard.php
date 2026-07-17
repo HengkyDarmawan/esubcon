@@ -238,7 +238,7 @@ class Dashboard extends BaseController
         foreach ($days as $value) {
             $production = $this->checkupModel
                 ->select("count(total_production) as total_sum")
-                ->where("EXTRACT(DAYS FROM created_at) = $value", null, false)
+                ->where("EXTRACT(DAY FROM created_at) = $value", null, false)
                 ->where("EXTRACT(MONTH FROM created_at) = $month_filter", null, false)
                 ->where("EXTRACT(YEAR FROM created_at) = $year_filter", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
@@ -270,7 +270,7 @@ class Dashboard extends BaseController
                 ->select("count(total_production) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
                 ->where("transactions.subcon_id", session()->get('subcon_id'))
-                ->where("EXTRACT(DAYS FROM checkups.created_at) = $value", null, false)
+                ->where("EXTRACT(DAY FROM checkups.created_at) = $value", null, false)
                 ->where("EXTRACT(MONTH FROM checkups.created_at) = $month_filter", null, false)
                 ->where("EXTRACT(YEAR FROM checkups.created_at) = $year_filter", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
@@ -280,7 +280,7 @@ class Dashboard extends BaseController
                 ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
                 ->where("transactions.subcon_id", session()->get('subcon_id'))
                 ->where("status", 'pending')
-                ->where("EXTRACT(DAYS FROM delivery_products.created_at) = $value", null, false)
+                ->where("EXTRACT(DAY FROM delivery_products.created_at) = $value", null, false)
                 ->where("EXTRACT(MONTH FROM delivery_products.created_at) = $month_filter", null, false)
                 ->where("EXTRACT(YEAR FROM delivery_products.created_at) = $year_filter", null, false)
                 ->get()->getRowArray()['total_sum'] ?? 0;
@@ -1565,7 +1565,7 @@ class Dashboard extends BaseController
         ->orderBy('id', 'DESC')->get()->getResultArray();
 
         $transactionQuery = $this->transactionModel
-        ->select("transactions.*, COALESCE(string_agg(transaction_details.product_id::text, ','), '') AS product")
+        ->select("transactions.*, COALESCE(GROUP_CONCAT(transaction_details.product_id SEPARATOR ','), '') AS product")
         ->join('transaction_details', 'transaction_details.transaction_id = transactions.id', 'left')
         ->where('transactions.status_sj', 3)
         ->groupBy('transactions.id')
@@ -1675,16 +1675,16 @@ class Dashboard extends BaseController
             ->where("transactions.id IN (
                 SELECT DISTINCT mo.purchase_order_id
                 FROM material_orders mo
-                JOIN material_order_details mod ON mod.material_order_id = mo.id
+                JOIN material_order_details mo_det ON mo_det.material_order_id = mo.id
                 WHERE COALESCE(
                     (SELECT SUM(dmd.qty_received)
                      FROM delivery_material_details dmd
                      JOIN delivery_materials dm ON dm.id = dmd.delivery_material_id
-                     WHERE dmd.material_id = mod.material_id
+                     WHERE dmd.material_id = mo_det.material_id
                        AND dmd.transaction_id = mo.purchase_order_id
                        AND dm.status = 'confirm'),
                     0
-                ) < mod.quantity_ordered
+                ) < mo_det.quantity_ordered
             )", null, false);
         if (session()->get('main') == 0) {
             $subconId = session()->get('subcon_id');
