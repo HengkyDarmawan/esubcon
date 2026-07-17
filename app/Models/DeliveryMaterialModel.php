@@ -169,7 +169,8 @@ class DeliveryMaterialModel extends Model
             $detail['order_unit2'] = $orderRow['unit2'] ?? null;
             $detail['order_qty1']  = $orderRow['quantity_ordered'] ?? null;
             $detail['order_qty2']  = $orderRow['quantity_ordered2'] ?? null;
-            $detail['is_others_material'] = $orderRow['is_others_material'] ?? 0;
+            // Normalisasi boolean (pgsql mengembalikan 't'/'f') → 1/0 agar JS parseInt bekerja
+            $detail['is_others_material'] = db_bool($orderRow['is_others_material'] ?? null) ? 1 : 0;
 
             // qty = display unit as-is (IRC unit, mis. kg)
             // qty_received = base unit (mis. gram) — perlu dikonversi ke display untuk UI
@@ -216,7 +217,7 @@ class DeliveryMaterialModel extends Model
             delivery_materials.*,
             transactions.code as transaction_code,
             (
-                SELECT GROUP_CONCAT(DISTINCT t2.code ORDER BY t2.code SEPARATOR ', ')
+                SELECT STRING_AGG(DISTINCT t2.code, ', ' ORDER BY t2.code)
                 FROM delivery_material_details dmd2
                 JOIN transactions t2 ON t2.id = dmd2.transaction_id
                 WHERE dmd2.delivery_material_id = delivery_materials.id

@@ -136,7 +136,7 @@ class DeliveryProductModel extends Model
     {
         $builder = $this->select("
             delivery_products.*,
-            (SELECT GROUP_CONCAT(DISTINCT t2.code ORDER BY t2.code SEPARATOR ', ')
+            (SELECT STRING_AGG(DISTINCT t2.code, ', ' ORDER BY t2.code)
              FROM delivery_product_details dpd2
              JOIN transactions t2 ON t2.id = dpd2.transaction_id
              WHERE dpd2.delivery_product_id = delivery_products.id

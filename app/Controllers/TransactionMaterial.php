@@ -368,7 +368,7 @@ class TransactionMaterial extends BaseController
     {
         $orderDetailModel = new \App\Models\MaterialOrderDetailModel();
         $detail = $orderDetailModel->find($detailId);
-        if (! $detail || empty($detail['is_manual'])) {
+        if (! $detail || ! db_bool($detail['is_manual'] ?? null)) {
             return redirect()->back()->with('error', 'Baris bukan Others Material manual.');
         }
 

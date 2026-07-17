@@ -41,8 +41,8 @@
                 $db = \Config\Database::connect();
 
                 $categories = $db->table('menu_categories')
-                    ->select('id, name, `order`')
-                    ->orderBy('`order`', 'asc')
+                    ->select('id, name, "order"')
+                    ->orderBy('"order"', 'asc')
                     ->get()
                     ->getResultArray();
 
@@ -80,7 +80,7 @@
                         ->join('menus', 'menus.id = menu_category_details.menu_id')
                         ->where('menu_category_details.menu_category_id', $category['id'])
                         ->where('menus.is_active', true)
-                        ->orderBy('menu_category_details.`order`', 'asc')
+                        ->orderBy('menu_category_details."order"', 'asc')
                         ->get()
                         ->getResultArray();
 

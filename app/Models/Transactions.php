@@ -403,7 +403,7 @@ class Transactions extends Model
             ->join('main_product_details mpd', 'mpd.id = mord.material_id', 'left')
             ->join('main_products mp', 'mp.id = mpd.main_product_id', 'left')
             ->where('mo.purchase_order_id', $id)
-            ->where('mord.is_others_material', 1)
+            ->where('mord.is_others_material', true)
             ->get()->getResultArray();
 
         foreach ($othersRows as $o) {

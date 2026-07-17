@@ -1565,7 +1565,7 @@ class Dashboard extends BaseController
         ->orderBy('id', 'DESC')->get()->getResultArray();
 
         $transactionQuery = $this->transactionModel
-        ->select("transactions.*, COALESCE(GROUP_CONCAT(transaction_details.product_id SEPARATOR ','), '') AS product")
+        ->select("transactions.*, COALESCE(STRING_AGG(transaction_details.product_id::text, ','), '') AS product")
         ->join('transaction_details', 'transaction_details.transaction_id = transactions.id', 'left')
         ->where('transactions.status_sj', 3)
         ->groupBy('transactions.id')

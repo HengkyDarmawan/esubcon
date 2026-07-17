@@ -257,7 +257,7 @@ $shortage_total = $needs_material ? 99 : 0;
                                         <?= esc($materialOrder['notes'] ?? '') ?>
                                     </td>
                                     <td>
-                                        <?php if (!empty($materialOrder['is_manual'])): ?>
+                                        <?php if (db_bool($materialOrder['is_manual'] ?? null)): ?>
                                             <span class="badge badge-warning">Others (manual)</span>
                                             <?php if ($transaction['status_sj'] == 0 && user_permission('transaction_material.material')): ?>
                                                 <button type="button" class="btn btn-sm btn-warning"
@@ -281,7 +281,7 @@ $shortage_total = $needs_material ? 99 : 0;
                                                 <form id="delOthers<?= $materialOrder['mod_id'] ?>" action="<?= route('transaction_material.deleteOthersLine', $materialOrder['mod_id']) ?>" method="post" class="d-none"></form>
                                             <?php endif ?>
                                         <?php endif ?>
-                                        <?php if (empty($materialOrder['is_manual']) && $transaction['status_sj'] == 0 && (user_permission('transaction_material.approve') || user_permission('transaction_material.create') || user_permission('transaction_material.material'))): ?>
+                                        <?php if (! db_bool($materialOrder['is_manual'] ?? null) && $transaction['status_sj'] == 0 && (user_permission('transaction_material.approve') || user_permission('transaction_material.create') || user_permission('transaction_material.material'))): ?>
                                             <button type="button" class="btn btn-sm btn-warning"
                                                     onclick="editMaterial(
                                                         <?= $materialOrder['mod_id'] ?>,

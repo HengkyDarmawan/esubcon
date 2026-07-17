@@ -166,7 +166,7 @@ abstract class AbstractTransactionService extends BaseService
                 // Baris manual tidak lewat loop BOM di atas, jadi reservasikan qty penuh atas material_id-nya
                 // di sini. Idempotent: reservasi lama transaksi ini sudah dilepas di awal (releaseByTransaction).
                 foreach ($this->materialOrderRepository->findOrdersByTransaction($transactionId) as $othersOrder) {
-                    if (empty($othersOrder['is_others_material'])) {
+                    if (! db_bool($othersOrder['is_others_material'] ?? null)) {
                         continue;
                     }
                     $othersMaterialId = (int) ($othersOrder['material_id'] ?? 0);
@@ -233,7 +233,7 @@ abstract class AbstractTransactionService extends BaseService
                             log_message('error', 'Delivery material insert failed for transaction ' . $transactionId . ': ' . json_encode($deliveryMaterialModel->errors()));
                         } else {
                             foreach ($materialOrders as $order) {
-                                if (! empty($order['is_manual']) || ! empty($order['is_others_material'])) {
+                                if (db_bool($order['is_manual'] ?? null) || db_bool($order['is_others_material'] ?? null)) {
                                     continue;
                                 }
                                 $materialId = (int) ($order['material_id'] ?? 0);
@@ -296,7 +296,7 @@ abstract class AbstractTransactionService extends BaseService
                     } else {
                         foreach ($materialOrders as $order) {
                             // Skip baris Others Material (manual) — material_id NULL dan tidak ikut stok.
-                            if (! empty($order['is_manual']) || ! empty($order['is_others_material'])) {
+                            if (db_bool($order['is_manual'] ?? null) || db_bool($order['is_others_material'] ?? null)) {
                                 continue;
                             }
                             $materialId = (int) ($order['material_id'] ?? 0);
@@ -680,7 +680,7 @@ abstract class AbstractTransactionService extends BaseService
 
         foreach ($orders as $order) {
             // Baris manual (Others Material) tidak ikut perhitungan/pengurangan stok
-            if (!empty($order['mod_is_manual'])) {
+            if (db_bool($order['mod_is_manual'] ?? null)) {
                 continue;
             }
 
