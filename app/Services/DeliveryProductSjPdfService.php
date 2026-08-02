@@ -73,21 +73,32 @@ final class DeliveryProductSjPdfService
 
         $pdfCtrl       = new PdfController();
         $deliveryNo    = $pdfCtrl->getNumberDelivery($deliveryId, 'created_at');
-        $irc           = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
+
+        // Delivery produk: barang mengalir dari subcon (mis. Nexa) ke subcon utama (IRC).
+        // Jadi pengirim = subcon, penerima = subcon utama — kebalikan dari delivery material.
+        $mainSubcon    = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
+        $sender        = ! empty($transaction['subcon_id'])
+            ? $this->subconModel->withDeleted()->find($transaction['subcon_id'])
+            : null;
+        $sender      ??= [
+            'name'    => $transaction['vendor'] ?? '-',
+            'address' => $transaction['subcons_address'] ?? '',
+            'phone'   => $transaction['subcons_phone'] ?? '',
+        ];
 
         $html = view('pdf/sj_delivery', [
             'no_surat'         => $transaction['code'],
             'tanggal'          => $deliveryProduct['date'] ?? $transaction['date'],
-            'penerima_name'    => $transaction['vendor'],
+            'penerima_name'    => $mainSubcon['name'] ?? '-',
             'total_qty'        => 15,
             'transaction_no'   => $deliveryNo,
-            'irc'              => $irc,
+            'irc'              => $sender,                       // header / "Hormat kami" = pengirim (subcon)
             'transaction'      => $transaction,
             'deliveryProduct'  => $deliveryProduct,
             'po_no'            => $deliveryNo['po'],
             'so_no'            => $deliveryNo['so'],
-            'customer_name'    => $transaction['vendor'],
-            'customer_address' => $transaction['subcons_address'] ?? '',
+            'customer_name'    => $mainSubcon['name'] ?? '-',    // "Kepada Yth" = penerima (subcon utama / IRC)
+            'customer_address' => $mainSubcon['address'] ?? '',
             'customer_address2'=> '',
             'customer_city'    => '',
         ]);

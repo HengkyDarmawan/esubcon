@@ -731,6 +731,7 @@ function loadMultiTransactionDetails(txIds) {
 
             $('#transactionDetailsBody').html(html);
             $('.delivery-qty').on('input', function() {
+                if ((parseFloat($(this).val()) || 0) < 0) { $(this).val(0); }
                 updateRemainingQty();
                 updateStockDisplay();
                 validateDeliveryQty();
@@ -866,6 +867,7 @@ function confirmClone() {
     $('#' + newRowId + ' .delivery-qty').on('input', function() {
         let max = parseFloat($(this).attr('max'));
         let val = parseFloat($(this).val()) || 0;
+        if (val < 0) { $(this).val(0); val = 0; }
         if (val > max) $(this).val(max);
         updateRemainingQty();
         updateStockDisplay();
@@ -953,10 +955,12 @@ $('#addDeliveryForm').on('submit', function(e) {
 
     let details = [];
     let hasQty  = false;
+    let hasNegative = false;
 
     $('#transactionDetailsBody tr[data-is-original="true"]').each(function() {
         let inp = $(this).find('.delivery-qty');
         let qty = parseFloat(inp.val()) || 0;
+        if (qty < 0) { hasNegative = true; }
         if (qty > 0) {
             hasQty = true;
             details.push({
@@ -971,6 +975,7 @@ $('#addDeliveryForm').on('submit', function(e) {
     $('#transactionDetailsBody tr[data-is-clone="true"]').each(function() {
         let inp = $(this).find('.delivery-qty');
         let qty = parseFloat(inp.val()) || 0;
+        if (qty < 0) { hasNegative = true; }
         if (qty > 0) {
             hasQty = true;
             details.push({
@@ -984,6 +989,7 @@ $('#addDeliveryForm').on('submit', function(e) {
         }
     });
 
+    if (hasNegative) { alert('Qty tidak boleh minus!'); return false; }
     if (!hasQty) { alert('Please enter at least one delivery quantity!'); return false; }
 
     $('#detailsData').val(JSON.stringify(details));
@@ -1070,6 +1076,11 @@ function editDelivery(id) {
             });
 
             $('#editDetailsBody').html(html);
+
+            $('.edit-delivery-qty').on('input', function() {
+                if ((parseFloat($(this).val()) || 0) < 0) { $(this).val(0); }
+            });
+
             $('#editDeliveryModal').modal('show');
         },
         error: function() { alert('Failed to load delivery details'); }
@@ -1081,9 +1092,11 @@ $('#editDeliveryForm').on('submit', function(e) {
 
     let details = [];
     let hasQty  = false;
+    let hasNegative = false;
 
     $('.edit-delivery-qty').each(function() {
         let qty = parseFloat($(this).val()) || 0;
+        if (qty < 0) { hasNegative = true; }
         if (qty > 0) {
             hasQty = true;
             details.push({
@@ -1094,6 +1107,7 @@ $('#editDeliveryForm').on('submit', function(e) {
         }
     });
 
+    if (hasNegative) { alert('Qty tidak boleh minus!'); return false; }
     if (!hasQty) { alert('Please enter at least one delivery quantity!'); return false; }
 
     $('#editDetailsData').val(JSON.stringify(details));
@@ -1140,6 +1154,7 @@ function confirmDelivery(id) {
             $('#confirmDetailsBody').html(html);
 
             $('.confirm-qty-received').on('input', function() {
+                if ((parseFloat($(this).val()) || 0) < 0) { $(this).val(0); }
                 let idx  = $(this).data('row-index');
                 let qtyD = parseFloat($(this).data('qty-delivered'));
                 let qtyR = parseFloat($(this).val()) || 0;
@@ -1156,13 +1171,17 @@ function confirmDelivery(id) {
 $('#confirmDeliveryForm').on('submit', function(e) {
     e.preventDefault();
     let details = [];
+    let hasNegative = false;
     $('.confirm-qty-received').each(function() {
+        let qtyReceived = parseFloat($(this).val()) || 0;
+        if (qtyReceived < 0) { hasNegative = true; }
         details.push({
             detail_id:    parseInt($(this).data('detail-id')),
             product_id:   parseInt($(this).data('product-id')),
-            qty_received: parseFloat($(this).val()) || 0
+            qty_received: qtyReceived
         });
     });
+    if (hasNegative) { alert('Qty diterima tidak boleh minus!'); return false; }
     $('#confirmDetailsData').val(JSON.stringify(details));
     this.submit();
 });

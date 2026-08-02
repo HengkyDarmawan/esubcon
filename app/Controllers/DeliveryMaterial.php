@@ -294,6 +294,9 @@ class DeliveryMaterial extends BaseController
             }
 
             foreach ($details as $detail) {
+                if ((float) $detail['qty'] < 0) {
+                    throw new \Exception('Qty tidak boleh minus.');
+                }
                 if ((float) $detail['qty'] <= 0) {
                     continue;
                 }
@@ -398,6 +401,9 @@ class DeliveryMaterial extends BaseController
             }
 
             foreach ($details as $detail) {
+                if ((float) $detail['qty'] < 0) {
+                    throw new \Exception('Qty tidak boleh minus.');
+                }
                 if ((float) $detail['qty'] <= 0) {
                     continue;
                 }
@@ -602,6 +608,12 @@ class DeliveryMaterial extends BaseController
 
                 // qty_received dari form dalam display unit — validasi, lalu konversi ke base unit
                 $qtyReceivedDisplay = $postedQty[(int) $detail['id']];
+
+                if ($qtyReceivedDisplay < 0) {
+                    throw new \Exception(
+                        "Qty diterima tidak boleh minus untuk material '{$product['name']}'."
+                    );
+                }
 
                 if ($qtyReceivedDisplay > $qtyDeliveredDisplay + 1e-9) {
                     throw new \Exception(

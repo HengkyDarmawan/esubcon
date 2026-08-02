@@ -186,6 +186,9 @@ class DeliveryProduct extends BaseController
             $deductMap   = []; // [$mainProductId][$subconId] => qty
 
             foreach ($details as $detail) {
+                if ((float) $detail['qty'] < 0) {
+                    throw new \Exception('Qty tidak boleh minus.');
+                }
                 if ((float) $detail['qty'] <= 0) continue;
 
                 $detailTxId = (int) ($detail['transaction_id'] ?? 0);
@@ -350,6 +353,9 @@ class DeliveryProduct extends BaseController
             $deductMap   = [];
 
             foreach ($details as $detail) {
+                if ((float) $detail['qty'] < 0) {
+                    throw new \Exception('Qty tidak boleh minus.');
+                }
                 if ((float) $detail['qty'] <= 0) continue;
 
                 $detailTxId = (int) ($detail['transaction_id'] ?? 0);
@@ -535,6 +541,12 @@ class DeliveryProduct extends BaseController
 
                 $qtyDeliveredBase   = (float) $detail['qty'];
                 $qtyReceivedBase    = (float) ($receivedMap[(int) $detail['id']] ?? 0);
+
+                if ($qtyReceivedBase < 0) {
+                    throw new \Exception(
+                        "Qty diterima tidak boleh minus untuk produk '{$product['name']}'."
+                    );
+                }
 
                 if ($qtyReceivedBase > $qtyDeliveredBase + 1e-9) {
                     throw new \Exception(
