@@ -3049,13 +3049,85 @@ sebanyak itu.
   Yang berubah: angkanya kini ditandai sebagai rencana yang menunggu konfirmasi, dan koreksinya
   punya jalan.
 
+### Port 28 — Prioritas Perencanaan & Barang Jadi Bebas (§20, §22, §23, §52, §53) · selesai
+
+Dua lubang yang berbagi satu pertanyaan: **stok yang sama diperebutkan dua pihak — siapa yang
+mendapatkannya?**
+
+Keduanya ketahuan saat memeriksa **§101** (matriks kasus uji wajib) terhadap kode, bukan terhadap
+tabel status buatan sendiri. Keduanya sudah berjalan diam-diam sejak awal.
+
+#### Temuan 1: tidak ada prioritas sama sekali (§20)
+
+`reserved()` menjumlahkan seluruh reservasi milik transaksi lain **tanpa urutan**, sehingga
+jawabannya sama bagi setiap penanya:
+
+```
+stok 100, SCH-A minta 80, SCH-B minta 60
+
+dari sudut A: dijanjikan ke lain 60 → tersedia 40 → kurang 40
+dari sudut B: dijanjikan ke lain 80 → tersedia 20 → kurang 40
+────────────────────────────────────────────────────────────
+keduanya kurang 40, padahal 100 cukup untuk salah satunya utuh
+```
+
+Angkanya **tidak salah** — ia konservatif dan tidak pernah menjanjikan berlebih. Tetapi IRC tidak
+dapat memutuskan permintaan material mana yang dipenuhi lebih dulu, dan §20 ada justru untuk itu:
+
+```
+Earlier date first.
+Tie-breaker: nomor dokumen, lalu urutan pencatatan.
+```
+
+Sekarang layar perencanaan punya kolom **Giliran** yang menyatakan "giliran pertama" atau
+"kebagian 20 dari 60" — bukan hanya "kurang", yang sudah dikatakan kolom di sebelahnya.
+
+#### Temuan 2: "Free FG" nol jejak (§52, §53)
+
+Pencarian di seluruh `app/` dan `tests/` tidak menemukan **satu pun** penyebutan overproduksi maupun
+free FG. §52 menyatakan produksi berlebih tidak dibuang:
+
+```
+target schedule = 100
+good akhir      = 105
+────────────────────
+100 memenuhi schedule
+  5 menjadi Free FG Stock
+```
+
+Secara struktur hal itu sudah mungkin sejak dulu — stok FG milik pasangan (produk, subcon), tidak
+terkunci ke satu schedule. Yang tidak pernah ada adalah **angkanya**: selama pertanyaan "berapa yang
+belum dijanjikan ke siapa pun?" tak terjawab, kelebihan produksi tampak sama saja dengan barang yang
+sudah ada pemiliknya, dan §53 tidak dapat dijalankan dengan sadar.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/InventoryAvailabilityService.php` | + `servedByPriority()`, `priorityShareOf()`; kolom `priority` pada baris perencanaan |
+| `app/Services/FgAvailabilityService.php` | baru — On Hand vs terikat schedule terbuka vs bebas |
+| `app/Views/transactions/_material_planning.php` | + kolom Giliran |
+| `app/Views/transactions/_free_fg.php` | baru |
+| `tests/database/SchedulePriorityAndFreeFgTest.php` | baru — 16 test |
+
+#### Kenapa `FgAvailabilityService` terpisah
+
+Di `InventoryAvailabilityService`, **Reserved** berarti reservasi material lewat
+`stock_reservations`. Di sini, **terikat** diturunkan dari sisa target schedule yang masih terbuka —
+dan sisa itu dihitung dari yang **diterima baik** IRC (§56, §57), bukan yang dikirim.
+
+Dua mekanisme yang berbeda dengan nama yang mirip; menyatukannya dalam satu kelas mengundang
+keduanya tertukar — persis jenis kebingungan yang sudah beberapa kali dibayar mahal di repo ini.
+
+Menutup kasus §101 nomor **6, 7, 22, dan 23**.
+
 ### Ringkasan sejauh ini
 
 ```
 php spark routes                   → 309 rute
-vendor/bin/phpunit --no-coverage   → OK (380 tests, 810 assertions)
+vendor/bin/phpunit --no-coverage   → OK (396 tests, 849 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
-php spark material:outstanding     → tidak berubah (regresi utama port 25)
+php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
 ```
 
 | Temuan | Status di `port-foundation` |
@@ -3064,6 +3136,8 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25)
 | §8–§11 dimensi & satuan dasar | **beres** |
 | C-08 stok tanpa ledger | **beres** — kecuali `materials.quantity` |
 | §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| **§20 prioritas schedule** | **beres** |
+| **§52/§53 overproduksi & FG bebas** | **beres** |
 | §48/§102 aritmetika QC | **beres** |
 | §63–§65 rantai referensi dokumen | **beres** |
 | §66/§69 immutability & jejak audit | **sebagian** |
@@ -3084,5 +3158,6 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25)
 | **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
 | Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
-| Layar: riwayat audit (§69), telusur dokumen penuh (§65) | — |
 | §19/§70 status schedule REVISED | — |
+| Layar: riwayat audit (§69), telusur dokumen penuh (§65) | — |
+| Peta 26 kasus §101 ke test yang ada | — |
