@@ -2979,11 +2979,81 @@ dengan siapa pemeriksanya.
 - **Kolom lama tetap ditulis.** §142: tidak dihapus, dan laporan yang masih membacanya tetap
   berjalan.
 
+### Port 27 — Pengeluaran Material sebagai Kejadian (§42, §43, §44, §80, §93, §112, §117) · selesai
+
+Port 14 membangun `MaterialIssueService` lengkap dengan penjagaannya. Yang belum sejak itu:
+**tidak ada satu layar pun yang memakainya.** Satu-satunya pemanggil adalah `Checkup::create()`,
+yang menerbitkan dokumen otomatis dari BOM dengan `issued_qty` disamakan dengan usulannya.
+
+#### Temuan 1: konsumsi tercatat sebagai rencana, bukan kejadian
+
+```
+recommended_qty  = BOM x qty produksi
+issued_qty       = recommended_qty     ← selalu
+                   ─────────────────
+selisih          = 0                   ← selalu
+```
+
+Selama keduanya disamakan di muka, selisihnya tidak pernah lahir — dan analisis pemakaian material
+(§44, §93) tidak punya bahan sama sekali. §42 meminta jumlah yang dipotong adalah jumlah yang
+**benar-benar dikeluarkan**; §117 meminta layarnya.
+
+#### Temuan 2: sisa material tidak punya jalan pulang
+
+`returnMaterial()` **tidak pernah dipanggil dari mana pun**. §43 — pengembalian sisa sebagai dokumen
+tersendiri — karena itu belum berlaku sama sekali: material yang keluar berlebih tidak dapat
+dikembalikan, dan stoknya kurang selamanya.
+
+#### Temuan 3: `recommend()` selalu gagal
+
+```sql
+WHERE main_product_id = 123 AND status = 1
+                               ^^^^^^^^^^
+-- ERROR: operator tidak ada: character varying = integer
+```
+
+`main_boms.status` bertipe VARCHAR. Postgres menolak **seluruh** query, sehingga usulan BOM tidak
+pernah dapat dimuat. Tidak ketahuan selama ini karena method itu belum punya satu pun pemanggil —
+layar port 27 adalah yang pertama.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Controllers/MaterialIssue.php` | baru |
+| `app/Views/material_issues/*` | baru — daftar, pencatatan, rincian, status, konsumsi |
+| `2026-08-30-300000_AddMaterialIssueMenu.php` | baru — menu & hak akses |
+| `2026-08-30-310000_AddMaterialIssueConfirmation.php` | baru — `is_auto`, `confirmed_by/at` |
+| `app/Services/MaterialIssueService.php` | + `confirmIssue()`, `awaitingConfirmation()`; perbaikan `recommend()` |
+| `app/Controllers/Checkup.php` | dokumen otomatis ditandai `is_auto` |
+| `tests/database/MaterialIssueViewTest.php` | baru — 17 test |
+
+#### §117 butuh satu keadaan yang belum pernah disimpan
+
+Angka dari BOM belum tentu salah — tetapi ia **belum pernah diperiksa siapa pun**, dan dari datanya
+sendiri tidak ada cara membedakan "kebetulan sama dengan BOM" dari "belum ada yang melihatnya".
+
+`is_auto` + `confirmed_at` membuat perbedaan itu terbaca, dan layar menagih yang belum diperiksa.
+`is_auto` sengaja disimpan, bukan disimpulkan dari `checkup_id IS NOT NULL`: dokumen yang dicatat
+operator juga boleh merujuk produksi.
+
+Konfirmasi **tidak mengubah angkanya**. §43 melarang menyunting kuantitas pengeluaran — bila yang
+keluar ternyata berbeda, koreksinya berupa dokumen tersendiri: pengembalian untuk kelebihan,
+pengeluaran baru untuk kekurangan. Menyuntingnya akan menghapus fakta bahwa material sempat keluar
+sebanyak itu.
+
+#### Yang belum berubah, dan itu disengaja
+
+- **Pemotongan otomatis dari BOM tetap berjalan.** Menghentikannya berarti stok material berhenti
+  bergerak saat produksi dicatat, dan itu perubahan perilaku yang perlu disepakati lebih dulu (§96).
+  Yang berubah: angkanya kini ditandai sebagai rencana yang menunggu konfirmasi, dan koreksinya
+  punya jalan.
+
 ### Ringkasan sejauh ini
 
 ```
-php spark routes                   → 303 rute
-vendor/bin/phpunit --no-coverage   → OK (363 tests, 777 assertions)
+php spark routes                   → 309 rute
+vendor/bin/phpunit --no-coverage   → OK (380 tests, 810 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25)
 ```
@@ -2998,7 +3068,7 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25)
 | §63–§65 rantai referensi dokumen | **beres** |
 | §66/§69 immutability & jejak audit | **sebagian** |
 | §28–§33, §113, §114 Material Request & MOQ | **beres** |
-| **§42–§44, §117 issue/return & konsumsi** | **beres** — konfirmasi operator menunggu layar |
+| **§42–§44, §117 issue/return & konsumsi** | **beres** |
 | §56–§58, §120, §121 accept/reject & disposisi | **beres** |
 | §15/§16/§68 versi BOM & snapshot | **beres** |
 | §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
@@ -3014,4 +3084,5 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25)
 | **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
 | Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
-| Layar: §117 konfirmasi pengeluaran, riwayat audit, telusur dokumen penuh | — |
+| Layar: riwayat audit (§69), telusur dokumen penuh (§65) | — |
+| §19/§70 status schedule REVISED | — |
