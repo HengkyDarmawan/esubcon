@@ -59,6 +59,7 @@ use App\Services\DeliveryMaterialPoGrPdfService;
 use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
+use App\Services\InventoryAvailabilityService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
 use App\Services\PricingService;
@@ -399,6 +400,17 @@ final class ServiceFactory
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
             self::logger(),
         ));
+    }
+
+    /**
+     * Pemisahan On Hand / Reserved / Available / Incoming (§22–§24).
+     */
+    public static function inventoryAvailabilityService(): InventoryAvailabilityService
+    {
+        return self::memo(
+            InventoryAvailabilityService::class,
+            fn (): InventoryAvailabilityService => new InventoryAvailabilityService(self::logger()),
+        );
     }
 
     /**

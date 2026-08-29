@@ -834,7 +834,7 @@ Sebelum ini, jawaban sistem untuk kedua pertanyaan itu adalah "semua selesai".
 - **13 baris lama** tetap tanpa satuan kirim. Mengisinya butuh keterangan dari operator, bukan
   tebakan.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 7
 
 ```
 php spark routes                   → 292 rute
@@ -842,7 +842,7 @@ vendor/bin/phpunit --no-coverage   → OK (101 tests, 219 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 7 |
 |---|---|
 | H-01 nomor dokumen rawan balapan | **beres** |
 | C-03 rute PDF tanpa auth | **beres** |
@@ -862,6 +862,111 @@ php spark inventory:reconcile      → tidak ada selisih
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
 | 8 | `Available = On Hand − Reserved` | §22 | menyambungkan ledger dengan `stock_reservations` milik jalur B |
 | 9 | Layar selisih & outstanding | §25, §112 | angkanya sudah ada, tinggal ditampilkan |
+| 10 | QC configurable per subcon | §45 | jalur B masih dua stage hardcoded |
+| 11 | `document_references` | §64 | referensi dokumen jamak |
+| 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
+
+### Port 8 — On Hand / Reserved / Available / Incoming / Projected (§22–§24) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/InventoryAvailabilityService.php` | baru |
+| `app/Commands/MaterialAvailability.php` | baru — `spark material:availability <subcon_id>` |
+| `app/Support/ServiceFactory.php` | + `inventoryAvailabilityService()` |
+| `tests/database/InventoryAvailabilityServiceTest.php` | baru — 13 test |
+
+Tanpa migration: kelima angkanya seluruhnya diturunkan dari data yang sudah ada (§71).
+
+#### Koreksi atas dugaan awal
+
+Rencana port ini berangkat dari dugaan bahwa perencanaan PO memakai **On Hand** sebagai Available,
+sehingga satu kilogram fisik dapat dijanjikan ke dua transaksi. Saya sempat mengubah
+`StockAllocationService::buildLiveStock()` untuk mengurangkan reservasi di sana.
+
+**Dugaan itu salah, dan perubahannya sudah dibatalkan.** Pengurangan reservasi memang sudah ada,
+di `AbstractTransactionService:124–135`, lewat `sumActiveBySubcon()` — dan sudah benar, termasuk
+melepas reservasi transaksi itu sendiri lebih dulu supaya ia tidak menghalangi dirinya sendiri.
+Menambahkannya lagi di `buildLiveStock()` akan mengurangi reservasi **dua kali**, yang justru
+membuat sistem memesan lebih banyak daripada yang dibutuhkan.
+
+Yang benar-benar hilang ternyata bukan perhitungannya, melainkan **kemampuan menyatakan angkanya**:
+pengurangan itu terjadi di dalam satu method dan hasilnya tidak pernah muncul ke mana pun.
+
+#### Yang benar-benar tidak ada: Incoming
+
+§24 mendefinisikan Incoming sebagai kuantitas yang **sudah dikirim IRC tetapi belum diterima**, dan
+menegaskan bahwa sisa PO yang belum dikirim BUKAN Incoming. Tidak ada satu pun kode di sistem yang
+menghitungnya.
+
+Akibat berantainya: §23 meminta kekurangan fisik dan kekurangan proyeksi dibedakan, dan §112
+melarang menampilkan "STOK CUKUP" ketika yang membuatnya cukup hanya barang dalam perjalanan.
+Keduanya **tidak dapat dinyatakan sama sekali** tanpa Incoming.
+
+`InventoryAvailabilityService` melengkapinya:
+
+```
+On Hand     stok fisik yang sudah diterima         (proyeksi, dijamin ledger port 6)
+Reserved    komitmen ke transaksi lain yang aktif  (stock_reservations)
+Available   On Hand - Reserved
+Incoming    surat jalan berstatus `pending`        (BUKAN stok fisik)
+Projected   Available + Incoming                   (angka perencanaan)
+```
+
+Surat jalan `confirm` sengaja tidak dihitung sebagai Incoming: barangnya sudah diterima dan karena
+itu sudah masuk On Hand — menghitungnya lagi berarti menghitung dua kali.
+
+#### §79: yang dalam perjalanan belum dapat dipakai
+
+Kekeliruan yang paling mudah terjadi adalah menaikkan Available ketika barang dikirim. §79
+melarangnya: barang dalam perjalanan belum dapat masuk produksi sampai ada penerimaan. Jadi
+kiriman menaikkan **Projected**, tidak menaikkan **Available** — dan itu yang dikunci oleh
+`testIncomingCountsDispatchedButNotYetReceived()`.
+
+Contoh §23 dijadikan test langsung: kebutuhan 5, On Hand 2, Incoming 1 →
+kekurangan fisik **3**, kekurangan proyeksi **2**. Keduanya dijepit ke nol; kelebihan bukan
+kekurangan.
+
+#### Batas yang dinyatakan, bukan disembunyikan
+
+Seperti port 7, baris surat jalan yang belum menyatakan satuan kirimnya membuat Incoming **tidak
+dapat dihitung**. Nilainya `null` dan ditampilkan `?`, bukan nol — nol akan membuat kekurangan
+terlihat lebih parah daripada kenyataannya, dan itu sama menyesatkannya dengan sebaliknya (§149).
+Available tetap dapat dihitung dalam keadaan itu, dan tetap ditampilkan.
+
+#### Yang belum dikerjakan
+
+- **Belum ada layar.** §112 menyebut layar Material Planning dengan ketujuh kolomnya; angkanya kini
+  ada, tampilannya belum. Sama seperti port 7 — keduanya sebaiknya digarap bersama.
+- **Reserved belum dipakai ulang oleh perencanaan.** `AbstractTransactionService` masih memanggil
+  `sumActiveBySubcon()` sendiri alih-alih lewat service ini. Perilakunya sama; menyatukannya adalah
+  pembersihan tersendiri yang tidak mengubah hasil.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (114 tests, 248 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** — menunggu satuan diisi pada 12 pricelist |
+| C-02 selisih & outstanding penerimaan | **beres** — 13 baris lama belum dapat dihitung |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| **§22–§24 On Hand/Reserved/Available/Incoming** | **beres** |
+| **§23 kekurangan fisik vs proyeksi** | **beres** |
+| §13 float pada jalur konversi lama | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
+| 9 | Layar planning, selisih & outstanding | §25, §112 | angkanya sudah lengkap, tinggal ditampilkan |
 | 10 | QC configurable per subcon | §45 | jalur B masih dua stage hardcoded |
 | 11 | `document_references` | §64 | referensi dokumen jamak |
 | 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
