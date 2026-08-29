@@ -61,6 +61,7 @@ use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
 use App\Services\InventoryAvailabilityService;
 use App\Services\AuditService;
+use App\Services\BomRevisionService;
 use App\Services\DocumentReferenceService;
 use App\Services\DocumentFinalityService;
 use App\Services\QualityControlService;
@@ -407,6 +408,17 @@ final class ServiceFactory
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
             self::logger(),
         ));
+    }
+
+    /**
+     * Versi BOM & snapshot kebutuhan schedule (§15, §16, §68).
+     */
+    public static function bomRevisionService(): BomRevisionService
+    {
+        return self::memo(
+            BomRevisionService::class,
+            fn (): BomRevisionService => new BomRevisionService(self::logger()),
+        );
     }
 
     /**

@@ -2015,7 +2015,7 @@ sehingga panel kosong tidak menghasilkan string kosong. Assertion-nya diubah mem
   layar schedule, yang menampilkan seluruh pengeluaran untuk schedule itu; menempelkannya juga di
   layar produksi per-checkup adalah langkah tersendiri.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 17
 
 ```
 php spark routes                   → 298 rute
@@ -2023,7 +2023,7 @@ vendor/bin/phpunit --no-coverage   → OK (224 tests, 488 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 17 |
 |---|---|
 | H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -2047,5 +2047,118 @@ php spark inventory:reconcile      → tidak ada selisih
 | 18 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
 | 19 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
 | 20 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 18 — Versi BOM & Snapshot Kebutuhan (§15, §16, §68, §90) · selesai sebagian
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-280000_AddBomRevisionAndSnapshot.php` | baru |
+| `app/Services/BomRevisionService.php` | baru |
+| `app/Controllers/MainBomDetail.php` | + `denyIfBomInUse()`, 3 penjaga |
+| `tests/database/BomRevisionServiceTest.php` | baru — 12 test |
+
+#### Setengahnya ternyata sudah aman
+
+Dugaan awal saya: schedule lama akan dihitung ulang memakai BOM terbaru. **Itu tidak benar.**
+`transaction_details.fix_main_bom_id` menyimpan BOM mana yang dipakai, dan
+`Transactions::getWithDetails()` memang menjoin `main_boms.id = fix_main_bom_id` — jadi schedule
+lama tidak melompat ke BOM lain.
+
+Yang tidak aman adalah **isi BOM itu sendiri**. Ketiga BOM yang ada sudah dipakai 9 baris schedule,
+dan `MainBomDetail::update()` tidak punya satu pun penjagaan. Menyunting `quantity` sebuah komponen
+akan mengubah kebutuhan material schedule yang sudah lama berjalan — persis yang §68 larang.
+
+Menyematkan id header saja tidak cukup, karena **yang menentukan hasil adalah angkanya, bukan
+barisnya.**
+
+#### Dua penjagaan
+
+**1. BOM terpakai tidak dapat disunting.** `assertEditable()` dipasang di `update()` dan `delete()`
+— termasuk menonaktifkan komponen, yang juga mengubah isi BOM. Pesan penolakannya menyebutkan jalan
+keluarnya (§16: buat revisi baru), supaya operator tidak menyimpulkan bahwa BOM tak dapat diubah
+selamanya. Itu dijaga test tersendiri.
+
+**2. Snapshot angka BOM.** `transaction_detail_bom_snapshots` menyimpan kebutuhan **apa adanya**
+saat schedule memakainya. Inilah yang membuat perhitungan lama benar-benar dapat direproduksi
+(§16, §90) — dibaca tanpa menyentuh master sama sekali. Test mengubah master menjadi 99 lalu
+memastikan snapshot tetap 5.
+
+Kode dan nama material ikut disnapshot (§90), sehingga dokumen lama tetap terbaca sekalipun master
+produknya kelak diganti namanya.
+
+#### `revision` menjadikan revisi sebagai baris baru
+
+§15 membedakan BOM berdasarkan FG + Subcon + Revisi. Indeks unik atas ketiganya yang membuat revisi
+baru menjadi **baris baru**, bukan menimpa yang lama. `createRevision()` menyalin komponennya lebih
+dulu — revisi bermula sebagai duplikat lalu disunting, sehingga perubahannya terbaca sebagai selisih
+terhadap revisi sebelumnya. Yang lama dinonaktifkan, **tidak dihapus**, karena schedule lama masih
+menunjuknya.
+
+#### `driftFor()` — jaring pengaman selama peralihan
+
+Penjagaan baru terpasang di `MainBomDetail`. Jalur lain (import BOM, penyuntingan langsung) belum.
+`driftFor()` membandingkan snapshot dengan master dan melaporkan bedanya — sehingga penyimpangan
+**terlihat** alih-alih diam. Komponen yang hilang dari master juga terhitung menyimpang: schedule
+lama tetap membutuhkannya.
+
+#### Backfill 18 baris snapshot
+
+Snapshot untuk schedule yang sudah ada diisi dari BOM yang memang dirujuk `fix_main_bom_id`. Itu
+bukan rekonstruksi karangan (§89): rujukannya eksplisit, dan belum ada mekanisme apa pun yang
+mengubah isi BOM sejak dipakai.
+
+#### Catatan teknis: berkas ber-CRLF
+
+Beberapa berkas di repo ini memakai CRLF, dan pencarian teks berbasis `\n` gagal sunyi terhadapnya —
+tiga percobaan penyuntingan gagal sebelum sebabnya ketemu. Skrip penyuntingan kini menormalkan
+line ending lalu mengembalikannya seperti semula.
+
+#### Yang belum dikerjakan
+
+- **`snapshot()` belum dipanggil saat schedule dibuat.** Backfill mengisi yang sudah ada, tetapi
+  schedule baru belum otomatis mendapat snapshot — penyambungannya ada di jalur import
+  (`ExcelImportService`), dan itu jalur yang sedang dipakai produksi. §99 meminta perubahan seperti
+  itu dilakukan sebagai langkah tersendiri yang dapat ditinjau.
+- **Perhitungan kebutuhan belum membaca snapshot.** `Transactions::getWithDetails()` masih membaca
+  `main_bom_details` lewat header. Selama BOM terpakai tidak dapat disunting, hasilnya sama; begitu
+  penyambungannya dilakukan, `snapshotOf()` yang menjadi sumbernya.
+- **Belum ada layar revisi BOM.** `createRevision()` baru dapat dipanggil lewat service.
+- **§68 untuk pricelist** sudah ditutup port 5 lewat snapshot komersial; untuk konversi satuan
+  khusus produk belum diperiksa.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 298 rute
+vendor/bin/phpunit --no-coverage   → OK (236 tests, 513 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| §42–§44, §117 issue/return & konsumsi | **beres** |
+| §56–§58, §120, §121 accept/reject & pemenuhan | **beres** |
+| **§15/§16/§68 versi BOM & snapshot** | **sebagian** — penjagaan & snapshot ada, penyambungan belum |
+| §45 alur QC per subcon | **sebagian** |
+| §19/§70 state machine schedule | masih terbuka |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 19 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
+| 20 | Sambungkan snapshot BOM ke import & perhitungan | sisa §16 | menyentuh jalur produksi |
+| 21 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |

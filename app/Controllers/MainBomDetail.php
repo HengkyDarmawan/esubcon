@@ -58,6 +58,32 @@ class MainBomDetail extends BaseController
         }
     }
     
+    /**
+     * Penjaga §16 dan §68: BOM yang sudah dipakai schedule tidak dapat diubah.
+     *
+     * `transaction_details.fix_main_bom_id` menyematkan BOM mana yang dipakai,
+     * tetapi yang menentukan hasil perhitungan adalah ANGKA komponennya. Selama
+     * angka itu masih dapat disunting, mengubah satu komponen akan mengubah
+     * kebutuhan material schedule yang sudah lama berjalan — persis yang §68
+     * larang.
+     *
+     * §16 memberi jalan keluarnya: buat revisi baru, jangan ubah yang lama.
+     */
+    private function denyIfBomInUse(int|string|null $mainBomId): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        if ($mainBomId === null || (int) $mainBomId === 0) {
+            return null;
+        }
+
+        try {
+            \App\Support\ServiceFactory::bomRevisionService()->assertEditable((int) $mainBomId);
+        } catch (\App\Exceptions\BusinessRuleException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return null;
+    }
+
     public function update($id)
     {
         $product = $this->mainBomDetailModel->find($id);
@@ -76,6 +102,15 @@ class MainBomDetail extends BaseController
         
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        // Dua-duanya dijaga: BOM asal baris ini, dan BOM tujuan bila
+        // barisnya dipindahkan.
+        if ($denied = $this->denyIfBomInUse($product['main_bom_id'] ?? null)) {
+            return $denied;
+        }
+        if ($denied = $this->denyIfBomInUse($this->request->getPost('main_bom_id'))) {
+            return $denied;
         }
 
         $data = [
@@ -115,6 +150,11 @@ class MainBomDetail extends BaseController
         //     }
             return redirect()->back()->with('error', 'Main bom detail not found!');
         }
+        // Menonaktifkan komponen juga mengubah isi BOM (§68).
+        if ($denied = $this->denyIfBomInUse($product['main_bom_id'] ?? null)) {
+            return $denied;
+        }
+
         $product_delete = $this->mainBomDetailModel->update($id, [
             'status'=>'0'
         ]);
