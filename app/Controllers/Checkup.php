@@ -425,8 +425,31 @@ class Checkup extends BaseController
         if (!$checkup) {
             return redirect()->to('/dashboard/checkups')->with('error', 'Product not found!');
         }
-        
+
+        // §66, §73: checkup yang QC finalnya sudah selesai tidak boleh dihapus.
+        //
+        // Bukan sekadar aturan formal. Penghapusan mengembalikan material lewat
+        // mutasi lawan, tetapi FG yang dikreditkan pada QC final (§51) TIDAK
+        // ikut dibatalkan — sehingga stok FG yang tidak pernah diproduksi
+        // tertinggal di sistem, lalu mengalir ke pengiriman dan pemenuhan
+        // schedule.
+        try {
+            ServiceFactory::documentFinalityService()->assertDeletable(DocumentType::CHECKUP, (int) $id);
+        } catch (BusinessRuleException $e) {
+            return redirect()->to('/dashboard/checkups')->with('error', $e->getMessage());
+        }
+
+        $beforeDelete = (array) $checkup;
+
         if ($this->checkupModel->delete($id)) {
+            ServiceFactory::auditService()->recordDocument(
+                action: 'DELETE',
+                type: DocumentType::CHECKUP,
+                documentId: (int) $id,
+                before: $beforeDelete,
+                reason: 'Checkup dihapus sebelum QC final.',
+            );
+
             $boms = $this->mainBomModel
                 ->join('main_bom_details', 'main_boms.id = main_bom_details.main_bom_id', 'left')
                 ->join('main_products as mat', 'main_bom_details.main_product_id = mat.id', 'left')

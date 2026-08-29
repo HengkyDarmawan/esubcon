@@ -60,7 +60,9 @@ use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
 use App\Services\InventoryAvailabilityService;
+use App\Services\AuditService;
 use App\Services\DocumentReferenceService;
+use App\Services\DocumentFinalityService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
@@ -402,6 +404,25 @@ final class ServiceFactory
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
             self::logger(),
         ));
+    }
+
+    /**
+     * Jejak audit dengan nilai sebelum dan sesudah (§69).
+     */
+    public static function auditService(): AuditService
+    {
+        return self::memo(AuditService::class, fn (): AuditService => new AuditService(self::logger()));
+    }
+
+    /**
+     * Penjaga dokumen final (§66, §73).
+     */
+    public static function documentFinalityService(): DocumentFinalityService
+    {
+        return self::memo(
+            DocumentFinalityService::class,
+            fn (): DocumentFinalityService => new DocumentFinalityService(self::logger()),
+        );
     }
 
     /**

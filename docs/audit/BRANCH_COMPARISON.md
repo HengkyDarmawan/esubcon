@@ -1296,7 +1296,7 @@ dokumen — bukan id internal (§110).
 - **`material_receipts` dan retur** belum ikut dicatat relasinya saat terbit — keduanya menunggu
   keputusan yang lebih dulu (retur di port 6b, layar penerimaan di port 7).
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 11
 
 ```
 php spark routes                   → 292 rute
@@ -1304,7 +1304,7 @@ vendor/bin/phpunit --no-coverage   → OK (150 tests, 326 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 11 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1327,5 +1327,133 @@ php spark inventory:reconcile      → tidak ada selisih
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
 | 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh sama sekali |
+| 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
+| 14 | Rujukan dokumen pada PDF | §92 | sumber datanya sudah ada |
+
+### Port 12 — Jejak Audit & Immutability Dokumen Final (§66, §69, §73) · selesai sebagian
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-210000_CreateAuditLogs.php` | baru |
+| `app/Services/AuditService.php` | baru |
+| `app/Services/DocumentFinalityService.php` | baru |
+| `app/Controllers/Checkup.php` | penghapusan checkup final diblokir + diaudit |
+| `app/Controllers/MaterialOrder.php` | suntingan qty diterima diaudit |
+| `app/Controllers/Pricelist.php` | perubahan harga diaudit |
+| `tests/database/AuditAndFinalityTest.php` | baru — 13 test |
+
+#### Jejak yang ada tidak dapat menjawab pertanyaannya
+
+`log_histories` menyimpan tiga hal, dan sudah memuat 1.447 baris:
+
+```
+user_id | action | table
+```
+
+Contoh isinya: `CREATE | Delivery material`. Ketika ada selisih, pertanyaannya selalu lebih spesifik
+daripada itu:
+
+> Siapa mengubah DLVMT000004, dari berapa menjadi berapa, dan kenapa?
+
+Tidak ada dokumen mana, tidak ada nilai sebelum dan sesudah, tidak ada alasan. §69 meminta
+semuanya, dan menyebut secara khusus perubahan yang paling perlu diaudit — harga, MOQ, qty yang
+disetujui, satuan, selisih penerimaan, revisi QC, penyesuaian stok, void, dan hak akses.
+
+`audit_logs` menyimpan dokumen mana, nilai sebelum/sesudah sebagai JSONB (sesuai anjuran §69),
+ringkasan kolom yang berubah, alasan, IP, dan user agent. `log_histories` **tidak diganggu** —
+1.447 baris riwayatnya tetap utuh dan layar yang membacanya tetap berjalan (§146).
+
+Dua keputusan yang disengaja:
+
+- **Rahasia tidak pernah ikut tercatat** (§125). Jejak audit adalah tempat yang paling lama hidup
+  dan paling banyak dibaca; justru di sinilah kebocoran paling mahal.
+- **Kegagalan mencatat tidak menggagalkan pekerjaan.** Audit yang membuat transaksi bisnis gagal
+  akan mendorong orang mematikannya.
+
+#### Temuan: checkup yang sudah final dapat dihapus, dan FG-nya tertinggal
+
+§66 melarang menghapus dokumen final, dan menyebut "Production confirmation" serta "Final QC" secara
+eksplisit. Surat jalan material dan surat jalan FG memang sudah dijaga — keduanya menolak disunting
+maupun dihapus setelah `confirm`.
+
+**Checkup tidak dijaga sama sekali.** Checkup berstatus 3 — QC final selesai — dapat dihapus begitu
+saja. Dan sejak port 6 itu berakibat langsung:
+
+- penghapusan **mengembalikan material** lewat mutasi lawan (benar);
+- tetapi FG yang dikreditkan pada QC final (§51) **tidak ikut dibatalkan**.
+
+Hasilnya stok FG yang tidak pernah diproduksi, tertinggal di sistem, lalu mengalir ke pengiriman FG
+dan pemenuhan schedule.
+
+Perbaikannya mengikuti §66 dan §73: penghapusan **diblokir**, bukan ditambal dengan pembatalan FG.
+Koreksi dilakukan lewat revisi atau pembatalan, sehingga kejadian aslinya tetap terbaca. Checkup
+yang belum melewati QC final tetap boleh dihapus, dan penghapusannya kini diaudit.
+
+Keadaan final dinyatakan sebagai **data** di `DocumentFinalityService`, bukan tersebar sebagai `if`
+di tiap controller (§105) — sehingga "kapan dokumen ini dianggap selesai?" punya satu tempat untuk
+dijawab.
+
+#### Dua suntingan manual yang kini meninggalkan jejak
+
+- **`MaterialOrder::update_receive()`** menulis langsung ke qty diterima — angka yang menentukan
+  sisa kewajiban IRC (§26) — dan sebelumnya tidak meninggalkan jejak sama sekali. §69 menyebut
+  "receipt discrepancies" dan "approved qty change" sebagai yang wajib diaudit.
+- **`Pricelist::update()`** mengubah harga yang dipakai settlement (§27). Jejak lama hanya mencatat
+  `UPDATE | pricelists`, tanpa pricelist mana dan tanpa harga sebelum maupun sesudahnya.
+
+#### Catatan teknis: JSONB tidak mempertahankan urutan kunci
+
+PostgreSQL `JSONB` menyimpan kunci dalam urutannya sendiri (panjang, lalu bytewise), sehingga `to`
+muncul sebelum `from`. Itu properti tipe datanya, bukan kekeliruan — testnya membandingkan isi,
+bukan urutan.
+
+#### Yang belum dikerjakan
+
+- **Audit belum dipasang di seluruh titik yang disebut §69.** Yang sudah: perubahan harga, suntingan
+  qty diterima, penghapusan checkup. Yang belum: perubahan MOQ/qty disetujui pada layar approval,
+  perubahan hak akses, dan void dokumen. Penyesuaian stok sudah tercatat di ledger port 6 lengkap
+  dengan sebab dan pelakunya, jadi sengaja tidak diduplikasi.
+- **Belum ada layar riwayat audit.** `AuditService::historyFor()` sudah siap; menempelkannya ke
+  layar dokumen adalah langkah tersendiri.
+- **§67 (hash & immutability PDF) belum tersentuh.** PDF final belum disimpan bersama hash-nya,
+  sehingga perubahannya belum dapat dideteksi.
+- **Material PO belum dijaga finalitasnya.** §66 menyebutnya lebih dulu daripada yang lain, tetapi
+  `material_orders.status` di jalur ini belum punya keadaan final yang dapat dipercaya — seluruh
+  barisnya `pending` sementara detailnya `completed`. Menetapkannya sekarang berarti menebak aturan
+  bisnisnya (§149).
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (163 tests, 354 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §45 alur QC per subcon | **sebagian** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| **§69 jejak audit dengan sebelum/sesudah** | **sebagian** — fondasinya jadi, titik pemasangannya belum semua |
+| **§66 immutability dokumen final** | **sebagian** — checkup & surat jalan dijaga, Material PO belum |
+| §49 revisi QC | masih terbuka |
+| §67 hash PDF | masih terbuka |
+| §13 float pada jalur konversi lama | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
+| 12b | Layar riwayat audit + hash PDF | sisa §69, §67 | `historyFor()` sudah siap |
 | 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
 | 14 | Rujukan dokumen pada PDF | §92 | sumber datanya sudah ada |

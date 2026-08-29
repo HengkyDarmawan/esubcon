@@ -242,6 +242,20 @@ class MaterialOrder extends BaseController
         try {
             $this->materialOrderDetailModel->update($materialOrderDetail['id'], $updated_data);
 
+            // §69 menyebut "receipt discrepancies" dan "approved qty change"
+            // sebagai perubahan yang WAJIB diaudit. Layar ini menulis langsung
+            // ke qty diterima — angka yang menentukan sisa kewajiban IRC (§26)
+            // — dan sebelumnya tidak meninggalkan jejak sama sekali: siapa,
+            // dari berapa, menjadi berapa, tidak terjawab.
+            \App\Support\ServiceFactory::auditService()->record(
+                action: 'UPDATE_RECEIVED_QTY',
+                entityType: 'material_order_detail',
+                entityId: (int) $materialOrderDetail['id'],
+                before: $materialOrderDetail,
+                after: array_merge($materialOrderDetail, $updated_data),
+                reason: 'Qty diterima disunting manual lewat layar Material Order.',
+            );
+
             return redirect()->back()->with('success', 'Material receive updated successfully!');
         } catch (\Exception $e) {
             log_message('error', 'Material receive update error: ' . $e->getMessage());

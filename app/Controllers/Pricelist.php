@@ -196,6 +196,19 @@ class Pricelist extends BaseController
         $data = $this->withServerComputedPrices($data);
         
         if ($this->pricelistModel->update($id, $data)) {
+            // §69 menyebut "price changes" sebagai perubahan yang wajib diaudit,
+            // dan alasannya jelas: harga inilah yang dipakai settlement (§27).
+            // Jejak lama hanya mencatat "UPDATE | pricelists" — tanpa pricelist
+            // mana, dan tanpa harga sebelum maupun sesudahnya.
+            ServiceFactory::auditService()->record(
+                action: 'UPDATE',
+                entityType: 'pricelist',
+                entityId: (int) $id,
+                before: $pricelist,
+                after: array_merge($pricelist, $data),
+                documentCode: $pricelist['code'] ?? null,
+            );
+
             addLogHistory(session()->get('user_id'), 'UPDATE', 'pricelists');
             return redirect()->to('/dashboard/pricelists')->with('success', 'Pricelist updated successfully!');
         } else {
