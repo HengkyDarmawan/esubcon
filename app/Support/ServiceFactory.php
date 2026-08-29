@@ -60,6 +60,7 @@ use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
 use App\Services\InventoryService;
+use App\Services\MaterialReceiptService;
 use App\Services\PricingService;
 use App\Services\DeliveryProductPoGrPdfService;
 use App\Services\DeliveryProductSjPdfService;
@@ -396,6 +397,16 @@ final class ServiceFactory
     public static function companyScopeService(): CompanyScopeService
     {
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
+            self::logger(),
+        ));
+    }
+
+    /**
+     * Selisih & sisa kewajiban penerimaan material (§25, §26).
+     */
+    public static function materialReceiptService(): MaterialReceiptService
+    {
+        return self::memo(MaterialReceiptService::class, fn (): MaterialReceiptService => new MaterialReceiptService(
             self::logger(),
         ));
     }

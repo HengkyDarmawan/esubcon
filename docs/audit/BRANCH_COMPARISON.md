@@ -713,7 +713,7 @@ struktur yang benar; ledger ini melengkapinya di sisi On Hand, bukan menggantika
 `main_product_details.id`) masih ada dan perlu diselesaikan sebelum ledger dapat mencakup seluruh
 jalur material.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 6
 
 ```
 php spark routes                   → 292 rute
@@ -721,7 +721,7 @@ vendor/bin/phpunit --no-coverage   → OK (90 tests, 194 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 6 |
 |---|---|
 | H-01 nomor dokumen rawan balapan | **beres** |
 | C-03 rute PDF tanpa auth | **beres** |
@@ -743,3 +743,125 @@ php spark inventory:reconcile      → tidak ada selisih
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
 | 7 | Selisih & outstanding penerimaan | C-02 | ledger sudah siap menopangnya |
 | 8 | `Available = On Hand - Reserved` | §22 | menyambungkan ledger dengan `stock_reservations` milik jalur B |
+
+### Port 7 — Selisih & Sisa Kewajiban Penerimaan (C-02) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-180000_AddBaseQtyToDeliveryMaterialDetails.php` | baru |
+| `app/Services/MaterialReceiptService.php` | baru |
+| `app/Commands/MaterialOutstanding.php` | baru — `spark material:outstanding` |
+| `app/Controllers/DeliveryMaterial.php` | qty kirim ikut disimpan dalam satuan dasar |
+| `app/Models/DeliveryMaterialDetailModel.php` | kolom satuan dibuka |
+| `tests/database/MaterialReceiptServiceTest.php` | baru — 11 test |
+
+#### Tiga pertanyaan yang sebelumnya tidak ada jawabannya
+
+**1. Berapa yang benar-benar diterima?**
+`material_order_details.quantity_received` hanya pernah diisi oleh seeder dan satu form edit manual.
+Alur penerimaan yang sesungguhnya — `DeliveryMaterial::confirm()` — tidak pernah menyentuhnya. Ada
+pula layar kedua (`MaterialOrder::receipt`) yang menulis ke `material_receipts`, tetapi tabel itu
+**kosong**: 0 baris, tidak pernah dipakai.
+
+Akibatnya pada data yang ada, **setiap** baris PO berbunyi `completed` dengan
+`quantity_received = quantity_ordered` — termasuk baris yang surat jalannya mencatat kurang.
+
+**2. Berapa selisihnya?**
+`delivery_material_details` menyimpan dua kuantitas dalam **dua satuan berbeda**:
+
+```
+qty          -> satuan kirim   (mis. KG)
+qty_received -> satuan gudang  (mis. GRAM)
+```
+
+Rumus §25 `Variance = Shipped − Received` karena itu menghasilkan angka tak bermakna. Pada data yang
+ada, `kirim 200 / terima 200000` adalah kuantitas yang **sama** tetapi terbaca sebagai kelebihan
+199.800; sebaliknya `kirim 400 / terima 350` memang kekurangan 50 dan tidak tercatat di mana pun.
+
+**3. Berapa sisa kewajiban IRC?**
+§26 menyatakan `Outstanding = Approved − Total Diterima`. Tidak ada satu pun tempat yang
+menghitungnya.
+
+#### Diturunkan, bukan disimpan
+
+`MaterialReceiptService` menghitung ketiganya saat diminta, dari kejadian yang mendasarinya (§71).
+Menambah kolom `outstanding` yang dapat ditimpa dari banyak tempat akan mengulang persis masalah
+yang baru ditutup pada C-08.
+
+Status baris PO juga **diturunkan** (`AWAITING_RECEIPT` / `PARTIALLY_RECEIVED` / `FULFILLED`) dan
+ditampilkan berdampingan dengan status tersimpan, sehingga baris yang mengaku selesai padahal
+kurang langsung terlihat. Nilai komersial PO tidak ikut turun (§27): material yang kurang tetap
+terutang.
+
+#### Kesalahan yang saya buat dan perbaiki di tengah jalan
+
+Backfill `qty_base` versi pertama menyimpulkan satuan kirim dari `material_order_details.unit1`.
+Itu **keliru**: `delivery_material_details.qty` tidak selalu berasal dari baris PO — alur form
+`DeliveryMaterial::create()` mengisinya dengan angka yang diketik operator dalam satuan tampilan.
+Hasilnya dua baris ber-`qty = 200` dianggap gram padahal baris PO-nya `200000 gram`, sehingga
+kekurangan penerimaannya hampir seluruhnya menghilang.
+
+Karena `unit_id` pada seluruh baris lama NULL, satuan kirimnya memang **tidak diketahui**. Backfill
+diperbaiki menjadi sangat konservatif: 13 baris lama dibiarkan NULL dan dilaporkan sebagai *"belum
+dapat dihitung"*, bukan diisi nol — nol akan terbaca sebagai "tidak ada masalah" (§149). Baris baru
+mengisi satuannya sendiri saat surat jalan dikonfirmasi.
+
+Asumsi serupa juga dijaga di sisi PO: `approved_qty` berada dalam satuan PO dan `received` dalam
+satuan gudang. Pada data yang ada keduanya kebetulan sama — tetapi itu kebetulan. Bila berbeda,
+barisnya ditandai `UNKNOWN_UNIT_MISMATCH` alih-alih dikurangkan begitu saja.
+
+#### Apa yang dilaporkan sekarang
+
+```
+$ php spark material:outstanding
+
+SELISIH PENERIMAAN PER SURAT JALAN (§25)
+  13 baris belum menyatakan satuan kirimnya, sehingga selisihnya belum dapat dihitung.
+
+SISA KEWAJIBAN PER BARIS PO MATERIAL (§26)
+  8 baris masih menyisakan kewajiban IRC.
+```
+
+Sebelum ini, jawaban sistem untuk kedua pertanyaan itu adalah "semua selesai".
+
+#### Yang belum dikerjakan
+
+- **Belum ada layar.** §25 meminta IRC dapat melihat kekurangannya; untuk sekarang lewat perintah
+  CLI. Menempelkannya ke layar Material Order adalah langkah tersendiri.
+- **`MaterialOrder::receipt`** masih menulis ke `material_receipts` yang tidak dipakai siapa pun dan
+  tidak memposting stok. Layar itu perlu diputuskan: disambungkan ke alur yang sesungguhnya, atau
+  dihapus.
+- **13 baris lama** tetap tanpa satuan kirim. Mengisinya butuh keterangan dari operator, bukan
+  tebakan.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (101 tests, 219 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01 nomor dokumen rawan balapan | **beres** |
+| C-03 rute PDF tanpa auth | **beres** |
+| C-04 isolasi antar-subcon | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** — menunggu satuan diisi pada 12 pricelist |
+| **C-02 selisih & outstanding penerimaan** | **beres** — 13 baris lama belum dapat dihitung |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §13 uang bertipe INTEGER | **beres** pada `material_order_details` |
+| §13 float pada jalur konversi lama | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
+| 8 | `Available = On Hand − Reserved` | §22 | menyambungkan ledger dengan `stock_reservations` milik jalur B |
+| 9 | Layar selisih & outstanding | §25, §112 | angkanya sudah ada, tinggal ditampilkan |
+| 10 | QC configurable per subcon | §45 | jalur B masih dua stage hardcoded |
+| 11 | `document_references` | §64 | referensi dokumen jamak |
+| 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |

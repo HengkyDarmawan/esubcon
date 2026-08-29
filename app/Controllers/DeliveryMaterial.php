@@ -646,9 +646,22 @@ class DeliveryMaterial extends BaseController
                     $qtyReceivedDisplay
                 );
 
-                // Simpan qty_received dalam base unit (mis. gram)
+                // §10, §25: qty kirim ikut disimpan dalam satuan dasar, supaya
+                // selisih kirim-terima dapat dihitung antar besaran yang sebanding.
+                // Sebelumnya `qty` (satuan tampilan) dan `qty_received` (satuan
+                // dasar) tersimpan dalam satuan berbeda, sehingga selisihnya
+                // tidak pernah dapat dihitung sama sekali.
+                $qtyDeliveredBase = (float) $this->convertByUnitIds(
+                    $displayUnitId,
+                    $warehouseUnitId,
+                    $qtyDeliveredDisplay
+                );
+
                 $this->deliveryMaterialDetailModel->update($detail['id'], [
                     'qty_received' => $qtyReceivedBase,
+                    'qty_base'     => $qtyDeliveredBase,
+                    'unit_id'      => $displayUnitId,
+                    'base_unit_id' => $warehouseUnitId,
                 ]);
 
                 // Mutasi stok (base unit): gudang IRC berkurang, penjahit bertambah.

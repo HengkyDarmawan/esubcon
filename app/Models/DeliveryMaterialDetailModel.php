@@ -12,7 +12,7 @@ class DeliveryMaterialDetailModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['delivery_material_id', 'material_id', 'transaction_id', 'qty', 'qty_received', 'price', 'price_service'];
+    protected $allowedFields    = ['delivery_material_id', 'material_id', 'transaction_id', 'qty', 'qty_received', 'qty_base', 'unit_id', 'base_unit_id', 'unit_display_id', 'qty_display', 'price', 'price_service'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
