@@ -16,6 +16,9 @@ enum DocumentType: string
     /** Schedule / PO dari PT IRC — akar seluruh permintaan (§18). */
     case TRANSACTION = 'transaction';
 
+    /** Permintaan material dari subcon, hulu dari PO material (§28). */
+    case MATERIAL_REQUEST = 'material_request';
+
     /** PO material yang terbit dari sebuah schedule (§27). */
     case MATERIAL_ORDER = 'material_order';
 
@@ -36,6 +39,7 @@ enum DocumentType: string
     {
         return match ($this) {
             self::TRANSACTION       => 'transactions',
+            self::MATERIAL_REQUEST  => 'material_requests',
             self::MATERIAL_ORDER    => 'material_orders',
             self::DELIVERY_MATERIAL => 'delivery_materials',
             self::DELIVERY_PRODUCT  => 'delivery_products',
@@ -55,6 +59,7 @@ enum DocumentType: string
     {
         return match ($this) {
             self::TRANSACTION       => 'code',
+            self::MATERIAL_REQUEST  => 'code',
             self::MATERIAL_ORDER    => 'order_number',
             self::DELIVERY_MATERIAL => 'code',
             self::DELIVERY_PRODUCT  => 'code',
@@ -68,6 +73,7 @@ enum DocumentType: string
     {
         return match ($this) {
             self::TRANSACTION       => 'Schedule',
+            self::MATERIAL_REQUEST  => 'Permintaan Material',
             self::MATERIAL_ORDER    => 'PO Material',
             self::DELIVERY_MATERIAL => 'Surat Jalan Material',
             self::DELIVERY_PRODUCT  => 'Surat Jalan FG',

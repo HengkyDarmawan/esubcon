@@ -49,5 +49,10 @@ class DocumentCodes extends BaseConfig
 
         // MR-20260829-0001
         'material_receipt' => ['prefix' => 'MR', 'period' => 'Ymd', 'padding' => 4, 'separator' => '-'],
+
+        // MRQ-202608-000001 — permintaan material dari subcon (§28).
+        // Mengikuti pola yang dicontohkan §62, karena jenis dokumen ini memang
+        // baru dan belum punya penamaan mapan yang perlu dipertahankan.
+        'material_request' => ['prefix' => 'MRQ', 'period' => 'Ym', 'padding' => 6, 'separator' => '-'],
     ];
 }

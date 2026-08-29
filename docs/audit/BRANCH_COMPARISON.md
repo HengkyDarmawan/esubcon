@@ -1422,7 +1422,7 @@ bukan urutan.
   barisnya `pending` sementara detailnya `completed`. Menetapkannya sekarang berarti menebak aturan
   bisnisnya (§149).
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 12
 
 ```
 php spark routes                   → 292 rute
@@ -1430,7 +1430,7 @@ vendor/bin/phpunit --no-coverage   → OK (163 tests, 354 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 12 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1457,3 +1457,123 @@ php spark inventory:reconcile      → tidak ada selisih
 | 12b | Layar riwayat audit + hash PDF | sisa §69, §67 | `historyFor()` sudah siap |
 | 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
 | 14 | Rujukan dokumen pada PDF | §92 | sumber datanya sudah ada |
+
+### Port 13 — Material Request: langkah yang hilang di tengah rantai (§28–§33) · selesai sebagian
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-220000_CreateMaterialRequests.php` | baru — 3 tabel |
+| `app/Database/Migrations/2026-08-29-230000_AddMaterialRequestDocumentType.php` | baru |
+| `app/Enums/MaterialRequestStatus.php` | baru — state machine §70 |
+| `app/Enums/DocumentType.php` | + `MATERIAL_REQUEST` |
+| `app/Config/DocumentCodes.php` | + pola `MRQ-202608-000001` |
+| `app/Services/MaterialRequestService.php` | baru |
+| `tests/database/MaterialRequestServiceTest.php` | baru — 16 test |
+
+#### Rantainya memang putus di tengah
+
+§34 dan §150 menetapkan urutannya:
+
+```
+Schedule → Kebutuhan Material → MATERIAL REQUEST → Persetujuan IRC + MOQ
+         → Material PO → Surat Jalan → GR
+```
+
+Langkah tengahnya **tidak pernah ada**. PO material dibuat langsung dari schedule, sehingga tiga hal
+yang diminta dokumen tidak punya tempat sama sekali:
+
+**1. Subcon tidak pernah meminta.** §28 menempatkan permintaan pada subcon, setelah ia melihat
+kebutuhan, stok, reservasi, dan barang dalam perjalanan — kelima angka yang baru bisa dibedakan
+sejak port 8. Sekarang IRC-lah yang menghitung sendiri lalu langsung menerbitkan PO.
+
+**2. MOQ menghapus jejak permintaan aslinya.** Ini yang paling merugikan. Contoh §33: subcon meminta
+2 KG, IRC menyetujui 10 KG karena MOQ. Tanpa dokumen permintaan, yang tersimpan hanya angka yang
+disetujui — dan alasan kenapa PO senilai 10 KG hilang selamanya.
+
+**3. Satu permintaan boleh menggabung beberapa schedule (§29), asalnya harus tetap tertelusur.**
+
+#### Aturan yang paling menentukan: `requested_qty` tidak pernah ditimpa
+
+§33 menyebutnya harfiah — *"Never overwrite historical requested quantity"*. `approve()` karena itu
+sengaja tidak menyentuh kolom itu sama sekali; yang ditulis hanya `approved_qty` dan alasannya.
+
+Selisihnya (`moq_difference`) dihitung dan disajikan langsung, supaya tidak perlu dihitung ulang
+oleh setiap pembacanya.
+
+Satu aturan tambahan yang saya tegakkan: **perbedaan tanpa alasan ditolak**. Tanpa itu, MOQ tidak
+dapat dibedakan dari salah ketik — dan §33 memang meminta alasannya dicatat. Menyetujui jumlah yang
+sama tidak perlu alasan.
+
+Berlaku dua arah: IRC juga boleh menyetujui **lebih sedikit** (mis. stok terbatas), dan selisihnya
+tercatat negatif.
+
+#### §30 dijaga: alokasi mencatat sebab, bukan mengunci stok
+
+`material_request_item_allocations` menjawab *"kenapa material ini diminta?"* — dan hanya itu.
+Tidak ada reservasi yang dibuat darinya, karena §30 dan §31 menegaskan stok tetap satu tumpukan
+bersama. Ada test tersendiri yang mengunci hal ini: setelah membuat permintaan dengan alokasi ke
+sebuah schedule, jumlah `stock_reservations` tetap nol.
+
+#### Temuan kecil: CHECK constraint tertinggal dari enum
+
+Menambahkan `MATERIAL_REQUEST` ke `DocumentType` ternyata tidak cukup. CHECK constraint di
+`document_references` disusun dari `DocumentType::values()` **pada saat migration port 11
+dijalankan**, jadi database masih menolak nilai barunya — dan relasi MRQ → MPO yang diminta §34
+akan gagal disimpan.
+
+Diperbaiki dengan menyusun ulang constraint dari enum, pola yang sama seperti saat menambah jenis
+mutasi persediaan di port 6. Ini konsekuensi wajar dari menurunkan constraint dari kode: setiap
+penambahan anggota enum menuntut satu migration pendamping.
+
+#### Yang belum dikerjakan
+
+- **Belum ada layar.** §113 (layar permintaan subcon) dan §114 (layar persetujuan IRC dengan kolom
+  "Diminta vs Disetujui") belum dibuat. Service dan datanya sudah siap.
+- **Belum tersambung ke alur PO yang berjalan.** `markConvertedToPo()` mencatat hubungannya, tetapi
+  `AbstractTransactionService` masih membuat PO langsung dari schedule tanpa melewati permintaan.
+  Menyambungkannya berarti mengubah alur yang sedang dipakai produksi — dan §99 meminta itu
+  dilakukan setelah jalur barunya terbukti, bukan sekaligus.
+- **Rekomendasi kuantitas belum dihitung otomatis.** §28 meminta sistem menyarankan qty dari
+  kekurangan proyeksi; `InventoryAvailabilityService::shortage()` sudah menyediakan angkanya, tetapi
+  penyambungannya menunggu layar.
+
+Modul ini karena itu **berdiri sendiri dan aditif**: alur lama tidak disentuh sama sekali (§99,
+§146).
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (179 tests, 386 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §45 alur QC per subcon | **sebagian** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| **§28–§33 Material Request & MOQ** | **sebagian** — modelnya jadi, layarnya belum |
+| §42–§44 material issue & return | masih terbuka |
+| §56–§58 penerimaan FG accept/reject | masih terbuka |
+| §19/§70 state machine schedule | masih terbuka |
+| §15/§16 versi BOM | masih terbuka |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 13b | Layar permintaan & persetujuan | §113, §114 | model & service sudah siap |
+| 14 | Material Issue & Return | §42–§44 | konsumsi material saat ini = rencana, bukan kejadian |
+| 15 | Penerimaan FG accept/reject + disposisi | §56–§58 | |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | |

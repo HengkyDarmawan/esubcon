@@ -66,6 +66,7 @@ use App\Services\DocumentFinalityService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
+use App\Services\MaterialRequestService;
 use App\Services\PricingService;
 use App\Services\DeliveryProductPoGrPdfService;
 use App\Services\DeliveryProductSjPdfService;
@@ -455,6 +456,17 @@ final class ServiceFactory
         return self::memo(
             InventoryAvailabilityService::class,
             fn (): InventoryAvailabilityService => new InventoryAvailabilityService(self::logger()),
+        );
+    }
+
+    /**
+     * Permintaan material dari subcon, termasuk aturan MOQ (§28–§33).
+     */
+    public static function materialRequestService(): MaterialRequestService
+    {
+        return self::memo(
+            MaterialRequestService::class,
+            fn (): MaterialRequestService => new MaterialRequestService(self::logger()),
         );
     }
 
