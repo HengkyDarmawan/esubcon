@@ -54,5 +54,11 @@ class DocumentCodes extends BaseConfig
         // Mengikuti pola yang dicontohkan §62, karena jenis dokumen ini memang
         // baru dan belum punya penamaan mapan yang perlu dipertahankan.
         'material_request' => ['prefix' => 'MRQ', 'period' => 'Ym', 'padding' => 6, 'separator' => '-'],
+
+        // MIS-202608-000001 — pengeluaran material ke produksi (§42)
+        'material_issue' => ['prefix' => 'MIS', 'period' => 'Ym', 'padding' => 6, 'separator' => '-'],
+
+        // MRT-202608-000001 — pengembalian sisa material (§43)
+        'material_return' => ['prefix' => 'MRT', 'period' => 'Ym', 'padding' => 6, 'separator' => '-'],
     ];
 }

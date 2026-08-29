@@ -1540,7 +1540,7 @@ penambahan anggota enum menuntut satu migration pendamping.
 Modul ini karena itu **berdiri sendiri dan aditif**: alur lama tidak disentuh sama sekali (§99,
 §146).
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 13
 
 ```
 php spark routes                   → 292 rute
@@ -1548,7 +1548,7 @@ vendor/bin/phpunit --no-coverage   → OK (179 tests, 386 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 13 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1575,5 +1575,125 @@ php spark inventory:reconcile      → tidak ada selisih
 | 13b | Layar permintaan & persetujuan | §113, §114 | model & service sudah siap |
 | 14 | Material Issue & Return | §42–§44 | konsumsi material saat ini = rencana, bukan kejadian |
 | 15 | Penerimaan FG accept/reject + disposisi | §56–§58 | |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | |
+
+### Port 14 — Material Issue & Return: rencana vs kejadian (§42–§44) · selesai sebagian
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-240000_CreateMaterialIssuesAndReturns.php` | baru — 4 tabel |
+| `app/Database/Migrations/2026-08-29-250000_AddIssueReturnDocumentTypes.php` | baru |
+| `app/Services/MaterialIssueService.php` | baru |
+| `app/Enums/DocumentType.php` | + `MATERIAL_ISSUE`, `MATERIAL_RETURN` |
+| `app/Config/DocumentCodes.php` | + pola `MIS-` dan `MRT-` |
+| `tests/database/MaterialIssueServiceTest.php` | baru — 15 test |
+
+#### Rencana dicatat seolah-olah itu kenyataan
+
+§42 memisahkan dua hal yang selama ini disamakan:
+
+```
+BOM     adalah RENCANA
+Issue   adalah KEJADIAN
+```
+
+Alur yang berjalan memotong stok sebesar `BOM × qty produksi`. Artinya sistem mencatat **rencana**
+sebagai kalau-kalau itu kenyataan. Bila operator sebenarnya mengeluarkan 520g padahal BOM meminta
+500g, selisih 20g itu tidak ada di mana pun — dan §42 justru menyebut kasus itu sebagai contohnya.
+
+§80 menjelaskan bentuk yang benar: BOM **mengusulkan**, operator mengonfirmasi. Karena itu ada
+`recommend()` yang menghitung usulan tanpa menyentuh ledger, dan `issue()` yang menyimpan jumlah
+sebenarnya di sebelahnya. Selisihnya (`variance`) tersimpan sebagai angka tersendiri, bahan analisis
+§93.
+
+#### §43: pengembalian akhirnya ada
+
+Sebelum ini tidak ada sama sekali. Sekarang:
+
+```
+PRODUCTION_ISSUE   -500g
+PRODUCTION_RETURN   +20g
+Konsumsi bersih     480g
+```
+
+§43 juga menetapkan **cara** mencatatnya: *"Jangan sembunyikan ini dengan menyunting kuantitas issue
+aslinya."* Pengembalian karena itu dokumen tersendiri, dengan mutasi ledger sendiri — kuantitas
+issue asli tidak pernah disentuh.
+
+Pengembalian boleh bertahap, tetapi totalnya diperiksa terhadap yang dikeluarkan: material tidak
+dapat bertambah di dalam produksi.
+
+#### §44 dijaga oleh test tersendiri
+
+*"Jangan hitung konsumsi dari jumlah barang jadi."* Produksi 100, barang jadi 90, NG 10 — konsumsi
+tetap `issue − return`, bukan `90 × BOM`. Yang 10 pcs itu tetap sudah memakan bahan. Ada test yang
+mengubah `total_ok3`/`total_ng3` lalu memastikan angka konsumsinya **tidak bergerak**.
+
+#### Kesalahan yang saya buat dan perbaiki di tengah jalan
+
+Penjaga anti-potong-dua-kali versi pertama saya pasang di `Checkup::create()`: memeriksa apakah
+checkup sudah punya dokumen pengeluaran, lalu melewati pemotongan otomatis.
+
+**Itu tidak berguna.** Checkup dibuat dan materialnya dipotong dalam request yang sama, jadi dokumen
+pengeluaran untuknya mustahil sudah ada pada saat itu — kondisinya selalu `false`. Kode yang
+terlihat seperti pengaman padahal tidak mengamankan apa pun.
+
+Arah bahayanya justru sebaliknya: checkup memotong stok lebih dulu, lalu dokumen pengeluaran dibuat
+belakangan untuk produksi yang sama — **dan di situlah stok terpotong dua kali**.
+
+Penjaganya karena itu dipindahkan ke `issue()`, dan memeriksa **ledger**, bukan tabel dokumen:
+ledger-lah yang tahu stok benar-benar bergerak, apa pun jalur yang memicunya (§59). Pengeluaran yang
+merujuk produksi yang sudah dipotong otomatis ditolak dengan pesan yang menjelaskan sebabnya.
+
+Menambalnya dengan mutasi lawan akan menyembunyikan sebabnya; §96 meminta perpindahan jalur
+dilakukan sebagai peralihan yang sadar, bukan dua jalur yang berjalan diam-diam bersamaan.
+
+#### Yang belum dikerjakan
+
+- **Belum ada layar.** §117 (layar produksi dengan kolom "Recommended Material Issue" dan "Actual
+  Material Issue" bersebelahan) belum dibuat.
+- **Alur otomatis belum dimatikan.** `Checkup::create()` masih memotong stok dari BOM. Mematikannya
+  berarti mengubah alur yang sedang dipakai produksi, dan §99 meminta itu dilakukan setelah jalur
+  barunya terbukti — bukan sekaligus. Untuk sekarang keduanya tidak dapat berjalan bersamaan pada
+  produksi yang sama, dan itu yang dijaga.
+- **`recommend()` membaca BOM aktif, bukan snapshot revisi.** §16 meminta schedule lama dihitung
+  dengan BOM yang berlaku saat itu; versinya belum ada (masih terbuka sejak awal).
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (194 tests, 416 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §45 alur QC per subcon | **sebagian** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33 Material Request & MOQ | **sebagian** — modelnya jadi, layarnya belum |
+| **§42–§44 issue, return, konsumsi bersih** | **sebagian** — modelnya jadi, layar & peralihan belum |
+| §56–§58 penerimaan FG accept/reject | masih terbuka |
+| §19/§70 state machine schedule | masih terbuka |
+| §15/§16 versi BOM | masih terbuka |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 15 | Penerimaan FG accept/reject + disposisi | §56–§58 | modul utuh terakhir yang belum ada |
+| 13b/14b | Layar permintaan, persetujuan, dan pengeluaran | §113, §114, §117 | model & service sudah siap |
+| 16 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | |

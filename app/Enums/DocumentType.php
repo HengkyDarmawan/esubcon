@@ -31,6 +31,12 @@ enum DocumentType: string
     /** Produksi & QC (§39, §47). */
     case CHECKUP = 'checkup';
 
+    /** Pengeluaran material ke produksi — kejadian, bukan rencana (§42). */
+    case MATERIAL_ISSUE = 'material_issue';
+
+    /** Pengembalian sisa material dari produksi (§43). */
+    case MATERIAL_RETURN = 'material_return';
+
     /** Retur. */
     case RETUR = 'retur';
 
@@ -44,6 +50,8 @@ enum DocumentType: string
             self::DELIVERY_MATERIAL => 'delivery_materials',
             self::DELIVERY_PRODUCT  => 'delivery_products',
             self::CHECKUP           => 'checkups',
+            self::MATERIAL_ISSUE    => 'material_issues',
+            self::MATERIAL_RETURN   => 'material_returns',
             self::RETUR             => 'returs',
         };
     }
@@ -64,6 +72,8 @@ enum DocumentType: string
             self::DELIVERY_MATERIAL => 'code',
             self::DELIVERY_PRODUCT  => 'code',
             self::CHECKUP           => 'lot_produksi',
+            self::MATERIAL_ISSUE    => 'code',
+            self::MATERIAL_RETURN   => 'code',
             self::RETUR             => 'code',
         };
     }
@@ -78,6 +88,8 @@ enum DocumentType: string
             self::DELIVERY_MATERIAL => 'Surat Jalan Material',
             self::DELIVERY_PRODUCT  => 'Surat Jalan FG',
             self::CHECKUP           => 'Produksi / QC',
+            self::MATERIAL_ISSUE    => 'Pengeluaran Material',
+            self::MATERIAL_RETURN   => 'Pengembalian Material',
             self::RETUR             => 'Retur',
         };
     }

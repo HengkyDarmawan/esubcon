@@ -66,6 +66,7 @@ use App\Services\DocumentFinalityService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
+use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
 use App\Services\PricingService;
 use App\Services\DeliveryProductPoGrPdfService;
@@ -456,6 +457,17 @@ final class ServiceFactory
         return self::memo(
             InventoryAvailabilityService::class,
             fn (): InventoryAvailabilityService => new InventoryAvailabilityService(self::logger()),
+        );
+    }
+
+    /**
+     * Pengeluaran & pengembalian material produksi (§42–§44).
+     */
+    public static function materialIssueService(): MaterialIssueService
+    {
+        return self::memo(
+            MaterialIssueService::class,
+            fn (): MaterialIssueService => new MaterialIssueService(self::logger()),
         );
     }
 
