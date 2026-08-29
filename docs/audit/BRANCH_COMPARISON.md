@@ -2895,11 +2895,95 @@ yang membuat runner-nya sendiri dengan koneksi group `tests`.
 - **Kondisi belum dipakai jalur material.** Penerimaan material masih seluruhnya BAIK; §37 sudah
   memisahkan qty diterima, tetapi belum ada layar yang menyatakan sebagian di antaranya cacat.
 
+### Port 26 — QC Dibaca dari `checkup_stages` & Alur QC Dapat Disusun (§45, §48, §49, §51, §68, §90, §96) · selesai
+
+Port 10 memindahkan **bentuk** alur QC ke data; port 23 memberi **hasilnya** tempat menyimpan yang
+tidak terbatas tiga kolom. Yang belum sejak keduanya: **tidak ada satu pun yang membacanya**.
+Dual-write yang tidak pernah dibaca hanya menambah biaya — dan dua hal ikut terkunci pada angka
+mati.
+
+#### Temuan 1: FG masuk persediaan sebelum pemeriksaan terakhir
+
+`Checkup::update()` memposting FG pada cabang `status == 2`, tanpa memeriksa alurnya. Pada alur
+empat tahap, tahap 3 **bukan** tahap akhir:
+
+```
+alur 4 tahap:  1 ──▶ 2 ──▶ 3 ──▶ 4 (akhir)
+kode lama:                  ▲
+                            └── FG masuk persediaan di sini
+```
+
+Barang yang belum lolos pemeriksaan terakhir karena itu sudah terhitung siap kirim. §51 menyatakan
+dasarnya adalah QC **final**, dan tahap mana yang final adalah milik alurnya — bukan milik kode.
+
+#### Temuan 2: tahap keempat tidak dapat dimasukkan sama sekali
+
+Controller hanya mengenal `total_ok1..3`; layar hanya punya tiga blok tetap `group_status1..3`.
+Sebuah alur boleh punya tahap keempat menurut §45 dan menurut skemanya, tetapi tidak ada jalan
+memasukkan angkanya. §45 karena itu baru benar setengah: **alurnya boleh berbeda, asal tetap muat di
+tiga kolom.**
+
+#### Temuan 3: alur QC tidak dapat disusun siapa pun
+
+Tidak ada layar, tidak ada rute, tidak ada controller. Alur hanya lahir dari seeder; mengubahnya
+berarti menyunting database dengan tangan. Kemampuan yang tidak dapat dicapai siapa pun sama saja
+dengan tidak ada.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/CheckupStageService.php` | baru — satu jalan untuk semua tahap |
+| `app/Services/QualityWorkflowService.php` | baru — menyusun alur sebagai revisi |
+| `app/Controllers/QualityWorkflow.php` | baru |
+| `app/Views/quality_workflows/*` | baru — daftar, penyunting, riwayat revisi |
+| `2026-08-30-200000_AddQualityWorkflowMenu.php` | baru — menu & hak akses |
+| `app/Controllers/Checkup.php` | dua cabang tahap → `confirmStage()`; `alsoRecordStage()` dibuang |
+| `app/Views/dashboards/checkup.php` | tiga blok tetap → satu blok dinamis |
+| 2 berkas test | baru — 29 test |
+
+#### Tiga penjagaan yang belum pernah ada
+
+- **Tahap tidak boleh dilompati.** Tanpa itu tahap 3 dapat diisi tanpa tahap 2 pernah ada, dan
+  inputnya diambil dari tahap 1 — angkanya terlihat wajar, padahal satu pemeriksaan tidak pernah
+  terjadi.
+- **Koreksi tahap akhir memposting SELISIHNYA.** Memposting ulang angka penuh menggandakan
+  persediaan atas barang yang sama: 92 menjadi 182 hanya karena satu angka diperbaiki.
+- **Status hanya maju.** Mengoreksi tahap 1 tidak memundurkan checkup yang sudah selesai.
+
+#### Alur QC diubah sebagai revisi, bukan suntingan
+
+`checkup_stages.workflow_step_id` menunjuk baris tahap, dan `stage_name` ikut disalin ke setiap
+catatan. Menyunting tahap yang ada berarti **menulis ulang arti pemeriksaan yang sudah terjadi** —
+Revisi 1 berubah bunyinya karena Revisi 2 dibuat. `revise()` karena itu tidak pernah menyentuh baris
+tahap yang ada: ia menonaktifkan alur yang berlaku dan menerbitkan revisi berikutnya di sebelahnya.
+
+Ditambah tiga penjagaan yang ketiganya berakibat pada stok: tepat satu tahap akhir (§51), tahap
+akhir harus benar-benar yang terakhir, dan `legacy_slot` hanya untuk tiga tahap pertama (§96, §142).
+
+#### Satu bahaya yang muncul justru karena pembacaan berpindah
+
+`alsoRecordStage()` **menelan** kegagalan — aman selama pembacaan masih dari kolom lama, berbahaya
+begitu layar membaca `checkup_stages`: tahap yang sudah dikerjakan akan menghilang dari layar, dan
+operator memasukkannya untuk kedua kalinya. Method itu dibuang; kegagalan pencatatan tahap kini
+dinyatakan apa adanya.
+
+Ditemukan lewat testnya sendiri: menulis `employee_id` kosong ke `checkups` menggagalkan **seluruh**
+transaksi karena kolomnya NOT NULL — termasuk pencatatan tahap, yang tidak punya hubungan apa pun
+dengan siapa pemeriksanya.
+
+#### Yang belum berubah, dan itu disengaja
+
+- **Modal detail checkup masih menampilkan tiga tahap.** Ia hanya menampilkan, tidak menyimpan;
+  layar prosesnya sudah memuat rekap seluruh tahap.
+- **Kolom lama tetap ditulis.** §142: tidak dihapus, dan laporan yang masih membacanya tetap
+  berjalan.
+
 ### Ringkasan sejauh ini
 
 ```
-php spark routes                   → 299 rute
-vendor/bin/phpunit --no-coverage   → OK (334 tests, 708 assertions)
+php spark routes                   → 303 rute
+vendor/bin/phpunit --no-coverage   → OK (363 tests, 777 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25)
 ```
@@ -2919,7 +3003,7 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25)
 | §15/§16/§68 versi BOM & snapshot | **beres** |
 | §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
 | §67/§124 sidik jari & immutability PDF | **beres** |
-| **§45/§49 alur & revisi QC** | **beres** — pembacaan masih dari kolom lama |
+| **§45/§49 alur & revisi QC** | **beres** — termasuk pembacaan dan penyusunan alurnya |
 | **§22/§58/§111 kondisi stok** | **beres** |
 | **§34/§35/§37/§64 retur dua arah lintas transaksi** | **beres** |
 
@@ -2930,5 +3014,4 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25)
 | **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
 | Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
-| Pembacaan QC dari `checkup_stages` | setelah dual-write terbukti pada data sungguhan |
-| Layar: §117 konfirmasi pengeluaran, revisi QC, riwayat audit, telusur dokumen penuh | — |
+| Layar: §117 konfirmasi pengeluaran, riwayat audit, telusur dokumen penuh | — |
