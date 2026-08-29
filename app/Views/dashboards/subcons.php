@@ -95,9 +95,27 @@
                                     <td><span class="badge badge-info"><?= esc($subcon['code']) ?></span></td>
                                     <td>
                                         <?= esc($subcon['name']) ?>
-                                        <?php if (!empty($subcon['main'])): ?>
-                                            <span class="badge badge-warning ml-1"><i class="fa fa-star"></i> Utama</span>
-                                        <?php endif; ?>
+                                        <?php
+                                            /*
+                                             * §3, §4: kedudukan perusahaan, bukan sekadar tanda
+                                             * "utama". Dari penanda inilah PRINCIPAL diplot —
+                                             * pemberi kerja melihat seluruh subcon, menyetujui
+                                             * permintaan material (§114), dan menetapkan standar
+                                             * pemeriksaan.
+                                             *
+                                             * Sebelumnya subcon biasa tidak diberi tanda apa pun,
+                                             * sehingga "tidak utama" dan "belum ditentukan" terlihat
+                                             * sama persis di layar (§149).
+                                             */
+                                            $kedudukan = \App\Enums\SubconRole::fromMainFlag($subcon['main'] ?? 0);
+                                        ?>
+                                        <span class="badge <?= $kedudukan->badgeClass() ?> ml-1"
+                                              title="<?= esc($kedudukan->description()) ?>">
+                                            <?php if ($kedudukan === \App\Enums\SubconRole::PEMBERI_KERJA): ?>
+                                                <i class="fa fa-star"></i>
+                                            <?php endif ?>
+                                            <?= esc($kedudukan->label()) ?>
+                                        </span>
                                     </td>
                                     <td><?= esc($subcon['email']) ?></td>
                                     <td><?= esc($subcon['phone']) ?></td>
@@ -230,7 +248,14 @@
                         <div class="form-group">
                             <div class="custom-control custom-switch">
                                 <input type="checkbox" class="custom-control-input" id="main" name="main" value="1">
-                                <label class="custom-control-label" for="main"><i class="fa fa-star text-warning"></i> Jadikan Subcon Utama</label>
+                                <label class="custom-control-label" for="main">
+                                    <i class="fa fa-star text-warning"></i> Jadikan Subcon Utama &mdash; <b>pemberi kerja</b>
+                                </label>
+                                <small class="form-text text-muted">
+                                    Pemberi kerja melihat seluruh subcon, menyetujui permintaan material,
+                                    dan menetapkan alur pemeriksaan. Sisanya adalah penerima kerja.
+                                    Hanya satu subcon yang boleh menjadi pemberi kerja.
+                                </small>
                             </div>
                             <small class="form-text text-muted">Mengaktifkan ini otomatis menonaktifkan subcon utama yang lain (hanya boleh 1 utama). Data NPWP/Fax/SK terutama dipakai untuk subcon utama di dokumen PDF.</small>
                         </div>
@@ -312,7 +337,13 @@
                         <div class="form-group">
                             <div class="custom-control custom-switch">
                                 <input type="checkbox" class="custom-control-input" id="edit_main" name="main" value="1">
-                                <label class="custom-control-label" for="edit_main"><i class="fa fa-star text-warning"></i> Jadikan Subcon Utama</label>
+                                <label class="custom-control-label" for="edit_main">
+                                    <i class="fa fa-star text-warning"></i> Jadikan Subcon Utama &mdash; <b>pemberi kerja</b>
+                                </label>
+                                <small class="form-text text-muted">
+                                    Memindahkannya ke subcon lain memindahkan pula hak menyetujui dan
+                                    menetapkan standar. Hanya satu subcon yang boleh menjadi pemberi kerja.
+                                </small>
                             </div>
                             <small class="form-text text-muted">Mengaktifkan ini otomatis menonaktifkan subcon utama yang lain. Untuk mengganti utama, centang pada subcon yang dituju.</small>
                         </div>

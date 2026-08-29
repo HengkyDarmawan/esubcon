@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\SubconRole;
 use App\Exceptions\BusinessRuleException;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Database\BaseConnection;
@@ -39,6 +40,20 @@ use Psr\Log\LoggerInterface;
  *   SUPER_ADMIN  administrasi sistem; melihat seluruh data.
  *   PRINCIPAL    pengguna operasional PT IRC; melihat seluruh data subcon.
  *   SUBCON / QC  hanya melihat data subcon-nya sendiri.
+ *
+ * **PRINCIPAL diturunkan dari perusahaannya, bukan dari `roles.role_type`.**
+ * Selama ini ia dicari di sana dan tidak pernah ditemukan — tidak satu pun role
+ * berjenis itu, sehingga hak yang diberikan kepadanya menggantung tanpa
+ * pemilik selama tiga port berturut-turut.
+ *
+ * Kedudukan memang bukan milik role. Role menyatakan APA PEKERJAAN seseorang;
+ * kedudukan menyatakan DI PIHAK MANA ia berdiri — dan penandanya sudah ada
+ * sejak lama pada `subcons.main`. Seorang QC dapat berdiri di kedua pihak:
+ * yang di pihak pemberi kerja memeriksa barang MASUK, yang di pihak penerima
+ * memeriksa hasil pekerjaannya sendiri. Menyamakan keduanya lewat satu kolom
+ * role akan menghapus perbedaan yang justru paling penting.
+ *
+ * Lihat `SubconRole`.
  *
  * Pengguna yang scope-nya tidak dapat ditentukan diperlakukan sebagai TIDAK
  * BERHAK — gagal tertutup, bukan gagal terbuka.
@@ -95,9 +110,40 @@ final class CompanyScopeService
         return $this->roleType() === self::ROLE_SUPER_ADMIN;
     }
 
+    /**
+     * Berdiri di pihak pemberi kerja (§4, §114).
+     *
+     * Diturunkan dari perusahaannya. `roles.role_type = 'PRINCIPAL'` tetap
+     * dihormati bila memang ada — tetapi tidak lagi menjadi satu-satunya jalan,
+     * karena selama ini tidak satu pun role berjenis itu dan haknya menggantung
+     * tanpa pemilik.
+     *
+     * SUPER_ADMIN sengaja TIDAK otomatis menjadi pemberi kerja: ia mengurus
+     * sistem, dan §4 memisahkan keduanya. Bahwa ia melihat seluruh data adalah
+     * urusan `canSeeAllSubcons()`, bukan urusan kedudukan.
+     */
     public function isPrincipal(): bool
     {
-        return $this->roleType() === self::ROLE_PRINCIPAL;
+        return $this->roleType() === self::ROLE_PRINCIPAL
+            || $this->subconRole() === SubconRole::PEMBERI_KERJA;
+    }
+
+    /**
+     * Kedudukan perusahaan tempat pengguna ini bernaung (§3, §4).
+     *
+     * Mengembalikan `null` bila pengguna tidak bernaung di perusahaan mana pun —
+     * berbeda dari "penerima kerja", dan dikatakan apa adanya (§149). Pengguna
+     * seperti itu memang ada: `penjahit2` tidak terdaftar di subcon mana pun.
+     */
+    public function subconRole(): ?SubconRole
+    {
+        $resolved = $this->resolve();
+
+        if ($resolved['subcon_id'] === null) {
+            return null;
+        }
+
+        return $resolved['is_main'] ? SubconRole::PEMBERI_KERJA : SubconRole::PENERIMA_KERJA;
     }
 
     public function isSubcon(): bool
