@@ -728,11 +728,27 @@ abstract class AbstractTransactionService extends BaseService
                 );
             }
 
-            $this->applyReceivedQuantity($materialId, $quantityReceived, $quantityNeeded);
+            $this->applyReceivedQuantity(
+                $materialId,
+                $quantityReceived,
+                $quantityNeeded,
+                $transactionId,
+                (int) ($order['mod_id'] ?? 0) ?: null,
+            );
         }
     }
 
-    abstract protected function applyReceivedQuantity(int $materialId, float $quantityReceived, float $quantityNeeded): void;
+    /**
+     * @param int      $transactionId          dokumen penyebab mutasi (§59, §63)
+     * @param int|null $materialOrderDetailId  baris dokumen penyebabnya
+     */
+    abstract protected function applyReceivedQuantity(
+        int $materialId,
+        float $quantityReceived,
+        float $quantityNeeded,
+        int $transactionId,
+        ?int $materialOrderDetailId,
+    ): void;
 
     private function releaseProductTemporaryQuantity(int $transactionId): void
     {

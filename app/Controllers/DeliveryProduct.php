@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Enums\InventoryMovementType;
+use App\Support\ServiceFactory;
 use App\Models\DeliveryProductModel;
 use App\Models\DeliveryProductDetailModel;
 use App\Models\Transactions;
@@ -112,20 +114,44 @@ class DeliveryProduct extends BaseController
             ->getRowArray();
     }
 
-    private function adjustStock(int $detailId, float $delta): void
-    {
-        $db = \Config\Database::connect();
-        $row = $db->table('main_product_details')->where('id', $detailId)->get()->getRowArray();
-        if (!$row) {
-            throw new \Exception("Stok subcon (id=$detailId) tidak ditemukan");
+    /**
+     * Mutasi stok lewat buku besar persediaan (§59, §72, §102 — temuan C-08).
+     *
+     * Bentuk lamanya adalah baca-ubah-tulis tanpa kunci, dengan hasil negatif
+     * dijepit menjadi nol:
+     *
+     *     $newQty = max((float) $row['quantity'] + $delta, 0);
+     *
+     * Penjepitan itu membuat kekurangan stok MENGUAP: angka di layar terlihat
+     * wajar padahal material yang seharusnya ada tidak pernah ada. §60 meminta
+     * selisih fisik dicatat sebagai penyesuaian yang bernama, bukan disembunyikan.
+     *
+     * `InventoryService` menolak saldo negatif dan mengunci barisnya lebih dulu.
+     */
+    private function postStockMovement(
+        int $detailId,
+        float $delta,
+        InventoryMovementType $type,
+        int $documentId,
+        ?string $documentCode = null,
+        ?int $documentItemId = null,
+        ?string $note = null,
+    ): void {
+        if ($delta == 0.0) {
+            return;
         }
-        $newQty = max((float) $row['quantity'] + $delta, 0);
-        $db->table('main_product_details')
-            ->where('id', $detailId)
-            ->update([
-                'quantity'   => $newQty,
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+
+        ServiceFactory::inventoryService()->postForDetail(
+            mainProductDetailId: $detailId,
+            type: $type,
+            baseQty: $delta,
+            documentType: 'delivery_product',
+            documentId: $documentId,
+            documentCode: $documentCode,
+            documentItemId: $documentItemId,
+            note: $note,
+            actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+        );
     }
 
     /** Resolve penjahit subcon_id for a detail's transaction_id, with caching. */
@@ -251,12 +277,12 @@ class DeliveryProduct extends BaseController
                         );
                     }
 
-                    $db->table('main_product_details')
-                        ->where('id', (int) $penjahitStock['id'])
-                        ->update([
-                            'quantity'   => (float) $penjahitStock['quantity'] - $qtyBase,
-                            'updated_at' => date('Y-m-d H:i:s'),
-                        ]);
+                    $this->postStockMovement(
+                        detailId: (int) $penjahitStock['id'],
+                        delta: -$qtyBase,
+                        type: InventoryMovementType::FG_SHIPMENT,
+                        documentId: (int) $deliveryId,
+                    );
                 }
             }
 
@@ -326,8 +352,17 @@ class DeliveryProduct extends BaseController
                 $penjahitRow = $this->mainProductDetailModel->find($oldDetail['product_id']);
                 if (!$penjahitRow) continue;
                 $mainProductId = (int) $penjahitRow['main_product_id'];
+                // §66: dokumen yang dibatalkan/disunting tidak menghapus mutasinya;
+                // stoknya dikembalikan lewat mutasi lawan yang berdiri sendiri.
                 $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
-                $this->adjustStock((int) $penjahitStock['id'], (float) $oldDetail['qty']);
+                $this->postStockMovement(
+                    detailId: (int) $penjahitStock['id'],
+                    delta: (float) $oldDetail['qty'],
+                    type: InventoryMovementType::REVERSAL,
+                    documentId: $id,
+                    documentItemId: (int) $oldDetail['id'],
+                    note: 'Pengembalian stok karena surat jalan FG disunting/dibatalkan.',
+                );
             }
 
             $this->deliveryProductDetailModel->deleteByDeliveryId($id);
@@ -401,12 +436,12 @@ class DeliveryProduct extends BaseController
                         $product = $this->mainProductModel->find($mainProductId);
                         throw new \Exception("Stok subcon penjahit tidak cukup untuk produk '{$product['name']}'.");
                     }
-                    $db->table('main_product_details')
-                        ->where('id', (int) $penjahitStock['id'])
-                        ->update([
-                            'quantity'   => (float) $penjahitStock['quantity'] - $qtyBase,
-                            'updated_at' => date('Y-m-d H:i:s'),
-                        ]);
+                    $this->postStockMovement(
+                        detailId: (int) $penjahitStock['id'],
+                        delta: -$qtyBase,
+                        type: InventoryMovementType::FG_SHIPMENT,
+                        documentId: (int) $id,
+                    );
                 }
             }
 
@@ -458,8 +493,17 @@ class DeliveryProduct extends BaseController
                 $penjahitRow = $this->mainProductDetailModel->find($oldDetail['product_id']);
                 if (!$penjahitRow) continue;
                 $mainProductId = (int) $penjahitRow['main_product_id'];
+                // §66: dokumen yang dibatalkan/disunting tidak menghapus mutasinya;
+                // stoknya dikembalikan lewat mutasi lawan yang berdiri sendiri.
                 $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
-                $this->adjustStock((int) $penjahitStock['id'], (float) $oldDetail['qty']);
+                $this->postStockMovement(
+                    detailId: (int) $penjahitStock['id'],
+                    delta: (float) $oldDetail['qty'],
+                    type: InventoryMovementType::REVERSAL,
+                    documentId: $id,
+                    documentItemId: (int) $oldDetail['id'],
+                    note: 'Pengembalian stok karena surat jalan FG disunting/dibatalkan.',
+                );
             }
 
             $this->deliveryProductDetailModel->deleteByDeliveryId($id);
@@ -559,14 +603,28 @@ class DeliveryProduct extends BaseController
                 ]);
 
                 // Add received qty to PT IRC's stock
+                // §56: yang menambah stok IRC adalah qty yang DITERIMA, bukan qty dikirim.
                 $mainStock = $this->getOrCreateSubconStockRow($mainProductId, (int) $mainSubcon['id']);
-                $this->adjustStock((int) $mainStock['id'], $qtyReceivedBase);
+                $this->postStockMovement(
+                    detailId: (int) $mainStock['id'],
+                    delta: $qtyReceivedBase,
+                    type: InventoryMovementType::FG_RECEIPT_IRC,
+                    documentId: $id,
+                    documentItemId: (int) $detail['id'],
+                );
 
-                // Return difference back to penjahit's stock
+                // Selisih kirim-terima dikembalikan ke stok penjahit.
                 $diff = $qtyDeliveredBase - $qtyReceivedBase;
                 if ($diff > 0 && $penjahitSubconId > 0) {
                     $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
-                    $this->adjustStock((int) $penjahitStock['id'], $diff);
+                    $this->postStockMovement(
+                        detailId: (int) $penjahitStock['id'],
+                        delta: $diff,
+                        type: InventoryMovementType::REVERSAL,
+                        documentId: $id,
+                        documentItemId: (int) $detail['id'],
+                        note: 'Selisih antara qty dikirim dan qty diterima IRC dikembalikan ke stok subcon.',
+                    );
                 }
             }
 

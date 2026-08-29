@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Enums\InventoryMovementType;
 use App\Models\DeliveryMaterialModel;
 use App\Models\DeliveryMaterialDetailModel;
 use App\Models\MaterialOrderDetailModel;
@@ -226,25 +227,43 @@ class DeliveryMaterial extends BaseController
     }
 
     /**
-     * Adjust quantity main_product_details (delta bisa positif/negatif). Tidak boleh negatif.
+     * Mutasi stok lewat buku besar persediaan (§59, §72, §102 — temuan C-08).
+     *
+     * Bentuk lamanya adalah baca-ubah-tulis tanpa kunci, dengan hasil negatif
+     * dijepit menjadi nol:
+     *
+     *     $newQty = max((float) $row['quantity'] + $delta, 0);
+     *
+     * Penjepitan itu membuat kekurangan stok MENGUAP: angka di layar terlihat
+     * wajar padahal material yang seharusnya ada tidak pernah ada. §60 meminta
+     * selisih fisik dicatat sebagai penyesuaian yang bernama, bukan disembunyikan.
+     *
+     * `InventoryService` menolak saldo negatif dan mengunci barisnya lebih dulu.
      */
-    private function adjustStock(int $detailId, float $delta): void
-    {
-        $db = \Config\Database::connect();
-        $row = $db->table('main_product_details')->where('id', $detailId)->get()->getRowArray();
-        if (!$row) {
-            throw new \Exception("Stok subcon (id=$detailId) tidak ditemukan");
+    private function postStockMovement(
+        int $detailId,
+        float $delta,
+        InventoryMovementType $type,
+        int $documentId,
+        ?string $documentCode = null,
+        ?int $documentItemId = null,
+        ?string $note = null,
+    ): void {
+        if ($delta == 0.0) {
+            return;
         }
-        $newQty = (float) $row['quantity'] + $delta;
-        if ($newQty < 0) {
-            $newQty = 0;
-        }
-        $db->table('main_product_details')
-            ->where('id', $detailId)
-            ->update([
-                'quantity'   => $newQty,
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
+
+        ServiceFactory::inventoryService()->postForDetail(
+            mainProductDetailId: $detailId,
+            type: $type,
+            baseQty: $delta,
+            documentType: 'delivery_material',
+            documentId: $documentId,
+            documentCode: $documentCode,
+            documentItemId: $documentItemId,
+            note: $note,
+            actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+        );
     }
 
     public function create()
@@ -635,12 +654,25 @@ class DeliveryMaterial extends BaseController
                 // Mutasi stok (base unit): gudang IRC berkurang, penjahit bertambah.
                 // Skip keduanya bila penerima = subcon main (net 0, hindari mutasi row yang sama).
                 if ($qtyReceivedBase > 0 && $penjahitSubconId !== $mainSubconId) {
+                    // §37: stok penerima bertambah sebesar QTY DITERIMA, bukan qty dikirim.
                     $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
-                    $this->adjustStock((int) $penjahitStock['id'], $qtyReceivedBase);
+                    $this->postStockMovement(
+                        detailId: (int) $penjahitStock['id'],
+                        delta: $qtyReceivedBase,
+                        type: InventoryMovementType::MATERIAL_RECEIPT,
+                        documentId: $id,
+                        documentItemId: (int) $detail['id'],
+                    );
 
                     if ($mainSubconId > 0) {
                         $ircStock = $this->getOrCreateSubconStockRow($mainProductId, $mainSubconId);
-                        $this->adjustStock((int) $ircStock['id'], -$qtyReceivedBase);
+                        $this->postStockMovement(
+                            detailId: (int) $ircStock['id'],
+                            delta: -$qtyReceivedBase,
+                            type: InventoryMovementType::MATERIAL_DELIVERY_OUT,
+                            documentId: $id,
+                            documentItemId: (int) $detail['id'],
+                        );
                     }
                 }
 

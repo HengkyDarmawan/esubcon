@@ -2,6 +2,9 @@
 
 namespace App\Controllers;
 
+use App\Enums\InventoryMovementType;
+use App\Exceptions\BusinessRuleException;
+use App\Support\ServiceFactory;
 use App\Models\CheckupModel;
 use App\Models\NgCheckupModel;
 use App\Models\EmployeeModel;
@@ -158,24 +161,42 @@ class Checkup extends BaseController
                     ]);
                 }
             }
+            // §42: pengeluaran material ke produksi adalah mutasi stok yang
+            // sesungguhnya, bukan sekadar rencana dari BOM.
+            //
+            // Bentuk lamanya menyimpan bug yang sulit terlihat:
+            //
+            //     $newQty = $detail['quantity'] - ($bomQty * $total_production);
+            //     if ($newQty >= 0) { ...update... }
+            //
+            // Ketika stok TIDAK cukup, pengurangannya dilewati sepenuhnya —
+            // produksi tetap jalan, material tetap terpakai, tetapi stok di
+            // sistem tidak bergerak sama sekali. §102 melarangnya; sekarang
+            // kekurangan stok menghentikan proses dengan pesan yang jelas.
             foreach ($boms as $value) {
-                $detail = $this->mainProductDetailModel
-                    ->where('main_product_id', $value['main_product_id'])
-                    ->where('subcon_id', $subconId)
-                    ->get()->getRowArray();
-                if ($detail) {
-                    $bomQty = $this->bomQtyToStockUnit(
-                        (float) $value['quantity'],
-                        (int) ($value['unit_id'] ?? 0) ?: null,
-                        (int) ($value['stock_unit_id'] ?? 0) ?: null,
+                $bomQty = $this->bomQtyToStockUnit(
+                    (float) $value['quantity'],
+                    (int) ($value['unit_id'] ?? 0) ?: null,
+                    (int) ($value['stock_unit_id'] ?? 0) ?: null,
+                );
+                $issueQty = $bomQty * $total_production;
+
+                if ($issueQty <= 0) {
+                    continue;
+                }
+
+                try {
+                    ServiceFactory::inventoryService()->post(
+                        subconId: (int) $subconId,
+                        mainProductId: (int) $value['main_product_id'],
+                        type: InventoryMovementType::PRODUCTION_ISSUE,
+                        baseQty: -$issueQty,
+                        documentType: 'checkup',
+                        documentId: (int) $insertId,
+                        actorId: (int) (session()->get('user_id') ?? 0) ?: null,
                     );
-                    $newQty = $detail['quantity'] - ($bomQty * $total_production);
-                    if ($newQty >= 0) {
-                        $this->mainProductDetailModel
-                            ->where('main_product_id', $value['main_product_id'])
-                            ->where('subcon_id', $subconId)
-                            ->update(null, ['quantity' => $newQty]);
-                    }
+                } catch (BusinessRuleException $e) {
+                    return redirect()->back()->withInput()->with('error', $e->getMessage());
                 }
             }
 
@@ -247,8 +268,18 @@ class Checkup extends BaseController
                 ->where('id', $data_get->product_id)
                 ->get()->getFirstRow();
             if ($productDetailRow) {
-                $product_qty = $productDetailRow->quantity + (int) $this->request->getPost('total_ok3');
-                $this->mainProductDetailModel->update($productDetailRow->id, ['quantity' => $product_qty]);
+                // §51: jumlah good dari QC final langsung menjadi persediaan FG subcon.
+                $finalGood = (int) $this->request->getPost('total_ok3');
+                if ($finalGood > 0) {
+                    ServiceFactory::inventoryService()->postForDetail(
+                        mainProductDetailId: (int) $productDetailRow->id,
+                        type: InventoryMovementType::FG_PRODUCTION,
+                        baseQty: $finalGood,
+                        documentType: 'checkup',
+                        documentId: (int) $id,
+                        actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+                    );
+                }
             }
 
             $this->ngCheckupModel->where('checkup_id', $id)->delete();
@@ -340,10 +371,22 @@ class Checkup extends BaseController
                         (int) ($value['unit_id'] ?? 0) ?: null,
                         (int) ($value['stock_unit_id'] ?? 0) ?: null,
                     );
-                    $this->mainProductDetailModel
-                        ->where('main_product_id', $value['main_product_id'])
-                        ->where('subcon_id', $data_transaction->subcon_id)
-                        ->update(null, ['quantity' => $detail['quantity'] + ($bomQty * $total_production)]);
+                    $returnQty = $bomQty * $total_production;
+
+                    if ($returnQty > 0) {
+                        // §66: checkup yang dihapus tidak menghapus mutasinya —
+                        // materialnya dikembalikan lewat mutasi lawan.
+                        ServiceFactory::inventoryService()->post(
+                            subconId: (int) $data_transaction->subcon_id,
+                            mainProductId: (int) $value['main_product_id'],
+                            type: InventoryMovementType::REVERSAL,
+                            baseQty: $returnQty,
+                            documentType: 'checkup',
+                            documentId: (int) $id,
+                            note: 'Pengembalian material karena checkup dihapus.',
+                            actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+                        );
+                    }
                 }
             }
 

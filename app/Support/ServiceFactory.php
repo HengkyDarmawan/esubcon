@@ -59,6 +59,7 @@ use App\Services\DeliveryMaterialPoGrPdfService;
 use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
+use App\Services\InventoryService;
 use App\Services\PricingService;
 use App\Services\DeliveryProductPoGrPdfService;
 use App\Services\DeliveryProductSjPdfService;
@@ -395,6 +396,16 @@ final class ServiceFactory
     public static function companyScopeService(): CompanyScopeService
     {
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
+            self::logger(),
+        ));
+    }
+
+    /**
+     * Satu-satunya tempat stok berubah (§59, §72, §123).
+     */
+    public static function inventoryService(): InventoryService
+    {
+        return self::memo(InventoryService::class, fn (): InventoryService => new InventoryService(
             self::logger(),
         ));
     }

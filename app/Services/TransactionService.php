@@ -41,9 +41,26 @@ final class TransactionService extends AbstractTransactionService
         return $allocation['available_before'];
     }
 
-    /** Master flow updates the legacy `materials` table on finish. */
-    protected function applyReceivedQuantity(int $materialId, float $quantityReceived, float $quantityNeeded): void
-    {
+    /**
+     * Alur master memperbarui tabel `materials` yang lama.
+     *
+     * BELUM masuk `inventory_movements`. Ledger (§59) menghitung stok per
+     * subcon lewat `main_product_details`, sedangkan `materials.quantity`
+     * adalah stok global tanpa pemilik — dua konsep yang berbeda, dan
+     * menggabungkannya tanpa memutuskan mana yang benar berarti mengarang
+     * aturan bisnis ketiga (§149).
+     *
+     * Dicatat di docs/audit/BRANCH_COMPARISON.md sebagai sisa port 6.
+     */
+    protected function applyReceivedQuantity(
+        int $materialId,
+        float $quantityReceived,
+        float $quantityNeeded,
+        int $transactionId,
+        ?int $materialOrderDetailId,
+    ): void {
+        unset($transactionId, $materialOrderDetailId);
+
         try {
             $material = $this->materialRepository->findByIdOrFail($materialId);
         } catch (NotFoundException) {

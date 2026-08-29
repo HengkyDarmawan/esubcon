@@ -19,9 +19,22 @@ final class MainProductDetailRepository extends BaseRepository
         return 'MainProductDetail';
     }
 
-    /** Add the received quantity to the running quantity counter. */
+    /**
+     * @deprecated Pakai `InventoryService::post()` / `postForDetail()`.
+     *
+     * Menimpa saldo stok tanpa mencatat sebabnya — persis pola yang temuan
+     * C-08 larang (§59). Sudah tidak ada pemanggilnya; dibiarkan sebentar
+     * sebagai penanda selama masa transisi (§146), dan `spark
+     * inventory:reconcile` yang akan menangkapnya bila terpakai lagi.
+     */
     public function adjustQuantity(int $mainProductDetailId, float $newQuantity): void
     {
+        log_message(
+            'warning',
+            '[Inventory] adjustQuantity() dipanggil — stok berubah di luar ledger (§59, C-08).',
+            ['main_product_detail_id' => $mainProductDetailId],
+        );
+
         $this->updateById($mainProductDetailId, ['quantity' => $newQuantity]);
     }
 

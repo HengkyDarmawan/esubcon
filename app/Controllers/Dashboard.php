@@ -493,16 +493,53 @@ class Dashboard extends BaseController
         return view('dashboards/index', $data);
     }
 
-    private function getTotalPO($dateFrom, $dateTo)
+    /**
+     * Jumlah PO pada rentang tanggal (temuan audit C-06).
+     *
+     * Sebelumnya angka ini DIKARANG:
+     *
+     *     return (int)($days * 2.5) + rand(10, 50);
+     *
+     * Nilainya berubah setiap kali halaman dimuat ulang, tidak berhubungan
+     * dengan data apa pun, dan ikut menghitung `totalDifference` yang
+     * ditampilkan sebagai selisih PO vs pengiriman. Angka yang terlihat
+     * meyakinkan tetapi tidak berdasar lebih berbahaya daripada kolom kosong.
+     *
+     * Scope perusahaan tetap dihormati (§5): subcon hanya melihat miliknya.
+     */
+    private function getTotalPO($dateFrom, $dateTo): int
     {
-        $days = (strtotime($dateTo) - strtotime($dateFrom)) / (60 * 60 * 24);
-        return (int)($days * 2.5) + rand(10, 50);
+        $builder = $this->transactionModel
+            ->where('date >=', $dateFrom)
+            ->where('date <=', $dateTo);
+
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $builder = $builder->where('subcon_id', $this->scope()->subconId());
+        }
+
+        return (int) $builder->countAllResults();
     }
 
-    private function getTotalDelivery($dateFrom, $dateTo)
+    /**
+     * Jumlah surat jalan yang sudah dikonfirmasi pada rentang tanggal (C-06).
+     *
+     * Yang dihitung adalah pengiriman yang benar-benar terjadi — surat jalan
+     * berstatus draft belum menggerakkan apa pun (§22, §24).
+     */
+    private function getTotalDelivery($dateFrom, $dateTo): int
     {
-        $days = (strtotime($dateTo) - strtotime($dateFrom)) / (60 * 60 * 24);
-        return (int)($days * 2.1) + rand(5, 40);
+        $db = \Config\Database::connect();
+        $total = 0;
+
+        foreach (['delivery_products', 'delivery_materials'] as $table) {
+            $total += (int) $db->table($table)
+                ->where('date >=', $dateFrom)
+                ->where('date <=', $dateTo)
+                ->where('status', 'confirm')
+                ->countAllResults();
+        }
+
+        return $total;
     }
 
     private function getLowStockMaterials($limit = 5)
@@ -575,10 +612,16 @@ class Dashboard extends BaseController
         $end = strtotime($dateTo);
         $interval = ($end - $start) > (7 * 24 * 60 * 60) ? 7 * 24 * 60 * 60 : 24 * 60 * 60;
 
+        // C-06: dulu kedua deret ini diisi `rand()`, sehingga grafik trennya
+        // menggambar pola yang tidak pernah terjadi. Sekarang dihitung dari
+        // data yang sama dengan angka ringkasannya.
         for ($current = $start; $current <= $end; $current += $interval) {
-            $labels[] = date($interval > 24 * 60 * 60 ? 'M d' : 'M d', $current);
-            $poData[] = rand(15, 45);
-            $deliveryData[] = rand(10, 40);
+            $bucketFrom = date('Y-m-d', $current);
+            $bucketTo   = date('Y-m-d', min($current + $interval - 86400, $end));
+
+            $labels[]       = date('M d', $current);
+            $poData[]       = $this->getTotalPO($bucketFrom, $bucketTo);
+            $deliveryData[] = $this->getTotalDelivery($bucketFrom, $bucketTo);
         }
 
         return [

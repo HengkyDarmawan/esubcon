@@ -99,7 +99,8 @@ final class MaterialOrderRepository extends BaseRepository
             mo_det.material_id as mod_material_id,
             mo_det.unit1 as mod_unit1,
             mo_det.unit2 as mod_unit2,
-            mo_det.is_manual as mod_is_manual
+            mo_det.is_manual as mod_is_manual,
+            mo_det.id as mod_id
         ';
 
         return $this->safeCall(

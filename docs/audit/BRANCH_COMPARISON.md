@@ -573,7 +573,7 @@ setengah-diperbaiki yang lebih sulit dibaca daripada keduanya.
 - **`pricelists.created_by`/`updated_by`** dikirim controller tetapi tidak ada di `$allowedFields`,
   jadi selalu terbuang. Dibiarkan agar diff port tetap kecil.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 5
 
 ```
 php spark routes                   → 292 rute
@@ -581,7 +581,7 @@ vendor/bin/phpunit --no-coverage   → OK (78 tests, 164 assertions)
 git diff --stat cd0700b            → 31 berkas, +1509/-276
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 5 |
 |---|---|
 | H-01 nomor dokumen rawan balapan | **beres** |
 | C-03 rute PDF tanpa auth | **beres** |
@@ -600,3 +600,146 @@ git diff --stat cd0700b            → 31 berkas, +1509/-276
 |---|---|---|---|
 | 6 | `inventory_movements` + `InventoryService` | C-08 | harus melengkapi `stock_reservations` milik jalur B, bukan menduplikasi; selesaikan dulu ambiguitas `mo_det.material_id` |
 | 7 | Selisih & outstanding penerimaan | C-02 | butuh #6 |
+
+### Port 6 — Buku Besar Persediaan (C-08) · selesai sebagian
+
+Stok hidup HANYA sebagai satu angka yang dapat ditimpa, `main_product_details.quantity`, dan diubah
+dari sepuluh tempat berbeda. Tidak ada satu pun cara menjawab pertanyaan paling dasar: *kenapa
+stoknya segini?*
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-160000_CreateInventoryMovements.php` | baru |
+| `app/Database/Migrations/2026-08-29-170000_AddDeliveryAndReversalMovementTypes.php` | baru |
+| `app/Enums/InventoryMovementType.php` | baru — 12 jenis mutasi |
+| `app/Services/InventoryService.php` | baru |
+| `app/Commands/InventoryReconcile.php` | baru — `spark inventory:reconcile` |
+| `app/Controllers/Checkup.php` | 3 mutasi langsung → ledger |
+| `app/Controllers/DeliveryMaterial.php`, `DeliveryProduct.php` | 8 mutasi langsung → ledger |
+| `app/Services/TransactionMaterialService.php` | penerimaan material → ledger |
+| `app/Services/AbstractTransactionService.php`, `TransactionService.php` | rujukan dokumen ikut dioper |
+| `app/Repositories/MainProductDetailRepository.php` | `adjustQuantity()` ditandai deprecated + memperingatkan |
+| `app/Controllers/Dashboard.php` | C-06 — `rand()` diganti query nyata |
+| `tests/database/InventoryServiceTest.php` | baru — 12 test |
+
+#### Ledger sebagai sumber kebenaran, saldo sebagai proyeksi
+
+`inventory_movements` bersifat **append-only** — sengaja tanpa `updated_at`. Koreksi dilakukan
+dengan mutasi lawan (`REVERSAL`), bukan dengan menyunting sejarah (§66, §73).
+`main_product_details.quantity` tetap ada sebagai proyeksi/cache (§123), sehingga seluruh layar dan
+laporan yang membacanya hari ini tidak perlu berubah sekaligus (§146). Keduanya ditulis dalam satu
+transaksi, dengan baris saldo dikunci `FOR UPDATE` lebih dulu (§72).
+
+Saldo yang ada **tidak di-reset** (§88). Setiap baris stok tak-nol mendapat satu mutasi
+`OPENING_BALANCE`, sehingga sejak menit pertama berlaku `SUM(base_qty) = quantity` — terbukti oleh
+`spark inventory:reconcile`. Riwayat sebelum titik itu memang tidak dapat direkonstruksi, dan §103
+melarang berpura-pura sebaliknya.
+
+Kuantitas disimpan **bertanda** (positif menambah, negatif mengurangi), bukan sebagai kolom
+masuk/keluar terpisah — supaya penjumlahannya tidak dapat salah arah. Penjaga arah menolak
+`MATERIAL_RECEIPT` bernilai negatif dan sejenisnya, karena tanda yang tertukar menggerakkan stok ke
+arah yang salah tanpa ada yang menyadarinya.
+
+#### Tiga bug yang ditemukan saat memindahkan jalurnya
+
+**1. Kekurangan stok dijepit menjadi nol.** `DeliveryProduct::adjustStock()`:
+
+```php
+$newQty = max((float) $row['quantity'] + $delta, 0);
+```
+
+Selisihnya menguap: angka di layar terlihat wajar padahal barang yang seharusnya ada tidak pernah
+ada. §60 meminta selisih fisik dicatat sebagai penyesuaian yang bernama.
+
+**2. Pengeluaran material dilewati diam-diam ketika stok kurang.** `Checkup::create()`:
+
+```php
+$newQty = $detail['quantity'] - ($bomQty * $total_production);
+if ($newQty >= 0) { ...update... }
+```
+
+Ketika stok tidak cukup, pengurangannya **dilewati sepenuhnya** — produksi tetap jalan, material
+tetap terpakai, tetapi stok di sistem tidak bergerak sama sekali. Lebih buruk daripada penjepitan
+nomor 1, karena tidak menyisakan bekas apa pun.
+
+**3. Baca-ubah-tulis tanpa kunci di seluruh sepuluh titik.** Dua permintaan bersamaan membaca saldo
+yang sama lalu keduanya menulis; mutasi yang kalah hilang tanpa bekas (§72).
+
+Ketiganya kini ditutup oleh satu pintu masuk yang mengunci, memvalidasi, dan mencatat.
+
+#### C-06 — angka dashboard yang dikarang
+
+```php
+private function getTotalPO($dateFrom, $dateTo)
+{
+    $days = (strtotime($dateTo) - strtotime($dateFrom)) / (60 * 60 * 24);
+    return (int)($days * 2.5) + rand(10, 50);
+}
+```
+
+Nilainya berubah setiap halaman dimuat ulang, tidak berhubungan dengan data apa pun, dan ikut
+menghitung `totalDifference` yang ditampilkan sebagai selisih PO vs pengiriman. Grafik trennya juga
+diisi `rand()`, sehingga menggambar pola yang tidak pernah terjadi.
+
+Kini dihitung dari `transactions` dan surat jalan berstatus `confirm` — dengan scope perusahaan
+tetap dihormati (§5). Angka yang terlihat meyakinkan tetapi tidak berdasar lebih berbahaya daripada
+kolom kosong.
+
+#### Yang BELUM dipindahkan — dan kenapa
+
+**`ReturModel::confirm()` sengaja tidak disentuh.** Jalur itu memuat dua kekeliruan yang perlu
+keputusan pemilik proyek lebih dulu, dan menebaknya berarti mengarang aturan bisnis ketiga (§149):
+
+1. **Tabel yang dituju keliru.** Barisnya dicari lewat
+   `where('main_product_details.id', $detail['product_id'])`, tetapi ditulis dengan
+   `$mainProductModel->update($detail['product_id'], ...)` — yaitu ke `main_products`, memakai id
+   milik `main_product_details`. Baris yang ter-update adalah baris lain yang kebetulan ber-id sama.
+2. **Insert ke kolom yang tidak ada.** Cabang `else`-nya menyisipkan `subcon_id` dan `is_active` ke
+   `main_products`, padahal tabel itu tidak punya kedua kolom tersebut — hasilnya baris master
+   produk tanpa pemilik, berkuantitas negatif.
+
+Selama belum dipindahkan, setiap retur akan membuat proyeksi berbeda dari ledger. Itu **terlihat**,
+bukan diam-diam: `spark inventory:reconcile` akan melaporkannya. Itu justru gunanya.
+
+**`TransactionService::applyReceivedQuantity()`** memperbarui `materials.quantity` — stok global
+tanpa pemilik, konsep yang berbeda dari stok per subcon di ledger. Menggabungkan keduanya tanpa
+memutuskan mana yang benar juga termasuk mengarang aturan ketiga.
+
+**Konsep Reserved (§22)** belum disambungkan. Jalur B sudah punya `stock_reservations` dengan
+struktur yang benar; ledger ini melengkapinya di sisi On Hand, bukan menggantikannya. Menyatukan
+`Available = On Hand - Reserved` adalah langkah tersendiri.
+
+**Ambiguitas `mo_det.material_id`** (jalur BOM menulis `materials.id`, `addOthersMaterial()` menulis
+`main_product_details.id`) masih ada dan perlu diselesaikan sebelum ledger dapat mencakup seluruh
+jalur material.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (90 tests, 194 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01 nomor dokumen rawan balapan | **beres** |
+| C-03 rute PDF tanpa auth | **beres** |
+| C-04 isolasi antar-subcon | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** — menunggu satuan diisi pada 12 pricelist |
+| §67/§91/§143 PDF menghitung ulang dari master | **beres** (PO Material) |
+| §13 uang bertipe INTEGER | **beres** pada `material_order_details` |
+| **C-06 angka dashboard dikarang `rand()`** | **beres** |
+| **C-08 stok tanpa ledger** | **sebagian** — 12 dari 14 jalur; retur & `materials` tersisa |
+| §60 kekurangan stok dijepit/dilewati | **beres** (dua temuan baru) |
+| §13 float pada jalur konversi lama | masih terbuka |
+| C-02 selisih & outstanding penerimaan | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
+| 7 | Selisih & outstanding penerimaan | C-02 | ledger sudah siap menopangnya |
+| 8 | `Available = On Hand - Reserved` | §22 | menyambungkan ledger dengan `stock_reservations` milik jalur B |
