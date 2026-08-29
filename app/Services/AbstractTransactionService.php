@@ -499,6 +499,47 @@ abstract class AbstractTransactionService extends BaseService
 
         if ($rows !== []) {
             $this->detailRepository->insertBatch($rows);
+            $this->snapshotBomRequirements($transactionId);
+        }
+    }
+
+    /**
+     * Bekukan angka BOM pada baris schedule yang baru dibuat (§16, §68, §90).
+     *
+     * `fix_main_bom_id` menyematkan BOM mana yang dipakai, tetapi yang
+     * menentukan hasil perhitungan adalah ANGKA komponennya. Tanpa snapshot,
+     * menyunting satu komponen akan mengubah kebutuhan material schedule yang
+     * sudah berjalan.
+     *
+     * Dipanggil SETELAH `insertBatch()` karena batch tidak mengembalikan id per
+     * baris; barisnya dibaca kembali dari database. `snapshot()` sendiri
+     * idempotent, sehingga pemanggilan ulang tidak menggandakan maupun menimpa —
+     * yang pertama tercatat itulah yang berlaku.
+     *
+     * Kegagalan di sini TIDAK menggagalkan pembuatan schedule: snapshot adalah
+     * jaring pengaman, dan kehilangannya lebih baik daripada menggagalkan
+     * import yang datanya sudah benar. Kegagalannya dicatat agar terlihat, dan
+     * `BomRevisionService::driftFor()` tetap dapat menemukannya.
+     */
+    private function snapshotBomRequirements(int $transactionId): void
+    {
+        try {
+            $rows = \Config\Database::connect()->table('transaction_details')
+                ->select('id, fix_main_bom_id')
+                ->where('transaction_id', $transactionId)
+                ->where('fix_main_bom_id IS NOT NULL', null, false)
+                ->get()->getResultArray();
+
+            $service = \App\Support\ServiceFactory::bomRevisionService();
+
+            foreach ($rows as $row) {
+                $service->snapshot((int) $row['id'], (int) $row['fix_main_bom_id']);
+            }
+        } catch (\Throwable $e) {
+            log_message(
+                'error',
+                '[BOM] Gagal membekukan kebutuhan BOM untuk transaksi ' . $transactionId . ': ' . $e->getMessage(),
+            );
         }
     }
 

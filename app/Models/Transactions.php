@@ -161,7 +161,14 @@ class Transactions extends Model
                         bom_units.name as bom_unit_name,
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, $bomPriceSubquery, 0) as grand_total_price_per_pcs,
-                        COALESCE(main_bom_details.quantity, 0) AS material_quantity,
+                        -- §16, §68: kebutuhan per FG diambil dari SNAPSHOT yang
+                        -- dibekukan saat schedule dibuat, bukan dari master yang
+                        -- masih dapat disunting. Tanpa ini, mengubah satu komponen
+                        -- BOM akan mengubah kebutuhan schedule yang sudah berjalan.
+                        --
+                        -- COALESCE ke master menjaga baris yang belum bersnapshot;
+                        -- pada baris itu keduanya memang sama.
+                        COALESCE(tdbs.quantity, main_bom_details.quantity, 0) AS material_quantity,
                         $bomPriceCodeSubquery as pricelists_code,
                         main_product_details.quantity as materials_quantity,
                         material_transactions.price2,
@@ -183,6 +190,12 @@ class Transactions extends Model
                     ->join('unit_conversions uc2', 'uc2.unit_id2 = main_bom_details.unit_id and uc2.unit_id = main_products.unit_id', 'left')
                     ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id','left')
                     ->join('main_products mp2', 'mp2.id = mpd2.main_product_id','left')
+                    ->join(
+                        'transaction_detail_bom_snapshots tdbs',
+                        'tdbs.transaction_detail_id = ' . (int) ($value['id'] ?? 0)
+                        . ' AND tdbs.main_product_id = main_bom_details.main_product_id',
+                        'left',
+                    )
                     ->where('main_boms.id', (int) ($value['fix_main_bom_id'] ?? 0))
                     ->where('main_bom_details.status', '1')
                     ->orderBy('main_bom_details.id', 'ASC')
@@ -282,7 +295,14 @@ class Transactions extends Model
                         bom_units.name as bom_unit_name,
                         COALESCE(material_transactions.quantity, main_product_details.quantity, 0) as material_quantity_real,
                         COALESCE(material_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
-                        COALESCE(main_bom_details.quantity, 0) AS material_quantity,
+                        -- §16, §68: kebutuhan per FG diambil dari SNAPSHOT yang
+                        -- dibekukan saat schedule dibuat, bukan dari master yang
+                        -- masih dapat disunting. Tanpa ini, mengubah satu komponen
+                        -- BOM akan mengubah kebutuhan schedule yang sudah berjalan.
+                        --
+                        -- COALESCE ke master menjaga baris yang belum bersnapshot;
+                        -- pada baris itu keduanya memang sama.
+                        COALESCE(tdbs.quantity, main_bom_details.quantity, 0) AS material_quantity,
                         main_pricelists.number as pricelists_code,
                         COALESCE(material_order_details.quantity_ordered, 0) as materials_quantity,
                         COALESCE(material_order_details.quantity_ordered, 0) as quantity_ordered,
@@ -315,6 +335,12 @@ class Transactions extends Model
                     // ->join('products', 'products.id = main_boms.main_product_id', 'left')
                     ->join('main_product_details mpd2', 'mpd2.id = main_boms.main_product_id','left')
                     ->join('main_products mp2', 'mp2.id = mpd2.main_product_id','left')
+                    ->join(
+                        'transaction_detail_bom_snapshots tdbs',
+                        'tdbs.transaction_detail_id = ' . (int) ($value['id'] ?? 0)
+                        . ' AND tdbs.main_product_id = main_bom_details.main_product_id',
+                        'left',
+                    )
                     ->where('main_boms.id', (int) ($value['fix_main_bom_id'] ?? 0))
                     ->where('main_bom_details.status', '1')
                     ->orderBy('main_bom_details.id', 'ASC')

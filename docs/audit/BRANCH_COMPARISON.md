@@ -2260,7 +2260,7 @@ fase yang ada (§146).
 - **Layar daftar schedule belum menampilkan lencananya** — baru layar detail dan `spark
   schedule:status`.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 19
 
 ```
 php spark routes                   → 298 rute
@@ -2269,7 +2269,7 @@ php spark inventory:reconcile      → tidak ada selisih
 php spark schedule:status          → 5 schedule, penurunannya masuk akal
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 19 |
 |---|---|
 | H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -2293,5 +2293,106 @@ php spark schedule:status          → 5 schedule, penurunannya masuk akal
 | 20 | Sambungkan snapshot BOM ke import & perhitungan | sisa §16 | menyentuh jalur produksi |
 | 21 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
 | 22 | Hash & immutability PDF | §67 | belum tersentuh |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 20 — Menyambungkan Snapshot BOM ke Jalur Produksi (sisa §16, §68) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/AbstractTransactionService.php` | + `snapshotBomRequirements()`, dipanggil setelah schedule dibuat |
+| `app/Models/Transactions.php` | kebutuhan dibaca dari snapshot (2 query) |
+| `tests/database/BomSnapshotWiringTest.php` | baru — 3 test |
+
+Tanpa migration: seluruh strukturnya sudah dibangun port 18.
+
+#### Snapshot yang tidak tersambung tidak berarti apa-apa
+
+Port 18 membangun `transaction_detail_bom_snapshots` dan membuktikan bahwa `snapshotOf()` kebal
+terhadap perubahan master. Tetapi selama **perhitungan kebutuhan masih membaca master**, kekebalan
+itu tidak berarti apa pun bagi pengguna — angka yang dipakai sistem tetap ikut berubah.
+
+Port ini menutup dua sambungan yang tersisa:
+
+**1. Snapshot dibekukan saat schedule dibuat.** Dipanggil setelah `insertBatch()`, karena batch
+tidak mengembalikan id per baris; barisnya dibaca kembali dari database. `snapshot()` sendiri
+idempotent, jadi pemanggilan ulang tidak menggandakan maupun menimpa.
+
+**2. Kebutuhan dibaca dari snapshot.**
+
+```sql
+COALESCE(main_bom_details.quantity, 0)
+→ COALESCE(tdbs.quantity, main_bom_details.quantity, 0)
+```
+
+#### Satu angka, bukan seluruh query
+
+Query kebutuhan itu memuat banyak hal sekaligus — satuan, konversi, harga, kode produk. Memindahkan
+seluruh sumbernya ke snapshot berarti snapshot harus membawa semuanya, dan itu perubahan besar pada
+jalur yang sedang dipakai produksi.
+
+Yang diganti karena itu **satu angka**: `material_quantity`, yaitu kebutuhan per FG — satu-satunya
+nilai yang menentukan hasil perhitungan, dan satu-satunya yang berisiko berubah retroaktif. Sisanya
+tetap dari master, di mana perubahan memang seharusnya berlaku.
+
+`COALESCE` menjaga baris yang belum bersnapshot: pada baris itu master yang dipakai, bukan nol
+(§146). Ada test tersendiri untuk itu — tanpa penjagaan ini, schedule yang belum sempat di-backfill
+akan kehilangan kebutuhannya sama sekali.
+
+#### Kegagalan snapshot tidak menggagalkan import
+
+Snapshot adalah jaring pengaman. Kehilangannya lebih baik daripada menggagalkan import yang datanya
+sudah benar, jadi kegagalannya dicatat ke log — dan `driftFor()` dari port 18 tetap dapat
+menemukannya.
+
+#### Yang diuji adalah sambungannya
+
+`BomSnapshotWiringTest` sengaja memanggil `findWithDetailsOrFail()` — bukan service BOM — karena
+yang sedang diuji adalah query yang **benar-benar dipakai** alur perhitungan. Tiga hal dikunci:
+
+| Test | Yang dijaga |
+|---|---|
+| master diubah setelah snapshot | kebutuhan **tidak** ikut berubah (§68) |
+| belum bersnapshot | master yang dipakai, bukan nol (§146) |
+| snapshot schedule lain | tidak bocor ke schedule ini |
+
+#### Satu asumsi keliru
+
+Fixture pertama mengisi `main_boms.main_product_id` dengan id **baris stok**, padahal kolom itu
+menunjuk `main_products`. Ketahuan dari pelanggaran foreign key, bukan dari pembacaan kode.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 298 rute
+vendor/bin/phpunit --no-coverage   → OK (253 tests, 538 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+php spark schedule:status          → 5 schedule, penurunannya masuk akal
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| §42–§44, §117 issue/return & konsumsi | **beres** |
+| §56–§58, §120, §121 accept/reject & pemenuhan | **beres** |
+| **§15/§16/§68 versi BOM & snapshot** | **beres** — tersambung ujung ke ujung |
+| §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
+| §45 alur QC per subcon | **sebagian** |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 21 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
+| 22 | Hash & immutability PDF | §67 | belum tersentuh sama sekali |
+| 23 | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
