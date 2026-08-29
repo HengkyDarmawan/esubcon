@@ -106,6 +106,30 @@ $routes->group('fg-rejections', ['filter' => 'auth'], function ($routes) {
     ]);
 });
 
+// §42/§43/§117: pengeluaran dan pengembalian material. Port 14 membangun
+// service-nya; sampai layar ini ada, satu-satunya pemanggilnya adalah pemotongan
+// otomatis dari BOM — sehingga konsumsi tercatat sebagai rencana, bukan kejadian.
+$routes->group('material-issues', ['filter' => 'auth'], function ($routes) {
+    $routes->get('', 'MaterialIssue::index', [
+        'as' => 'material_issues.index', 'filter' => 'permission:material_issues.view',
+    ]);
+    $routes->get('create', 'MaterialIssue::create', [
+        'as' => 'material_issues.create', 'filter' => 'permission:material_issues.create',
+    ]);
+    $routes->post('store', 'MaterialIssue::store', [
+        'as' => 'material_issues.store', 'filter' => 'permission:material_issues.create',
+    ]);
+    $routes->get('(:num)', 'MaterialIssue::view/$1', [
+        'as' => 'material_issues.view', 'filter' => 'permission:material_issues.view',
+    ]);
+    $routes->post('(:num)/confirm', 'MaterialIssue::confirm/$1', [
+        'as' => 'material_issues.confirm', 'filter' => 'permission:material_issues.create',
+    ]);
+    $routes->post('(:num)/return', 'MaterialIssue::storeReturn/$1', [
+        'as' => 'material_issues.return', 'filter' => 'permission:material_issues.create',
+    ]);
+});
+
 // §45: alur QC per subcon. Sampai layar ini ada, alur hanya lahir dari seeder —
 // mengubahnya berarti menyunting database dengan tangan.
 $routes->group('quality-workflow', ['filter' => 'auth'], function ($routes) {

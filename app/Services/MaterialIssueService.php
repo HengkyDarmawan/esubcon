@@ -70,7 +70,12 @@ final class MaterialIssueService
             ->join('main_products mp', 'mp.id = bd.main_product_id', 'left')
             ->join('main_product_details mpd', 'mpd.main_product_id = bd.main_product_id AND mpd.subcon_id = ' . $subconId, 'left')
             ->join('units u', 'u.id = mp.unit_id', 'left')
-            ->where('bd.main_bom_id IN (SELECT id FROM main_boms WHERE main_product_id = ' . $mainProductId . ' AND status = 1)', null, false)
+            // `main_boms.status` bertipe VARCHAR, bukan integer. Membandingkannya
+            // dengan angka membuat Postgres menolak seluruh query — "operator
+            // tidak ada: character varying = integer" — sehingga usulan BOM
+            // TIDAK PERNAH dapat dimuat. Tidak ketahuan selama ini karena
+            // method ini belum punya satu pun pemanggil.
+            ->where("bd.main_bom_id IN (SELECT id FROM main_boms WHERE main_product_id = {$mainProductId} AND status = '1')", null, false)
             ->get()->getResultArray();
 
         $qty = $this->num($productionQty);
@@ -118,6 +123,7 @@ final class MaterialIssueService
         ?int $transactionId = null,
         ?string $note = null,
         ?int $actorId = null,
+        bool $isAuto = false,
     ): int {
         if ($items === []) {
             throw BusinessRuleException::ruleViolation(
@@ -159,6 +165,13 @@ final class MaterialIssueService
                 'transaction_id' => $transactionId,
                 'issue_date'     => date('Y-m-d'),
                 'note'           => $note,
+                'is_auto'        => $isAuto,
+
+                // §117: dokumen yang dicatat operator sudah merupakan
+                // pernyataannya sendiri, jadi ia terkonfirmasi saat itu juga.
+                // Yang terbit otomatis dari BOM belum diperiksa siapa pun.
+                'confirmed_by'   => $isAuto ? null : $actorId,
+                'confirmed_at'   => $isAuto ? null : $now,
                 'created_by'     => $actorId,
                 'created_at'     => $now,
                 'updated_at'     => $now,
@@ -208,6 +221,78 @@ final class MaterialIssueService
         $this->linkAndAudit($issueId, $code, DocumentType::MATERIAL_ISSUE, $checkupId, $transactionId, $actorId, count($items));
 
         return $issueId;
+    }
+
+    /**
+     * Operator menyatakan jumlah yang tercatat memang yang keluar (§42, §117).
+     *
+     * Dokumen yang terbit otomatis dari BOM memuat angka RENCANA. Angka itu
+     * belum tentu salah — tetapi ia belum diperiksa siapa pun, dan dari datanya
+     * sendiri tidak ada cara membedakan "kebetulan sama dengan BOM" dari "belum
+     * ada yang melihatnya".
+     *
+     * Konfirmasi TIDAK mengubah angkanya. §43 melarang menyunting kuantitas
+     * pengeluaran: bila yang keluar ternyata berbeda, koreksinya berupa dokumen
+     * tersendiri — pengembalian untuk kelebihan, pengeluaran baru untuk
+     * kekurangan. Menyuntingnya akan menghapus fakta bahwa material itu sempat
+     * keluar sebanyak itu.
+     *
+     * @throws BusinessRuleException
+     */
+    public function confirmIssue(int $issueId, ?string $note = null, ?int $actorId = null): void
+    {
+        $issue = $this->findIssueOrFail($issueId);
+
+        if ($issue['confirmed_at'] !== null) {
+            throw BusinessRuleException::ruleViolation(
+                rule: 'Pengeluaran ini sudah dikonfirmasi. Bila jumlahnya ternyata berbeda, '
+                    . 'catat pengembalian untuk kelebihannya atau pengeluaran baru untuk '
+                    . 'kekurangannya — angkanya tidak disunting (§43).',
+                context: ['material_issue_id' => $issueId],
+            );
+        }
+
+        $this->db->table('material_issues')->where('id', $issueId)->update([
+            'confirmed_by' => $actorId,
+            'confirmed_at' => date('Y-m-d H:i:s'),
+            'note'         => $note ?? $issue['note'],
+            'updated_at'   => date('Y-m-d H:i:s'),
+        ]);
+
+        ServiceFactory::auditService()->record(
+            action: 'MATERIAL_ISSUE_CONFIRMED',
+            entityType: DocumentType::MATERIAL_ISSUE->value,
+            entityId: $issueId,
+            before: ['confirmed_at' => null],
+            after: ['confirmed_at' => date('Y-m-d H:i:s')],
+            reason: $note,
+            documentCode: (string) $issue['code'],
+            userId: $actorId,
+        );
+    }
+
+    /**
+     * Pengeluaran yang belum dikonfirmasi operator (§117).
+     *
+     * Tanpa daftar ini, dokumen otomatis akan mengendap tanpa pernah diperiksa —
+     * dan angkanya akan terbaca sebagai kejadian, padahal ia rencana.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function awaitingConfirmation(?int $subconId = null): array
+    {
+        $builder = $this->db->table('material_issues mi')
+            ->select('mi.id, mi.code, mi.issue_date, mi.checkup_id, mi.subcon_id,
+                      s.name AS subcon_name, t.code AS transaction_code')
+            ->join('subcons s', 's.id = mi.subcon_id', 'left')
+            ->join('transactions t', 't.id = mi.transaction_id', 'left')
+            ->where('mi.confirmed_at', null);
+
+        if ($subconId !== null) {
+            $builder = $builder->where('mi.subcon_id', $subconId);
+        }
+
+        return $builder->orderBy('mi.id', 'ASC')->get()->getResultArray();
     }
 
     /**

@@ -271,6 +271,11 @@ class Checkup extends BaseController
                         transactionId: $transactionId ?: null,
                         note: 'Dibuat otomatis dari BOM saat produksi dicatat.',
                         actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+
+                        // §117: angkanya masih RENCANA. Ia menunggu operator
+                        // menyatakan bahwa itu memang yang keluar — dan sampai
+                        // itu terjadi, layar pengeluaran menagihnya.
+                        isAuto: true,
                     );
                 } catch (BusinessRuleException $e) {
                     return redirect()->back()->withInput()->with('error', $e->getMessage());
