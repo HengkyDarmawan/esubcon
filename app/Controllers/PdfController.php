@@ -30,6 +30,70 @@ class PdfController extends BaseController
         $this->returModel = new ReturModel();
     }
 
+    /**
+     * Subcon pemilik sebuah schedule.
+     *
+     * Seluruh dokumen PDF di controller ini bermuara pada satu schedule, baik
+     * langsung (PO FG, PO Material, SJ MO) maupun lewat pengiriman/retur.
+     */
+    private function subconOfTransaction(int|string|null $transactionId): ?int
+    {
+        if ($transactionId === null || $transactionId === '') {
+            return null;
+        }
+
+        $row = db_connect()->table('transactions')
+            ->select('subcon_id')
+            ->where('id', $transactionId)
+            ->get()
+            ->getFirstRow('array');
+
+        return isset($row['subcon_id']) ? (int) $row['subcon_id'] : null;
+    }
+
+    /** Subcon pemilik sebuah pengiriman, lewat schedule induknya. */
+    private function subconOfDelivery(int|string $deliveryId): ?int
+    {
+        foreach (['delivery_products', 'delivery_materials'] as $table) {
+            $row = db_connect()->table($table)
+                ->select('transaction_id')
+                ->where('id', $deliveryId)
+                ->get()
+                ->getFirstRow('array');
+
+            if ($row !== null) {
+                return $this->subconOfTransaction($row['transaction_id'] ?? null);
+            }
+        }
+
+        return null;
+    }
+
+    /** Subcon pemilik sebuah retur, lewat schedule induknya. */
+    private function subconOfRetur(int|string $returId): ?int
+    {
+        $row = db_connect()->table('returs')
+            ->select('transaction_id')
+            ->where('id', $returId)
+            ->get()
+            ->getFirstRow('array');
+
+        return $this->subconOfTransaction($row['transaction_id'] ?? null);
+    }
+
+    /**
+     * Tolak permintaan dokumen milik subcon lain (§5, §109).
+     *
+     * Rute PDF sudah dijaga filter `auth`, tetapi itu hanya memastikan
+     * pengguna sudah login. Tanpa pemeriksaan ini, pengguna subcon mana pun
+     * masih dapat mengunduh dokumen subcon lain hanya dengan menebak ID —
+     * termasuk harga dan kuantitasnya.
+     */
+    private function denyUnlessOwnsDocument(?int $subconId): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        return $this->denyUnlessSubcon($subconId, 'dashboard.transactions');
+    }
+
     public function getNumber($id, $column){
         $result = [
             'no'   => '-',
@@ -237,6 +301,10 @@ class PdfController extends BaseController
 
     public function poFg($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+            return $denied;
+        }
+
         $service = \App\Support\ServiceFactory::poFgPdfService();
         $path    = $service->saveToFile((int) $id);
         return $this->response
@@ -247,6 +315,10 @@ class PdfController extends BaseController
 
     public function poMaterial($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+            return $denied;
+        }
+
         $service = \App\Support\ServiceFactory::poMaterialPdfService();
         $path    = $service->saveToFile((int) $id);
         return $this->response
@@ -257,6 +329,10 @@ class PdfController extends BaseController
 
     public function download_sj_mo($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+            return $denied;
+        }
+
         $service = \App\Support\ServiceFactory::sjMoPdfService();
         $path    = $service->saveToFile((int) $id);
         return $this->response
@@ -267,6 +343,10 @@ class PdfController extends BaseController
 
     public function poGr($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+            return $denied;
+        }
+
         $transaction = $this->transactionModel->getWithDetails($id);
         $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
         $transaction_no = $this->getNumber($id,'created_at');
@@ -294,6 +374,10 @@ class PdfController extends BaseController
 
     public function deliverySj($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfDelivery($id))) {
+            return $denied;
+        }
+
         $isProduct = $this->deliveryProductModel->getWithDetails($id) !== null;
         if ($isProduct) {
             $path = \App\Support\ServiceFactory::deliveryProductSjPdfService()->saveToFile((int) $id);
@@ -308,6 +392,10 @@ class PdfController extends BaseController
 
     public function deliveryPoGr($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfDelivery($id))) {
+            return $denied;
+        }
+
         $isProduct = $this->deliveryProductModel->getWithDetails($id) !== null;
         if ($isProduct) {
             $path = \App\Support\ServiceFactory::deliveryProductPoGrPdfService()->saveToFile((int) $id);
@@ -322,6 +410,10 @@ class PdfController extends BaseController
     
     public function returSj($type, $id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfRetur($id))) {
+            return $denied;
+        }
+
         switch ($type) {
             case 'transaction':
                 $retur = $this->returModel->getWithDetails($id);
@@ -418,6 +510,10 @@ class PdfController extends BaseController
 
     public function returPoGr($id)
     {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfRetur($id))) {
+            return $denied;
+        }
+
         $retur = $this->returModel->getWithDetails($id);
         
         if (!$retur) {

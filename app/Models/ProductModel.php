@@ -21,7 +21,11 @@ class ProductModel extends Model
         'is_active',
         'quantity',
         'qty_temporary',
-        'service_id'
+        'service_id',
+
+        // Satuan dasar & tampilan (§10, §11).
+        'base_unit_id',
+        'display_unit_id',
     ];
 
     protected bool $allowEmptyInserts = false;

@@ -17,6 +17,8 @@ class MainPricelistDetailModel extends Model
         'main_product_id',
         'compound_price',
         'berat_bahan',
+        'berat_unit_id',
+        'pricing_unit_id',
         'harga_material',
         'harga_proses',
         'harga_check',

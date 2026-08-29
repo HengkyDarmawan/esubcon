@@ -34,6 +34,16 @@ class MaterialOrderDetailModel extends Model
         'fg_ordered_qty',
         'bom_per_fg',
         'unit_stock',
+
+        // Snapshot komersial (§14, §82) — diisi PricingService.
+        'transaction_unit_id',
+        'base_qty',
+        'base_unit_id',
+        'conversion_factor_snapshot',
+        'pricing_qty',
+        'pricing_unit_id',
+        'unit_price_snapshot',
+        'priced_on',
     ];
     
     protected $useTimestamps = true;
@@ -48,17 +58,28 @@ class MaterialOrderDetailModel extends Model
     protected $cleanValidationRules = true;
     
     protected $allowCallbacks = true;
-    protected $beforeInsert = ['calculateTotal'];
-    protected $beforeUpdate = ['calculateTotal'];
-    
-    protected function calculateTotal(array $data)
-    {
-        if (isset($data['data']['quantity_ordered']) && isset($data['data']['unit_price'])) {
-            $data['data']['total_price'] = $data['data']['quantity_ordered'] * $data['data']['unit_price'];
-        }
-        
-        return $data;
-    }
+
+    /**
+     * Callback `calculateTotal` DIHAPUS (temuan audit C-01).
+     *
+     * Isinya dulu:
+     *
+     *     $data['data']['total_price'] = $data['data']['quantity_ordered']
+     *                                  * $data['data']['unit_price'];
+     *
+     * `quantity_ordered` berada dalam satuan TRANSAKSI (`unit1`), sedangkan
+     * `unit_price` dalam satuan HARGA. Mengalikan keduanya langsung membuat
+     * pesanan 500 GRAM dengan harga Rp20.000/KG bernilai Rp10.000.000, bukan
+     * Rp10.000 (§130) — dan angka itu dipakai untuk settlement (§27).
+     *
+     * Nilai komersial kini dihitung eksplisit oleh PricingService lalu
+     * diserahkan ke model sebagai data biasa. Perhitungan uang tidak boleh
+     * menjadi efek samping tersembunyi di dalam model (§83).
+     *
+     * @see \App\Services\PricingService::quote()
+     */
+    protected $beforeInsert = [];
+    protected $beforeUpdate = [];
     
     public function getDetailsByOrderId($orderId)
     {

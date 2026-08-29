@@ -269,7 +269,7 @@ class Dashboard extends BaseController
             $production = $this->checkupModel
                 ->select("count(total_production) as total_sum")
                 ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where("transactions.subcon_id", session()->get('subcon_id'))
+                ->where("transactions.subcon_id", $this->scope()->subconId())
                 ->where("EXTRACT(DAY FROM checkups.created_at) = $value", null, false)
                 ->where("EXTRACT(MONTH FROM checkups.created_at) = $month_filter", null, false)
                 ->where("EXTRACT(YEAR FROM checkups.created_at) = $year_filter", null, false)
@@ -278,7 +278,7 @@ class Dashboard extends BaseController
             $delivery = $this->deliveryProductModel
                 ->select("count(delivery_products.id) as total_sum")
                 ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-                ->where("transactions.subcon_id", session()->get('subcon_id'))
+                ->where("transactions.subcon_id", $this->scope()->subconId())
                 ->where("status", 'pending')
                 ->where("EXTRACT(DAY FROM delivery_products.created_at) = $value", null, false)
                 ->where("EXTRACT(MONTH FROM delivery_products.created_at) = $month_filter", null, false)
@@ -401,13 +401,13 @@ class Dashboard extends BaseController
             ->countAllResults();
         $total_production = $this->checkupModel
             ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-            ->where('transactions.subcon_id', session()->get('subcon_id'))
+            ->where('transactions.subcon_id', $this->scope()->subconId())
             ->where('checkups.created_at >=', $dateFrom)
             ->where('checkups.created_at <=', $dateTo)
             ->countAllResults();
         $total_delivery = $this->deliveryProductModel
             ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-            ->where('transactions.subcon_id', session()->get('subcon_id'))
+            ->where('transactions.subcon_id', $this->scope()->subconId())
             ->where('delivery_products.created_at >=', $dateFrom)
             ->where('delivery_products.created_at <=', $dateTo)
             ->countAllResults();
@@ -419,7 +419,7 @@ class Dashboard extends BaseController
                 SUM(delivery_product_details.qty) as quantity_delivery
             ")
             ->join('delivery_product_details', 'products.id = delivery_product_details.product_id', 'left')
-            ->where('products.subcon_id', session()->get('subcon_id'))
+            ->where('products.subcon_id', $this->scope()->subconId())
             ->groupBy('products.id')
             ->get()
             ->getResultArray();
@@ -447,7 +447,7 @@ class Dashboard extends BaseController
                 units.name as unit_name
             ")
             ->join('units', 'products.unit_id = units.id', 'left')
-            ->where('products.subcon_id', session()->get('subcon_id'))
+            ->where('products.subcon_id', $this->scope()->subconId())
             // ->where("EXTRACT(MONTH FROM products.created_at) = $month_filter", null, false)
             // ->where("EXTRACT(YEAR FROM products.created_at) = $year_filter", null, false)
             ->get()
@@ -782,7 +782,7 @@ class Dashboard extends BaseController
             $transaction_details = $transaction_details->where('subcons.id',$subconId);
         }
 
-        if (session()->get('role') == 'penjahit') {
+        if ($this->scope()->isSubcon()) {
             $subconUser = $this->subconUserModel->where('user_id', session()->get('user_id'))->findAll();
             $data_filter = [];
             foreach ($subconUser as $value) {
@@ -855,7 +855,7 @@ class Dashboard extends BaseController
             $fgBuilder->where('t.subcon_id', $subconId);
             $matBuilder->where('t.subcon_id', $subconId);
         }
-        if (session()->get('role') == 'penjahit' && !empty($data_filter)) {
+        if ($this->scope()->isSubcon() && !empty($data_filter)) {
             $fgBuilder->whereIn('t.subcon_id', $data_filter);
             $matBuilder->whereIn('t.subcon_id', $data_filter);
         }
@@ -926,8 +926,8 @@ class Dashboard extends BaseController
         $title = '- Pricelists';
         $pricelists = $this->pricelistModel->select('pricelists.*, sc.name as subcon_name')
             ->join('subcons sc', 'sc.id = pricelists.subcon_id', 'left');
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
             $pricelists = $pricelists->where('subcon_id',$subconId);
         }
         $pricelists = $pricelists->orderBy('id', 'DESC')->findAll();
@@ -946,14 +946,23 @@ class Dashboard extends BaseController
                                         ->orderBy('id', 'DESC')
                                         ->findAll();
         
-        return view('dashboards/pricelists', compact('title', 'pricelists', 'subcons', 'products', 'materials', 'services'));
+        // §11: satuan harga & satuan berat dipilih operator, tidak lagi
+        // diasumsikan dari label form.
+        $units = $this->unitModel->orderBy('name', 'ASC')->findAll();
+
+        // §7: pratinjau biaya di layar memakai faktor dari UnitConversionService,
+        // bukan rumus yang ditulis ulang di JavaScript.
+        $unitFactors = \App\Support\ServiceFactory::unitConversionService()
+            ->factorMatrix(array_column($units, 'id'));
+
+        return view('dashboards/pricelists', compact('title', 'pricelists', 'subcons', 'products', 'materials', 'services', 'units', 'unitFactors'));
     }
 
     public function services()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
         }
         $title = '- Services';
         $services = $this->serviceModel->select('services.*, sc.name as subcon_name')
@@ -970,8 +979,8 @@ class Dashboard extends BaseController
     public function products()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
         }
         $productId = $this->request->getGet('product_id') ?? null;
 
@@ -1371,8 +1380,8 @@ class Dashboard extends BaseController
     public function materials()
     {
         $subconId = $this->request->getGet('subcon_id') ?? null;
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
         }
         $title = '- Materials';
         $materials = $this->materialModel
@@ -1531,8 +1540,8 @@ class Dashboard extends BaseController
         ->join('users as users2', 'users2.id = checkups.confirm2_by', 'left')
         ->join('users as users3', 'users3.id = checkups.confirm3_by', 'left');
 
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
             $checkup = $checkup->where('transactions.subcon_id', $subconId);
         }
 
@@ -1571,8 +1580,8 @@ class Dashboard extends BaseController
         ->groupBy('transactions.id')
         ->orderBy('transactions.id', 'DESC');
 
-        if (session()->get('main') == 0) {
-            $transactionQuery->where('transactions.subcon_id', session()->get('subcon_id'));
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $transactionQuery->where('transactions.subcon_id', $this->scope()->subconId());
         }
 
         $transaction = $transactionQuery->get()->getResultArray();
@@ -1628,8 +1637,8 @@ class Dashboard extends BaseController
         $txQuery = $transactionModel
             ->select('id, code, date, created_at')
             ->whereIn('transactions.status_sj', [0, 1, 3]);
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
             $txQuery = $txQuery->where('subcon_id', $subconId);
         }
         $transactions = $txQuery->orderBy('id', 'DESC')->findAll();
@@ -1686,8 +1695,8 @@ class Dashboard extends BaseController
                     0
                 ) < mo_det.quantity_ordered
             )", null, false);
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
             $transactions = $transactions->where('transactions.subcon_id', $subconId);
         }
         $transactions = $transactions->orderBy('id', 'DESC')->findAll();
@@ -1697,8 +1706,8 @@ class Dashboard extends BaseController
             ->select('id, code')
             ->where('status_sj', 3)
             ->where('transaction_material', 1);
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
             $allMaterialTransactionsQuery = $allMaterialTransactionsQuery->where('subcon_id', $subconId);
         }
         $allMaterialTransactions = $allMaterialTransactionsQuery->orderBy('id', 'DESC')->findAll();

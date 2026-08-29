@@ -123,13 +123,13 @@
                                     <td>
                                         <div class="form-button-action">
                                             <button type="button" class="btn btn-link btn-info btn-lg" 
-                                                    onclick="detailPricelist('<?= number_format($pricelist['price'], 0, ',', '.') ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= number_format($pricelist['berat_bahan_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_material_pcs_incld_waste_5'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_proses_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_check'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_pack'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_reject'], 0, ',', '.') ?>','<?= number_format($pricelist['oh_cost'], 0, ',', '.') ?>','<?= number_format($pricelist['total_price_per_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['grand_total_price_per_pcs'], 0, ',', '.') ?>','<?= $pricelist['product_id'] ?>','<?= $pricelist['material_id'] ?>','<?= $pricelist['service_id'] ?>')" 
+                                                    onclick="detailPricelist('<?= number_format($pricelist['price'], 0, ',', '.') ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= number_format($pricelist['berat_bahan_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_material_pcs_incld_waste_5'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_proses_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_check'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_pack'], 0, ',', '.') ?>','<?= number_format($pricelist['harga_reject'], 0, ',', '.') ?>','<?= number_format($pricelist['oh_cost'], 0, ',', '.') ?>','<?= number_format($pricelist['total_price_per_pcs'], 0, ',', '.') ?>','<?= number_format($pricelist['grand_total_price_per_pcs'], 0, ',', '.') ?>','<?= $pricelist['product_id'] ?>','<?= $pricelist['material_id'] ?>','<?= $pricelist['service_id'] ?>','<?= $pricelist['pricing_unit_id'] ?>','<?= $pricelist['berat_unit_id'] ?>','<?= $pricelist['compound_unit_id'] ?>')" 
                                                     data-original-title="Detail Pricelist">
                                                 <i class="fa fa-eye"></i>
                                             </button>
                                             <?php if (user_permission('pricelists.edit')) { ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="editPricelist('<?= $pricelist['id'] ?>', '<?= explode('.00',$pricelist['price'])[0] ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= explode('.00',$pricelist['berat_bahan_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_material_pcs_incld_waste_5'])[0] ?>','<?= explode('.00',$pricelist['harga_proses_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_check'])[0] ?>','<?= explode('.00',$pricelist['harga_pack'])[0] ?>','<?= explode('.00',$pricelist['harga_reject'])[0] ?>','<?= explode('.00',$pricelist['oh_cost'])[0] ?>','<?= explode('.00',$pricelist['total_price_per_pcs'])[0] ?>','<?= explode('.00',$pricelist['grand_total_price_per_pcs'])[0] ?>','<?= $pricelist['product_id'] ?>','<?= $pricelist['material_id'] ?>','<?= $pricelist['service_id'] ?>')" 
+                                                        onclick="editPricelist('<?= $pricelist['id'] ?>', '<?= explode('.00',$pricelist['price'])[0] ?>','<?= $pricelist['start_date'] ?>','<?= $pricelist['end_date'] ?>','<?= $pricelist['code'] ?>','<?= $pricelist['subcon_id'] ?>','<?= $pricelist['code_compd'] ?>','<?= explode('.00',$pricelist['berat_bahan_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_material_pcs_incld_waste_5'])[0] ?>','<?= explode('.00',$pricelist['harga_proses_pcs'])[0] ?>','<?= explode('.00',$pricelist['harga_check'])[0] ?>','<?= explode('.00',$pricelist['harga_pack'])[0] ?>','<?= explode('.00',$pricelist['harga_reject'])[0] ?>','<?= explode('.00',$pricelist['oh_cost'])[0] ?>','<?= explode('.00',$pricelist['total_price_per_pcs'])[0] ?>','<?= explode('.00',$pricelist['grand_total_price_per_pcs'])[0] ?>','<?= $pricelist['product_id'] ?>','<?= $pricelist['material_id'] ?>','<?= $pricelist['service_id'] ?>','<?= $pricelist['pricing_unit_id'] ?>','<?= $pricelist['berat_unit_id'] ?>','<?= $pricelist['compound_unit_id'] ?>')" 
                                                         data-original-title="Edit Pricelist">
                                                     <i class="fa fa-edit"></i>
                                                 </button>
@@ -200,12 +200,32 @@
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label for="price">Harga Compd (Kg) </label>
+                                <label for="price">Harga Compd</label>
                                 <input type="number" step="0.01" class="form-control" id="price" name="price" required>
                             </div>
                             <div class="form-group">
-                                <label for="berat_bahan_pcs">Berat Bahan/pcs (Gr)</label>
+                                <label for="compound_unit_id">Satuan Harga Compd</label>
+                                <select class="form-control" id="compound_unit_id" name="compound_unit_id" required>
+                                    <option value="">-- Pilih Satuan --</option>
+                                    <?php foreach ($units as $unit): ?>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">Satuan dari Harga Compd di atas. Dipakai untuk menyusun biaya material per pcs.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="berat_bahan_pcs">Berat Bahan/pcs</label>
                                 <input type="number" step="0.01" class="form-control" id="berat_bahan_pcs" name="berat_bahan_pcs" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="berat_unit_id">Satuan Berat</label>
+                                <select class="form-control" id="berat_unit_id" name="berat_unit_id" required>
+                                    <option value="">-- Pilih Satuan --</option>
+                                    <?php foreach ($units as $unit): ?>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">Satuan dari berat di atas. Dulu diasumsikan gram di dalam rumus.</small>
                             </div>
                             <div class="form-group">
                                 <label for="harga_material_pcs_incld_waste_5">Harga Material/Pcs Incld Waste (5%)</label>
@@ -240,6 +260,16 @@
                             <div class="form-group">
                                 <label for="grand_total_price_per_pcs">Grand Total Price Per-pcs </label>
                                 <input type="number" step="0.01" class="form-control" id="grand_total_price_per_pcs" name="grand_total_price_per_pcs" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="pricing_unit_id">Satuan Grand Total Price</label>
+                                <select class="form-control" id="pricing_unit_id" name="pricing_unit_id" required>
+                                    <option value="">-- Pilih Satuan --</option>
+                                    <?php foreach ($units as $unit): ?>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">Satuan dari harga yang disepakati ini. Nilai PO material dihitung setelah kuantitas dikonversi ke satuan ini (&sect;12) &mdash; tanpa satuan, subtotalnya hanya dapat ditebak.</small>
                             </div>
                             <div class="form-group">
                                 <label for="start_date">Start Date</label>
@@ -310,12 +340,32 @@
                                 <input type="text" class="form-control" id="edit_code_compd" name="code_compd" readonly>
                             </div> -->
                             <div class="form-group">
-                                <label for="edit_price">Harga Compd (Kg) </label>
+                                <label for="edit_price">Harga Compd</label>
                                 <input type="number" step="0.01" class="form-control" id="edit_price" name="price" required>
                             </div>
                             <div class="form-group">
-                                <label for="edit_berat_bahan_pcs">Berat Bahan/pcs (Gr)</label>
+                                <label for="edit_compound_unit_id">Satuan Harga Compd</label>
+                                <select class="form-control" id="edit_compound_unit_id" name="compound_unit_id">
+                                    <option value="">-- Pilih Satuan --</option>
+                                    <?php foreach ($units as $unit): ?>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">Satuan dari Harga Compd di atas. Dipakai untuk menyusun biaya material per pcs.</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_berat_bahan_pcs">Berat Bahan/pcs</label>
                                 <input type="number" step="0.01" class="form-control" id="edit_berat_bahan_pcs" name="berat_bahan_pcs" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_berat_unit_id">Satuan Berat</label>
+                                <select class="form-control" id="edit_berat_unit_id" name="berat_unit_id">
+                                    <option value="">-- Pilih Satuan --</option>
+                                    <?php foreach ($units as $unit): ?>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">Satuan dari berat di atas. Dulu diasumsikan gram di dalam rumus.</small>
                             </div>
                             <div class="form-group">
                                 <label for="edit_harga_material_pcs_incld_waste_5">Harga Material/Pcs Incld Waste (5%)</label>
@@ -350,6 +400,16 @@
                             <div class="form-group">
                                 <label for="edit_grand_total_price_per_pcs">Grand Total Price Per-pcs </label>
                                 <input type="number" step="0.01" class="form-control" id="edit_grand_total_price_per_pcs" name="grand_total_price_per_pcs" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="edit_pricing_unit_id">Satuan Grand Total Price</label>
+                                <select class="form-control" id="edit_pricing_unit_id" name="pricing_unit_id">
+                                    <option value="">-- Pilih Satuan --</option>
+                                    <?php foreach ($units as $unit): ?>
+                                        <option value="<?= $unit['id'] ?>"><?= esc($unit['name']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">Satuan dari harga yang disepakati ini. Nilai PO material dihitung setelah kuantitas dikonversi ke satuan ini (&sect;12) &mdash; tanpa satuan, subtotalnya hanya dapat ditebak.</small>
                             </div>
                             <div class="form-group">
                                 <label for="edit_start_date">Start Date</label>
@@ -417,12 +477,20 @@
                         <input type="text" class="form-control" id="detail_code_compd" readonly>
                     </div> -->
                     <div class="form-group">
-                        <label>Harga Compd (Kg) </label>
+                        <label>Harga Compd</label>
                         <input type="number" class="form-control" id="detail_price" name="price" readonly>
                     </div>
                     <div class="form-group">
-                        <label>Berat Bahan/pcs (Gr)</label>
+                        <label>Satuan Harga Compd</label>
+                        <input type="text" class="form-control" id="detail_compound_unit" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Berat Bahan/pcs</label>
                         <input type="number" class="form-control" id="detail_berat_bahan_pcs" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Satuan Berat</label>
+                        <input type="text" class="form-control" id="detail_berat_unit" readonly>
                     </div>
                     <div class="form-group">
                         <label>Harga Material/Pcs Incld Waste (5%)</label>
@@ -457,6 +525,10 @@
                     <div class="form-group">
                         <label>Grand Total Price Per-pcs </label>
                         <input type="number" class="form-control" id="detail_grand_total_price_per_pcs" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Satuan Grand Total Price</label>
+                        <input type="text" class="form-control" id="detail_pricing_unit" readonly>
                     </div>
                     <div class="form-group">
                         <label>Start Date</label>
@@ -602,7 +674,7 @@ $(document).ready(function() {
     // });
 });
 
-function detailPricelist(price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id, service_id) {
+function detailPricelist(price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id, service_id, pricing_unit_id, berat_unit_id, compound_unit_id) {
 
     $('#detail_price').val(price);
     $('#detail_start_date').val(start_date);
@@ -620,6 +692,9 @@ function detailPricelist(price, start_date, end_date, code, subcon_id, code_comp
     $('#detail_oh_cost').val(oh_cost);
     $('#detail_total_price_per_pcs').val(total_price_per_pcs);
     $('#detail_grand_total_price_per_pcs').val(grand_total_price_per_pcs);
+    $('#detail_pricing_unit').val(unitName(pricing_unit_id));
+    $('#detail_berat_unit').val(unitName(berat_unit_id));
+    $('#detail_compound_unit').val(unitName(compound_unit_id));
 
     detail_product_id = ""
     if (product_id != "") {
@@ -636,7 +711,7 @@ function detailPricelist(price, start_date, end_date, code, subcon_id, code_comp
     $('#detailPricelistModal').modal('show');
 }
 
-function editPricelist(id, price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id, service_id) {
+function editPricelist(id, price, start_date, end_date, code, subcon_id, code_compd, berat_bahan_pcs, harga_material_pcs_incld_waste_5, harga_proses_pcs, harga_check, harga_pack, harga_reject, oh_cost, total_price_per_pcs, grand_total_price_per_pcs, product_id, material_id, service_id, pricing_unit_id, berat_unit_id, compound_unit_id) {
 
 
     $('#edit_price').val(price);
@@ -654,6 +729,9 @@ function editPricelist(id, price, start_date, end_date, code, subcon_id, code_co
     $('#edit_oh_cost').val(oh_cost);
     $('#edit_total_price_per_pcs').val(total_price_per_pcs);
     $('#edit_grand_total_price_per_pcs').val(grand_total_price_per_pcs);
+    $('#edit_pricing_unit_id').val(pricing_unit_id || '');
+    $('#edit_berat_unit_id').val(berat_unit_id || '');
+    $('#edit_compound_unit_id').val(compound_unit_id || '');
 
     edit_product_id = ""
     if (product_id != "") {
@@ -687,93 +765,95 @@ function checkAction() {
 }
 
 
-$("#price, #berat_bahan_pcs").keyup(function(){
-    let price       = parseFloat($("#price").val()) || 0;
-    let berat_bahan_pcs       = parseFloat($("#berat_bahan_pcs").val()) || 0;
-    let harga_proses_pcs      = parseFloat($("#harga_proses_pcs").val()) || 0;
-    let harga_check       = parseFloat($("#harga_check").val()) || 0;
-    let harga_pack        = parseFloat($("#harga_pack").val()) || 0;
-    let harga_reject      = parseFloat($("#harga_reject").val()) || 0;
-    let oh_cost     = parseFloat($("#oh_cost").val()) || 0;
+// ---------------------------------------------------------------------------
+// Pratinjau biaya (AUDIT_AND_REFACTOR.md §7, §108, §137)
+//
+// Sebelum ini ada enam salinan rumus yang sama di berkas ini:
+//
+//     (price * berat_bahan_pcs) / 1000 * 1.05
+//
+// Pembagian 1000 itu adalah konversi GRAM -> KG yang di-hardcode. Ia
+// mengasumsikan berat selalu gram DAN harga selalu per kilogram — begitu salah
+// satunya tidak benar, biaya material meleset seribu kali (§137).
+//
+// Sekarang faktornya DIBACA dari peta yang dihitung UnitConversionService di
+// server (§7: satu sumber kebenaran), dan angka yang benar-benar disimpan tetap
+// dihitung ulang di server saat submit (§108). Yang di bawah ini murni
+// pratinjau.
+const UNIT_FACTORS = <?= json_encode($unitFactors, JSON_UNESCAPED_UNICODE) ?>;
+const UNIT_NAMES   = <?= json_encode(array_column($units, 'name', 'id'), JSON_UNESCAPED_UNICODE) ?>;
 
-    let vall = (price * berat_bahan_pcs) / 1000 * 1.05
-    $("#harga_material_pcs_incld_waste_5").val(vall.toFixed(4))
+const WASTE_MULTIPLIER = 1.05;
 
-    vall = vall+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
-    $("#total_price_per_pcs").val(vall.toFixed(4))
-})
+function unitName(id) {
+    return UNIT_NAMES[id] || '';
+}
 
-$("#edit_price, #edit_berat_bahan_pcs").keyup(function(){
-    let price       = parseFloat($("#edit_price").val()) || 0;
-    let berat_bahan_pcs       = parseFloat($("#edit_berat_bahan_pcs").val()) || 0;
-    let harga_proses_pcs      = parseFloat($("#edit_harga_material_pcs_incld_waste_5").val()) || 0;
-    let harga_check       = parseFloat($("#edit_harga_proses_pcs").val()) || 0;
-    let harga_pack        = parseFloat($("#edit_harga_check").val()) || 0;
-    let harga_reject      = parseFloat($("#edit_harga_pack").val()) || 0;
-    let oh_cost     = parseFloat($("#edit_harga_reject").val()) || 0;
+/** Faktor konversi satu satuan ke satuan lain, atau null bila tidak sah. */
+function conversionFactor(fromUnitId, toUnitId) {
+    if (!fromUnitId || !toUnitId) {
+        return null;
+    }
+    if (String(fromUnitId) === String(toUnitId)) {
+        return 1;
+    }
 
-    let vall = (price * berat_bahan_pcs) / 1000 * 1.05
-    $("#edit_harga_material_pcs_incld_waste_5").val(vall.toFixed(4))
+    const factor = UNIT_FACTORS[fromUnitId + '-' + toUnitId];
 
-    vall = vall+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
-    $("#edit_total_price_per_pcs").val(vall.toFixed(4))
-})
+    return factor === undefined ? null : parseFloat(factor);
+}
 
-$("#detail_price, #detail_berat_bahan_pcs").keyup(function(){
-    let price       = parseFloat($("#detail_price").val()) || 0;
-    let berat_bahan_pcs       = parseFloat($("#detail_berat_bahan_pcs").val()) || 0;
-    let harga_proses_pcs      = parseFloat($("#detail_harga_material_pcs_incld_waste_5").val()) || 0;
-    let harga_check       = parseFloat($("#detail_harga_proses_pcs").val()) || 0;
-    let harga_pack        = parseFloat($("#detail_harga_check").val()) || 0;
-    let harga_reject      = parseFloat($("#detail_harga_pack").val()) || 0;
-    let oh_cost     = parseFloat($("#detail_harga_reject").val()) || 0;
+/**
+ * Hitung ulang pratinjau satu modal.
+ *
+ * @param prefix '' untuk modal create, 'edit_' / 'detail_' untuk lainnya
+ */
+function refreshPricePreview(prefix) {
+    const val  = (name) => parseFloat($('#' + prefix + name).val()) || 0;
+    const unit = (name) => $('#' + prefix + name).val();
 
-    let vall = (price * berat_bahan_pcs) / 1000 * 1.05
-    $("#detail_harga_material_pcs_incld_waste_5").val(vall.toFixed(4))
+    const price       = val('price');
+    const beratPerPcs = val('berat_bahan_pcs');
 
-    vall = vall+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
-    $("#detail_total_price_per_pcs").val(vall.toFixed(4))
-})
+    // Biaya material disusun dari Harga Compd, jadi yang dipakai di sini adalah
+    // satuan Harga Compd — bukan satuan Grand Total Price (§11: keduanya beda).
+    const beratUnitId    = prefix === 'detail_' ? null : unit('berat_unit_id');
+    const compoundUnitId = prefix === 'detail_' ? null : unit('compound_unit_id');
 
+    const $material = $('#' + prefix + 'harga_material_pcs_incld_waste_5');
+    const $total    = $('#' + prefix + 'total_price_per_pcs');
 
-$("#price, #berat_bahan_pcs, #harga_proses_pcs, #harga_check, #harga_pack, #harga_reject, #oh_cost").keyup(function(){
-    let price       = parseFloat($("#price").val()) || 0;
-    let berat_bahan_pcs       = parseFloat($("#berat_bahan_pcs").val()) || 0;
-    let harga_proses_pcs      = parseFloat($("#harga_proses_pcs").val()) || 0;
-    let harga_check       = parseFloat($("#harga_check").val()) || 0;
-    let harga_pack        = parseFloat($("#harga_pack").val()) || 0;
-    let harga_reject      = parseFloat($("#harga_reject").val()) || 0;
-    let oh_cost     = parseFloat($("#oh_cost").val()) || 0;
+    const factor = conversionFactor(beratUnitId, compoundUnitId);
 
-    let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
-    $("#total_price_per_pcs").val(vall.toFixed(4))
-})
+    if (factor === null) {
+        // Satuan belum dipilih atau pasangannya tidak dapat dikonversi.
+        // Menebak faktornya berarti menampilkan angka yang belum tentu benar (§149).
+        $material.val('');
+        $total.val('');
 
-$("#edit_price, #edit_berat_bahan_pcs, #edit_harga_proses_pcs, #edit_harga_check, #edit_harga_pack, #edit_harga_reject, #edit_oh_cost").keyup(function(){
-    let price       = parseFloat($("#edit_price").val()) || 0;
-    let berat_bahan_pcs       = parseFloat($("#edit_berat_bahan_pcs").val()) || 0;
-    let harga_proses_pcs      = parseFloat($("#edit_harga_proses_pcs").val()) || 0;
-    let harga_check       = parseFloat($("#edit_harga_check").val()) || 0;
-    let harga_pack        = parseFloat($("#edit_harga_pack").val()) || 0;
-    let harga_reject      = parseFloat($("#edit_harga_reject").val()) || 0;
-    let oh_cost     = parseFloat($("#edit_oh_cost").val()) || 0;
+        return;
+    }
 
-    let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
-    $("#edit_total_price_per_pcs").val(vall.toFixed(4))
-})
+    const hargaMaterial = price * beratPerPcs * factor * WASTE_MULTIPLIER;
 
-$("#detail_price, #detail_berat_bahan_pcs, #detail_harga_proses_pcs, #detail_harga_check, #detail_harga_pack, #detail_harga_reject, #detail_oh_cost").keyup(function(){
-    let price       = parseFloat($("#detail_price").val()) || 0;
-    let berat_bahan_pcs       = parseFloat($("#detail_berat_bahan_pcs").val()) || 0;
-    let harga_proses_pcs      = parseFloat($("#detail_harga_proses_pcs").val()) || 0;
-    let harga_check       = parseFloat($("#detail_harga_check").val()) || 0;
-    let harga_pack        = parseFloat($("#detail_harga_pack").val()) || 0;
-    let harga_reject      = parseFloat($("#detail_harga_reject").val()) || 0;
-    let oh_cost     = parseFloat($("#detail_oh_cost").val()) || 0;
+    $material.val(hargaMaterial.toFixed(4));
+    $total.val((
+        hargaMaterial
+        + val('harga_proses_pcs')
+        + val('harga_check')
+        + val('harga_pack')
+        + val('harga_reject')
+        + val('oh_cost')
+    ).toFixed(4));
+}
 
-    let vall = ((price * berat_bahan_pcs) / 1000 * 1.05)+harga_proses_pcs+harga_check+harga_pack+harga_reject+oh_cost
-    $("#detail_total_price_per_pcs").val(vall.toFixed(4))
-})
+$('#price, #berat_bahan_pcs, #harga_proses_pcs, #harga_check, #harga_pack, #harga_reject, #oh_cost')
+    .on('keyup', () => refreshPricePreview(''));
+$('#compound_unit_id, #berat_unit_id').on('change', () => refreshPricePreview(''));
+
+$('#edit_price, #edit_berat_bahan_pcs, #edit_harga_proses_pcs, #edit_harga_check, #edit_harga_pack, #edit_harga_reject, #edit_oh_cost')
+    .on('keyup', () => refreshPricePreview('edit_'));
+$('#edit_compound_unit_id, #edit_berat_unit_id').on('change', () => refreshPricePreview('edit_'));
 $('#import_file').on('change', function() {
     var fileName = $(this).val().split('\\').pop();
     $(this).next('.custom-file-label').html(fileName);

@@ -9,6 +9,9 @@ use App\Models\SubconModel;
 use App\Models\ProductModel;
 use App\Models\ServiceModel;
 use App\Models\MaterialModel;
+use App\Models\UnitModel;
+use App\Exceptions\BusinessRuleException;
+use App\Support\ServiceFactory;
 
 class Pricelist extends BaseController
 {
@@ -17,6 +20,7 @@ class Pricelist extends BaseController
     protected $serviceModel;
     protected $productModel;
     protected $materialModel;
+    protected $unitModel;
     
     public function __construct()
     {
@@ -25,6 +29,7 @@ class Pricelist extends BaseController
         $this->serviceModel        = new ServiceModel();
         $this->productModel        = new ProductModel();
         $this->materialModel       = new MaterialModel();
+        $this->unitModel           = new UnitModel();
 
     }
     
@@ -41,7 +46,12 @@ class Pricelist extends BaseController
             'harga_check'       => 'required|decimal',
             'harga_pack'       => 'required|decimal',
             'harga_reject'       => 'required|decimal',
-            'oh_cost'       => 'required|decimal'
+            'oh_cost'       => 'required|decimal',
+            // §11: satuan harga wajib untuk baris BARU. Tanpa itu subtotal PO
+            // tidak dapat dihitung dan hanya bisa ditebak (§149).
+            'pricing_unit_id'  => 'required|is_natural_no_zero',
+            'compound_unit_id' => 'required|is_natural_no_zero',
+            'berat_unit_id'    => 'required|is_natural_no_zero',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -93,6 +103,8 @@ class Pricelist extends BaseController
             'service_id'      => $service_id,
             'created_by'      => session()->get('user_id')
         ];
+
+        $data = $this->withServerComputedPrices($data);
         
         if ($this->pricelistModel->insert($data)) {
             addLogHistory(session()->get('user_id'), 'CREATE', 'pricelists');
@@ -123,6 +135,12 @@ class Pricelist extends BaseController
             'harga_reject'       => 'required|decimal',
             'oh_cost'       => 'required|decimal',
             'grand_total_price_per_pcs'       => 'required|decimal',
+            // Pada UPDATE satuan dibiarkan opsional supaya 13 baris lama yang
+            // belum bersatuan tetap dapat disunting (§146). Selama kosong,
+            // subtotalnya tetap lewat jalur lama dan tercatat di log.
+            'pricing_unit_id'  => 'permit_empty|is_natural_no_zero',
+            'compound_unit_id' => 'permit_empty|is_natural_no_zero',
+            'berat_unit_id'    => 'permit_empty|is_natural_no_zero',
         ];
         
         if (!$this->validate($validationRules)) {
@@ -174,6 +192,8 @@ class Pricelist extends BaseController
             'service_id'      => $service_id,
             'updated_by'      => session()->get('user_id')
         ];
+
+        $data = $this->withServerComputedPrices($data);
         
         if ($this->pricelistModel->update($id, $data)) {
             addLogHistory(session()->get('user_id'), 'UPDATE', 'pricelists');
@@ -183,6 +203,75 @@ class Pricelist extends BaseController
         }
     }
     
+    /**
+     * Isi kolom satuan dan hitung ulang komponen harga di sisi server.
+     *
+     * Sebelumnya `harga_material_pcs_incld_waste_5` dan `total_price_per_pcs`
+     * diambil apa adanya dari POST — artinya nilainya berasal dari JavaScript,
+     * dan siapa pun yang mengirim form langsung dapat menuliskan angka apa pun.
+     * §108 mewajibkan hasil frontend divalidasi ulang di server; di sini
+     * nilainya tidak divalidasi, melainkan DIHITUNG ULANG, sehingga tidak ada
+     * jalan bagi angka karangan untuk masuk.
+     *
+     * Rumusnya sendiri hidup di PricingService (§7, §12), bukan di controller.
+     *
+     * `grand_total_price_per_pcs` sengaja TIDAK dihitung: itu harga yang
+     * disepakati, bukan nilai turunan.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    private function withServerComputedPrices(array $data): array
+    {
+        $pricingUnitId  = (int) $this->request->getPost('pricing_unit_id');
+        $compoundUnitId = (int) $this->request->getPost('compound_unit_id');
+        $beratUnitId    = (int) $this->request->getPost('berat_unit_id');
+
+        $data['pricing_unit_id']  = $pricingUnitId > 0 ? $pricingUnitId : null;
+        $data['compound_unit_id'] = $compoundUnitId > 0 ? $compoundUnitId : null;
+        $data['berat_unit_id']    = $beratUnitId > 0 ? $beratUnitId : null;
+
+        if ($compoundUnitId <= 0 || $beratUnitId <= 0) {
+            // Baris legacy tanpa satuan: perilaku lama dipertahankan agar baris
+            // yang sudah ada tetap dapat disunting (§146). `spark
+            // pricing:audit-units` yang menampilkan sisa pekerjaannya.
+            log_message(
+                'warning',
+                '[Pricing] Pricelist disimpan tanpa satuan Harga Compd/berat, sehingga komponen '
+                . 'biayanya masih memakai nilai dari layar (§12, temuan C-01).',
+            );
+
+            return $data;
+        }
+
+        try {
+            $pricing = ServiceFactory::pricingService();
+
+            $hargaMaterial = $pricing->composeMaterialCostPerPcs(
+                unitPrice: $data['price'] ?? 0,
+                weightPerPcs: $data['berat_bahan_pcs'] ?? 0,
+                weightUnitId: $beratUnitId,
+                pricingUnitId: $compoundUnitId,
+            );
+
+            $data['harga_material_pcs_incld_waste_5'] = $hargaMaterial;
+            $data['total_price_per_pcs']              = $pricing->composeTotalPricePerPcs($hargaMaterial, [
+                $data['harga_proses_pcs'] ?? 0,
+                $data['harga_check'] ?? 0,
+                $data['harga_pack'] ?? 0,
+                $data['harga_reject'] ?? 0,
+                $data['oh_cost'] ?? 0,
+            ]);
+        } catch (BusinessRuleException $e) {
+            // Satuan tidak dapat dikonversi. Nilai dari layar dipertahankan dan
+            // kegagalannya dicatat — bukan diganti angka tebakan (§149).
+            log_message('warning', '[Pricing] gagal menghitung komponen harga pricelist: ' . $e->getMessage());
+        }
+
+        return $data;
+    }
+
     public function delete($id)
     {
         $pricelist = $this->pricelistModel->find($id);
@@ -263,6 +352,10 @@ class Pricelist extends BaseController
                 $price = trim($row[3]);
                 $startDate = trim($row[4]);
                 $endDate = trim($row[5]);
+                // §11: satuan dari harga yang diimpor. Kolom baru; berkas lama
+                // tanpa kolom ini akan ditolak per baris, bukan diterima diam-diam
+                // dengan satuan tebakan (§75, §149).
+                $pricingUnitName = isset($row[6]) ? trim((string) $row[6]) : '';
 
                 if (empty($code)) {
                     $errors[] = "Row {$rowNumber}: code is required";
@@ -286,6 +379,18 @@ class Pricelist extends BaseController
                 }
                 if (empty($endDate)) {
                     $errors[] = "Row {$rowNumber}: endDate is required";
+                    $errorCount++;
+                    continue;
+                }
+                if ($pricingUnitName === '') {
+                    $errors[] = "Row {$rowNumber}: satuan harga wajib diisi — tanpa satuan, nilai PO tidak dapat dihitung";
+                    $errorCount++;
+                    continue;
+                }
+
+                $pricingUnit = $this->unitModel->where('name', $pricingUnitName)->first();
+                if (!$pricingUnit) {
+                    $errors[] = "Row {$rowNumber}: satuan harga '{$pricingUnitName}' tidak dikenal";
                     $errorCount++;
                     continue;
                 }
@@ -342,6 +447,7 @@ class Pricelist extends BaseController
                     'start_date' => $startDate,
                     'end_date' => $endDate,
                     'price' => 0,
+                    'pricing_unit_id' => (int) $pricingUnit['id'],
                 ];
 
                 if ($this->pricelistModel->insert($data)) {
@@ -387,6 +493,7 @@ class Pricelist extends BaseController
             'Grand Total Price',
             'Start Date',
             'End Date',
+            'Satuan Harga',
         ];
         $sheet->fromArray($headers, null, 'A1');
 
@@ -395,7 +502,7 @@ class Pricelist extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:F1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:G1')->applyFromArray($headerStyle);
 
         $hiddenSheet = $spreadsheet->createSheet();
         $hiddenSheet->setTitle('Data');
@@ -478,9 +585,36 @@ class Pricelist extends BaseController
             $sheet->getCell('C' . $i)->setDataValidation(clone $unitValidation);
         }
 
+        // Daftar satuan untuk dropdown kolom G.
+        $units    = $this->unitModel->orderBy('name', 'ASC')->findAll();
+        $unitList = array_column($units, 'name');
+
+        $row = 1;
+        foreach ($unitList as $val) {
+            $hiddenSheet->setCellValue('D' . $row, $val);
+            $row++;
+        }
+
+        $pricingUnitValidation = $sheet->getCell('G2')->getDataValidation();
+        $pricingUnitValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+        $pricingUnitValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+        $pricingUnitValidation->setAllowBlank(false);
+        $pricingUnitValidation->setShowInputMessage(true);
+        $pricingUnitValidation->setShowErrorMessage(true);
+        $pricingUnitValidation->setShowDropDown(true);
+        $pricingUnitValidation->setErrorTitle('Invalid Unit');
+        $pricingUnitValidation->setError('Pilih satuan dari daftar');
+        $pricingUnitValidation->setPromptTitle('Satuan Harga');
+        $pricingUnitValidation->setPrompt('Satuan dari Grand Total Price');
+        $pricingUnitValidation->setFormula1('Data!$D$1:$D$' . max(1, count($unitList)));
+
+        for ($i = 2; $i <= 1000; $i++) {
+            $sheet->getCell('G' . $i)->setDataValidation(clone $pricingUnitValidation);
+        }
+
         $exampleData = [
-            ['PL-Kain', 'Sucon Example 1', 'Product Example 1', '200000', '01/01/2026', '31/01/2026'],
-            ['PL-Kain2', 'Sucon Example 2', 'Product Example 2', '100000', '01/01/2026', '31/01/2026'],
+            ['PL-Kain', 'Sucon Example 1', 'Product Example 1', '200000', '01/01/2026', '31/01/2026', 'pcs'],
+            ['PL-Kain2', 'Sucon Example 2', 'Product Example 2', '100000', '01/01/2026', '31/01/2026', 'kg'],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
@@ -490,9 +624,13 @@ class Pricelist extends BaseController
         $sheet->getColumnDimension('D')->setWidth(20);
         $sheet->getColumnDimension('E')->setWidth(20);
         $sheet->getColumnDimension('F')->setWidth(20);
+        $sheet->getColumnDimension('G')->setWidth(20);
 
         $sheet->getComment('B1')->getText()->createTextRun('Required');
         $sheet->getComment('C1')->getText()->createTextRun('Required');
+        $sheet->getComment('G1')->getText()->createTextRun(
+            'Required — satuan dari Grand Total Price. Nilai PO dihitung setelah kuantitas dikonversi ke satuan ini.'
+        );
 
         $spreadsheet->setActiveSheetIndex(0);
 

@@ -250,12 +250,42 @@
             $grand_total_qty = 0;
             if (!empty($items) && is_array($items)): 
         ?>
-            <?php 
-                foreach ($items as $i => $row): 
+            <?php
+                foreach ($items as $i => $row):
                 $quantity_ordered = ($row['quantity_ordered2'] == 0) ? $row['quantity_ordered'] : $row['quantity_ordered2'];
-                $price_from_pricelist = $row['price2'] != 0 ? $row['price2'] : $row['grand_total_price_per_pcs'];
-                $grand_total_price_per_pcs = $price_from_pricelist != 0 ? $price_from_pricelist : (float)($row['unit_price'] ?? 0);
-                $total_qty = $quantity_ordered*$grand_total_price_per_pcs;
+
+                // AUDIT_AND_REFACTOR.md §14, §67, §91, §143.
+                //
+                // `grand_total_price_per_pcs` berasal dari subquery ke master
+                // harga yang BERLAKU SAAT INI, dan `quantity_ordered` berada
+                // dalam satuan transaksi. Jadi dokumen yang sudah terbit ikut
+                // berubah nilainya setiap master harga diperbarui, dan
+                // subtotalnya dihitung tanpa konversi ke satuan harga.
+                //
+                // Bila baris ini punya snapshot komersial, ITU yang dipakai:
+                // kuantitas sudah dalam satuan harga dan harganya adalah harga
+                // yang berlaku saat dokumen diterbitkan. Master tidak disentuh
+                // sama sekali.
+                $has_snapshot = ($row['pricing_qty'] ?? null) !== null
+                             && ($row['unit_price_snapshot'] ?? null) !== null;
+
+                if ($has_snapshot) {
+                    $pricing_qty  = (string) $row['pricing_qty'];
+                    $pricing_unit = $row['pricing_unit_name'] ?? '';
+                    $grand_total_price_per_pcs = (float) $row['unit_price_snapshot'];
+                    $total_qty = (float) \App\Support\ServiceFactory::pricingService()->subtotalFromSnapshot([
+                        'pricing_qty'         => $pricing_qty,
+                        'unit_price_snapshot' => $row['unit_price_snapshot'],
+                    ]);
+                } else {
+                    // Dokumen legacy: belum bersnapshot, perilaku lama dipertahankan (§146).
+                    $pricing_qty  = null;
+                    $pricing_unit = '';
+                    $price_from_pricelist = $row['price2'] != 0 ? $row['price2'] : $row['grand_total_price_per_pcs'];
+                    $grand_total_price_per_pcs = $price_from_pricelist != 0 ? $price_from_pricelist : (float)($row['unit_price'] ?? 0);
+                    $total_qty = $quantity_ordered*$grand_total_price_per_pcs;
+                }
+
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
@@ -269,7 +299,12 @@
               </td>
               <td class="center"><?= esc($quantity_ordered ?? '-') ?></td>
               <td class="center"><?= esc(($row['quantity_ordered2'] != 0 && $row['unit2'] != null) ? $row['unit2'] : ($row['unit1'] ?? '-')) ?></td>
-              <td class="left">Rp <?= number_format($grand_total_price_per_pcs, 2, ',', '.') ?></td>
+              <td class="left">
+                Rp <?= number_format($grand_total_price_per_pcs, 2, ',', '.') ?><?php if ($pricing_unit !== ''): ?> / <?= esc($pricing_unit) ?><?php endif ?>
+                <?php if ($pricing_qty !== null): ?>
+                  <br><span style="font-size:9px;">(<?= rtrim(rtrim($pricing_qty, '0'), '.') ?> <?= esc($pricing_unit) ?>)</span>
+                <?php endif ?>
+              </td>
               <td class="left">Rp <?= number_format($total_qty, 2, ',', '.') ?></td>
             </tr>
             <?php endforeach; ?>

@@ -56,7 +56,10 @@ use App\Services\ExcelImportService;
 use App\Services\ExcelTemplateService;
 use App\Services\ExpiryCheckService;
 use App\Services\DeliveryMaterialPoGrPdfService;
+use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
+use App\Services\DocumentCodeService;
+use App\Services\PricingService;
 use App\Services\DeliveryProductPoGrPdfService;
 use App\Services\DeliveryProductSjPdfService;
 use App\Services\PoFgPdfService;
@@ -382,6 +385,42 @@ final class ServiceFactory
     private static function logger(): LoggerInterface
     {
         return self::$logger ??= service('logger');
+    }
+
+    /**
+     * Penentu scope subcon untuk pengguna yang sedang login (§4, §5).
+     *
+     * Dibagikan lewat memo supaya scope hanya di-resolve sekali per request.
+     */
+    public static function companyScopeService(): CompanyScopeService
+    {
+        return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
+            self::logger(),
+        ));
+    }
+
+    /**
+     * Satu-satunya tempat nilai komersial dihitung (§12, §82).
+     */
+    public static function pricingService(): PricingService
+    {
+        return self::memo(PricingService::class, fn (): PricingService => new PricingService(
+            self::unitConversionService(),
+            self::logger(),
+        ));
+    }
+
+    /**
+     * Satu-satunya penghasil nomor dokumen (§62, §72).
+     *
+     * Dibagikan lewat memo supaya seluruh pemanggil dalam satu request memakai
+     * instance dan koneksi yang sama.
+     */
+    public static function documentCodeService(): DocumentCodeService
+    {
+        return self::memo(DocumentCodeService::class, fn (): DocumentCodeService => new DocumentCodeService(
+            self::logger(),
+        ));
     }
 
     /**

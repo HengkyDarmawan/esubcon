@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Support\ServiceFactory;
 
 class PurchaseOrder extends Model
 {
@@ -56,27 +57,21 @@ class PurchaseOrder extends Model
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
 
+    /**
+     * Nomor dokumen diserahkan ke DocumentCodeService (§62, §72).
+     *
+     * Isi lama method ini menghasilkan nomor dengan membaca baris terakhir
+     * (atau menghitung baris hari ini) lalu menambah satu — dua request
+     * bersamaan menerima nomor yang sama. Lihat temuan audit H-01.
+     *
+     * @see \App\Services\DocumentCodeService::next()
+     */
     protected function generatePONumber(array $data)
     {
         if (empty($data['data']['po_number'])) {
-            $year = date('Y');
-            $month = date('m');
-            
-            $lastPO = $this->select('po_number')
-                          ->like('po_number', "PO-{$year}{$month}", 'after')
-                          ->orderBy('id', 'DESC')
-                          ->first();
-            
-            if ($lastPO) {
-                $lastNumber = (int)substr($lastPO['po_number'], -4);
-                $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
-            } else {
-                $newNumber = '0001';
-            }
-            
-            $data['data']['po_number'] = "PO-{$year}{$month}-{$newNumber}";
+            $data['data']['po_number'] = ServiceFactory::documentCodeService()->next('purchase_order');
         }
-        
+
         return $data;
     }
 

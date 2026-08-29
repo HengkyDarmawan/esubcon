@@ -667,21 +667,28 @@ $routes->group('report', [
     $routes->get('getStatsByMachine', 'Report::getStatsByMachine', ['filter' => 'permission:reports.view']);
 });
 
+// Temuan audit C-03: seluruh rute PDF di bawah ini berada DI LUAR group
+// berfilter, sehingga siapa pun tanpa login dapat meng-enumerasi ID dan
+// mengunduh dokumen milik subcon mana pun — termasuk harga dan kuantitasnya.
+// §5, §74, dan §109 mewajibkan otorisasi diperiksa sebelum dokumen di-stream.
+//
+// Filter 'auth' menutup akses anonim. Pemeriksaan KEPEMILIKAN dokumen per
+// subcon menyusul bersama port CompanyScopeService.
 // Additional route for manual material order creation from transaction
-$routes->post('dashboard/transactions/create-material-order/(:num)', 'Transaction::createMaterialOrderManual/$1', ['as' => 'dashboard.transactions.createMaterialOrder']);
-$routes->get('pdf/po_fg/(:num)', 'PdfController::poFg/$1', ['as' => 'dashboard.transactions.download_po_fg']);
-$routes->get('pdf/po_material/(:num)', 'PdfController::poMaterial/$1', ['as' => 'dashboard.transactions.download_po_material']);
-$routes->get('pdf/po_gr/(:num)', 'PdfController::poGr/$1', ['as' => 'dashboard.transactions.download_po_gr']);
-$routes->get('pdf/download_sj_mo/(:num)', 'PdfController::download_sj_mo/$1', ['as' => 'dashboard.transactions.download_sj_mo']);
+$routes->post('dashboard/transactions/create-material-order/(:num)', 'Transaction::createMaterialOrderManual/$1', ['as' => 'dashboard.transactions.createMaterialOrder', 'filter' => 'auth']);
+$routes->get('pdf/po_fg/(:num)', 'PdfController::poFg/$1', ['as' => 'dashboard.transactions.download_po_fg', 'filter' => 'auth']);
+$routes->get('pdf/po_material/(:num)', 'PdfController::poMaterial/$1', ['as' => 'dashboard.transactions.download_po_material', 'filter' => 'auth']);
+$routes->get('pdf/po_gr/(:num)', 'PdfController::poGr/$1', ['as' => 'dashboard.transactions.download_po_gr', 'filter' => 'auth']);
+$routes->get('pdf/download_sj_mo/(:num)', 'PdfController::download_sj_mo/$1', ['as' => 'dashboard.transactions.download_sj_mo', 'filter' => 'auth']);
 
 // Cron endpoints (guarded by ?token=CRON_TOKEN)
 $routes->get('cron/expiry-check', 'Cron::expiryCheck');
 
-$routes->get('pdf/delivery/sj/(:num)', 'PdfController::deliverySj/$1', ['as' => 'dashboard.transactions.delivery-sj']);
-$routes->get('pdf/delivery/po-gr/(:num)', 'PdfController::deliveryPoGr/$1', ['as' => 'dashboard.transactions.delivery-po-gr']);
+$routes->get('pdf/delivery/sj/(:num)', 'PdfController::deliverySj/$1', ['as' => 'dashboard.transactions.delivery-sj', 'filter' => 'auth']);
+$routes->get('pdf/delivery/po-gr/(:num)', 'PdfController::deliveryPoGr/$1', ['as' => 'dashboard.transactions.delivery-po-gr', 'filter' => 'auth']);
 
-$routes->get('pdf/retur/sj/(:any)/(:num)', 'PdfController::returSj/$1/$2', ['as' => 'dashboard.transactions.retur-sj']);
-$routes->get('pdf/retur/po-gr/(:num)', 'PdfController::returPoGr/$1', ['as' => 'dashboard.transactions.retur-po-gr']);
+$routes->get('pdf/retur/sj/(:any)/(:num)', 'PdfController::returSj/$1/$2', ['as' => 'dashboard.transactions.retur-sj', 'filter' => 'auth']);
+$routes->get('pdf/retur/po-gr/(:num)', 'PdfController::returPoGr/$1', ['as' => 'dashboard.transactions.retur-po-gr', 'filter' => 'auth']);
 
 // ── Akuntansi: Jurnal Umum ────────────────────────────────────────────────────
 $routes->get('jurnal-umum', 'JurnalUmum::index', [

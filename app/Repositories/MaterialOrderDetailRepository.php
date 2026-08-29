@@ -61,8 +61,9 @@ final class MaterialOrderDetailRepository extends BaseRepository
         string $unit2 = '',
         float $fgOrderedQty = 0.0,
         float $bomPerFg = 0.0,
+        ?int $pricingUnitId = null,
     ): int {
-        return $this->create([
+        $row = [
             'material_order_id' => $materialOrderId,
             'product_id'        => $productId,
             'material_id'       => $materialId,
@@ -77,6 +78,72 @@ final class MaterialOrderDetailRepository extends BaseRepository
             'unit2'             => $unit2 !== '' ? $unit2 : null,
             'fg_ordered_qty'    => $fgOrderedQty > 0 ? $fgOrderedQty : null,
             'bom_per_fg'        => $bomPerFg > 0 ? $bomPerFg : null,
-        ]);
+        ];
+
+        // §12 (temuan audit C-01): begitu satuan harga diketahui, subtotal
+        // dihitung PricingService dengan mengkonversi kuantitas ke satuan harga
+        // lebih dulu — dan snapshot komersialnya ikut disimpan (§14, §82).
+        //
+        // Selama `pricelists.pricing_unit_id` belum diisi, `$pricingUnitId`
+        // bernilai null dan baris di atas dipertahankan apa adanya. Menebak
+        // satuannya berarti mengarang angka settlement (§149).
+        if ($pricingUnitId !== null) {
+            $row = array_merge($row, $this->priceLine(
+                materialId: $materialId,
+                quantityOrdered: $quantityOrdered,
+                unitName: $unit,
+                unitPrice: $unitPrice,
+                pricingUnitId: $pricingUnitId,
+            ));
+        }
+
+        return $this->create($row);
+    }
+
+    /**
+     * Hitung nilai komersial satu baris lewat PricingService.
+     *
+     * Bila konversinya gagal — satuan tidak dikenal, dimensi tak cocok — nilai
+     * lama dipertahankan dan kegagalannya dicatat. Pembuatan PO tidak digagalkan
+     * oleh masalah master data, tetapi juga tidak menyimpan angka yang mengaku
+     * benar padahal belum tentu.
+     *
+     * @return array<string, mixed>
+     */
+    private function priceLine(
+        int $materialId,
+        float $quantityOrdered,
+        string $unitName,
+        float $unitPrice,
+        int $pricingUnitId,
+    ): array {
+        $unitRow = $unitName === ''
+            ? null
+            : db_connect()->table('units')->select('id')->where('name', $unitName)->get()->getFirstRow('array');
+
+        if ($unitRow === null) {
+            return [];
+        }
+
+        try {
+            $pricing = \App\Support\ServiceFactory::pricingService();
+
+            return $pricing->toDetailColumns($pricing->quote(
+                itemType: \App\Services\UnitConversionService::ITEM_MATERIAL,
+                itemId: $materialId,
+                qty: $quantityOrdered,
+                transactionUnitId: (int) $unitRow['id'],
+                unitPrice: $unitPrice,
+                pricingUnitId: $pricingUnitId,
+            ));
+        } catch (\App\Exceptions\BusinessRuleException $e) {
+            $this->logger->warning('[Pricing] gagal menghitung nilai baris material order: ' . $e->getMessage(), [
+                'material_id'     => $materialId,
+                'unit'            => $unitName,
+                'pricing_unit_id' => $pricingUnitId,
+            ]);
+
+            return [];
+        }
     }
 }

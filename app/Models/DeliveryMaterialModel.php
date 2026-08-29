@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Support\ServiceFactory;
 
 class DeliveryMaterialModel extends Model
 {
@@ -49,20 +50,19 @@ class DeliveryMaterialModel extends Model
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
 
+    /**
+     * Nomor dokumen diserahkan ke DocumentCodeService (§62, §72).
+     *
+     * Isi lama method ini menghasilkan nomor dengan membaca baris terakhir
+     * (atau menghitung baris hari ini) lalu menambah satu — dua request
+     * bersamaan menerima nomor yang sama. Lihat temuan audit H-01.
+     *
+     * @see \App\Services\DocumentCodeService::next()
+     */
     protected function generateCode(array $data)
     {
-        if (!isset($data['data']['code']) || empty($data['data']['code'])) {
-            $last = $this->orderBy('id', 'DESC')->first();
-
-            if ($last) {
-                $lastCode = $last['code'];
-                $number = (int) substr($lastCode, 5);
-                $newCode = 'DLVMT' . str_pad($number + 1, 6, '0', STR_PAD_LEFT);
-            } else {
-                $newCode = 'DLVMT000001';
-            }
-
-            $data['data']['code'] = $newCode;
+        if (empty($data['data']['code'])) {
+            $data['data']['code'] = ServiceFactory::documentCodeService()->next('delivery_material');
         }
 
         return $data;
@@ -245,8 +245,8 @@ class DeliveryMaterialModel extends Model
             )", null, false);
         }
 
-        if (session()->get('main') == 0) {
-            $subconId = (int) session()->get('subcon_id');
+        if (! ServiceFactory::companyScopeService()->canSeeAllSubcons()) {
+            $subconId = (int) ServiceFactory::companyScopeService()->subconId();
             // Delivery "milik" penjahit bila transaksi header ATAU salah satu transaksi
             // detail ber-subcon = penjahit. Header menangani delivery single-transaksi
             // (termasuk yang belum punya detail); detail menangani multi-transaksi.

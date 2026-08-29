@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Support\ServiceFactory;
 
 class ReturModel extends Model
 {
@@ -58,20 +59,19 @@ class ReturModel extends Model
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
 
+    /**
+     * Nomor dokumen diserahkan ke DocumentCodeService (§62, §72).
+     *
+     * Isi lama method ini menghasilkan nomor dengan membaca baris terakhir
+     * (atau menghitung baris hari ini) lalu menambah satu — dua request
+     * bersamaan menerima nomor yang sama. Lihat temuan audit H-01.
+     *
+     * @see \App\Services\DocumentCodeService::next()
+     */
     protected function generateCode(array $data)
     {
-        if (!isset($data['data']['code']) || empty($data['data']['code'])) {
-            $last = $this->orderBy('id', 'DESC')->first();
-
-            if ($last) {
-                $lastCode = $last['code'];
-                $number = (int) substr($lastCode, 3);
-                $newCode = 'RTR' . str_pad($number + 1, 6, '0', STR_PAD_LEFT);
-            } else {
-                $newCode = 'RTR000001';
-            }
-
-            $data['data']['code'] = $newCode;
+        if (empty($data['data']['code'])) {
+            $data['data']['code'] = ServiceFactory::documentCodeService()->next('retur');
         }
 
         return $data;

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Support\ServiceFactory;
 
 class MaterialOrderModel extends Model
 {
@@ -52,20 +53,22 @@ class MaterialOrderModel extends Model
     protected $beforeDelete = [];
     protected $afterDelete = [];
     
+    /**
+     * Nomor dokumen diserahkan ke DocumentCodeService (§62, §72).
+     *
+     * Isi lama method ini menghasilkan nomor dengan membaca baris terakhir
+     * (atau menghitung baris hari ini) lalu menambah satu — dua request
+     * bersamaan menerima nomor yang sama. Lihat temuan audit H-01.
+     *
+     * @see \App\Services\DocumentCodeService::next()
+     */
     protected function generateOrderNumber(array $data)
     {
         if (empty($data['data']['order_number'])) {
-            $data['data']['order_number'] = 'MO-' . date('Ymd') . '-' . str_pad($this->getNextSequence(), 4, '0', STR_PAD_LEFT);
+            $data['data']['order_number'] = ServiceFactory::documentCodeService()->next('material_order');
         }
-        
+
         return $data;
-    }
-    
-    protected function getNextSequence()
-    {
-        $today = date('Y-m-d');
-        $count = $this->where('DATE(created_at)', $today)->countAllResults();
-        return $count + 1;
     }
     
     public function getMaterialOrderWithDetails($id)
@@ -131,6 +134,11 @@ class MaterialOrderModel extends Model
             mo_det.is_others_material,
             mo_det.fg_ordered_qty,
             mo_det.bom_per_fg,
+            mo_det.pricing_qty,
+            mo_det.pricing_unit_id,
+            mo_det.unit_price_snapshot,
+            mo_det.priced_on,
+            pricing_unit.name as pricing_unit_name,
             COALESCE(p.name, mo_det.material_name) as material_name,
             p.code as material_code,
             COALESCE(fgp.name, mo_det.material_name) as product_name,
@@ -146,6 +154,9 @@ class MaterialOrderModel extends Model
         ->join('main_products p', 'p.id = pd.main_product_id','left')
         ->join('main_products fgp', 'fgp.id = mo_det.product_id','left')
         ->join('units', 'units.id = p.unit_id','left')
+        // §14/§143: satuan harga yang TERSIMPAN di baris, bukan yang berlaku
+        // sekarang — supaya dokumen lama tetap terbaca sebagaimana diterbitkan.
+        ->join('units pricing_unit', 'pricing_unit.id = mo_det.pricing_unit_id','left')
         ->where('material_orders.purchase_order_id', $poId)
         ->orderBy('mo_det.id', 'ASC')
         ->findAll();

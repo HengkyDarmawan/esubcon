@@ -24,7 +24,7 @@ class Transaction extends BaseController
         $search      = $this->request->getGet('search');
         $dateFrom    = $this->request->getGet('date_from') ?: date('Y-m-01');
         $dateTo      = $this->request->getGet('date_to')   ?: date('Y-m-t');
-        $subconId    = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $subconId    = ! $this->scope()->canSeeAllSubcons() ? (int) $this->scope()->subconId() : null;
         $showDeleted = $this->request->getGet('show_deleted') == '1';
 
         $page  = ServiceFactory::transactionRepository()
@@ -47,7 +47,7 @@ class Transaction extends BaseController
     {
         $perPage  = TransactionRules::clampPerPage($this->request->getGet('per_page'));
         $search   = $this->request->getGet('search');
-        $subconId = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $subconId = ! $this->scope()->canSeeAllSubcons() ? (int) $this->scope()->subconId() : null;
 
         $page = ServiceFactory::transactionRepository()
             ->paginateFinished($perPage, $search, $subconId);
@@ -188,8 +188,40 @@ class Transaction extends BaseController
     }
 
     /** GET /transaction/view/{id}. */
+    /**
+     * Subcon pemilik sebuah schedule.
+     *
+     * Dibaca langsung dari tabel supaya penjaga tetap bekerja pada method
+     * yang tidak lebih dulu memuat entitasnya.
+     */
+    private function subconOfTransaction(int $id): ?int
+    {
+        $row = db_connect()->table('transactions')
+            ->select('subcon_id')
+            ->where('id', $id)
+            ->get()
+            ->getFirstRow('array');
+
+        return isset($row['subcon_id']) ? (int) $row['subcon_id'] : null;
+    }
+
+    /**
+     * Penjaga kepemilikan untuk aksi berbasis ID (temuan audit C-04).
+     *
+     * Sebelumnya penyaringan subcon hanya diterapkan pada DAFTAR, sehingga
+     * schedule milik subcon lain dapat dibuka, disunting, bahkan dihapus
+     * hanya dengan menebak ID-nya (§5).
+     */
+    private function denyUnlessOwnsTransaction(int $id): ?RedirectResponse
+    {
+        return $this->denyUnlessSubcon($this->subconOfTransaction($id), self::ROUTE_INDEX);
+    }
     public function view(int $id): RedirectResponse|string
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         try {
             $transaction = ServiceFactory::transactionRepository()->findWithDetailsOrFail($id);
         } catch (\App\Exceptions\NotFoundException) {
@@ -202,6 +234,10 @@ class Transaction extends BaseController
     /** GET /transaction/material/{id}. */
     public function material(int $id): RedirectResponse|string
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         try {
             $transaction = ServiceFactory::transactionRepository()->findWithDetailsOrFail($id);
         } catch (\App\Exceptions\NotFoundException) {
@@ -219,6 +255,10 @@ class Transaction extends BaseController
     /** POST — subcon-side confirmation (status_sj = 1). */
     public function material_save(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         return $this->requirePostThen(
             fn (): RedirectResponse => FlashResponder::redirect(
                 redirect()->back(),
@@ -231,6 +271,10 @@ class Transaction extends BaseController
     /** POST — IRC-side approval (status_sj = 2). */
     public function material_approve(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         return $this->requirePostThen(
             fn (): RedirectResponse => FlashResponder::redirect(
                 redirect()->back(),
@@ -243,6 +287,10 @@ class Transaction extends BaseController
     /** POST — final receipt (status_sj = 3) with material reconciliation. */
     public function material_finished(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -267,6 +315,10 @@ class Transaction extends BaseController
     /** POST — manually trigger material order generation for an existing transaction. */
     public function createMaterialOrderManual(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionService()->generateMaterialOrder(
             transactionId: $id,
             actorId: (int) session()->get('user_id'),
@@ -282,6 +334,10 @@ class Transaction extends BaseController
     /** GET /transaction/edit/{id} — legacy purchase_orders form. */
     public function edit(int $id): RedirectResponse|string
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionService()->fetchPurchaseOrderWithDetails($id);
         if (! $result->isSuccess()) {
             return redirect()->route(self::ROUTE_INDEX)->with('error', 'Transaction not found');
@@ -292,6 +348,10 @@ class Transaction extends BaseController
     /** POST /transaction/update/{id} — legacy purchase_orders update. */
     public function update(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -323,6 +383,10 @@ class Transaction extends BaseController
     /** GET /transaction/delete/{id} — soft delete (sets deleted_at). */
     public function delete(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionService()
             ->softDeleteTransaction($id, (int) session()->get('user_id'));
 
@@ -336,6 +400,10 @@ class Transaction extends BaseController
     /** GET /transaction/restore/{id} — restore soft-deleted transaction. */
     public function restore(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionService()
             ->restoreTransaction($id, (int) session()->get('user_id'));
 
@@ -349,6 +417,10 @@ class Transaction extends BaseController
     /** GET /transaction/destroy/{id} — permanent hard delete (cascade details). */
     public function destroy(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionService()
             ->deleteTransaction($id, (int) session()->get('user_id'));
 
@@ -362,6 +434,10 @@ class Transaction extends BaseController
     /** POST /transaction/update-status/{id} — start production. */
     public function updateStatus(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -393,6 +469,10 @@ class Transaction extends BaseController
     /** GET /transaction/cancel/{id} — soft cancel. */
     public function cancel(int $id): RedirectResponse
     {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionService()
             ->cancelTransaction($id, (int) session()->get('user_id'));
 

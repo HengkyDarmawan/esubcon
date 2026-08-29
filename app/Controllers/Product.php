@@ -73,8 +73,8 @@ class Product extends BaseController
             return redirect()->back()->withInput()->with('errors', ['Nama Produk tidak boleh sama per subcon']);
         }
 
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
         }else{
             $subconId = $this->request->getPost('subcon_id');
         }
@@ -118,8 +118,8 @@ class Product extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
-        if (session()->get('main') == 0) {
-            $subconId = session()->get('subcon_id');
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $subconId = $this->scope()->subconId();
         }else{
             $subconId = $this->request->getPost('subcon_id');
         }

@@ -158,18 +158,32 @@ class Database extends Config
     //    ];
 
     /**
-     * This database connection is used when running PHPUnit database tests.
+     * Koneksi database untuk PHPUnit.
+     *
+     * Sengaja memakai PostgreSQL, bukan SQLite in-memory bawaan CI4.
+     *
+     * `InitialSchema` ditulis sebagai SQL PostgreSQL mentah, dan migration lain
+     * memakai fitur khas Postgres — partial index, `ON CONFLICT`, tipe `numeric`.
+     * Tidak satu pun dapat dijalankan SQLite. Menguji di atas mesin yang berbeda
+     * dari produksi juga akan melewatkan justru invarian yang paling penting
+     * (§85, §102).
+     *
+     * Database `subcon_b_test` TERPISAH dari database kerja. Penyiapan sekali jalan:
+     *
+     *     CREATE DATABASE subcon_b_test;
+     *
+     * Kredensialnya diambil dari `.env`, sehingga tidak ada rahasia di repo.
      *
      * @var array<string, mixed>
      */
     public array $tests = [
         'DSN'         => '',
-        'hostname'    => '127.0.0.1',
+        'hostname'    => 'localhost',
         'username'    => '',
         'password'    => '',
-        'database'    => ':memory:',
-        'DBDriver'    => 'SQLite3',
-        'DBPrefix'    => 'db_',  // Needed to ensure we're working correctly with prefixes live. DO NOT REMOVE FOR CI DEVS
+        'database'    => 'subcon_b_test',
+        'DBDriver'    => 'Postgre',
+        'DBPrefix'    => '',
         'pConnect'    => false,
         'DBDebug'     => true,
         'charset'     => 'utf8',
@@ -179,7 +193,7 @@ class Database extends Config
         'compress'    => false,
         'strictOn'    => false,
         'failover'    => [],
-        'port'        => 3306,
+        'port'        => 5432,
         'foreignKeys' => true,
         'busyTimeout' => 1000,
         'dateFormat'  => [

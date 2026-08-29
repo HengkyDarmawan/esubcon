@@ -1,0 +1,602 @@
+# Perbandingan Dua Jalur Pengembangan
+
+> Dibuat 2026-08-29 setelah `git rebase -i` `redesign-code` ke `cd0700b` dibatalkan karena konflik.
+> Dokumen pendamping: [`PROJECT_AUDIT_REPORT.md`](PROJECT_AUDIT_REPORT.md),
+> [`TARGET_REFACTOR_PLAN.md`](TARGET_REFACTOR_PLAN.md).
+
+---
+
+## 1. Ringkasan
+
+Dua jalur berpisah dari commit yang sama, `168498a "Update EmployeeModel.php"`:
+
+| | Jalur A — `redesign-code` (`ef1f7ee`) | Jalur B — `cd0700b` |
+|---|---|---|
+| Commit sejak titik pisah | **6** | **128** |
+| Penulis | HengkyDarmawan (sesi audit ini) | abdulrizky |
+| Fokus | Memperbaiki fondasi yang salah | Membangun fitur yang belum ada |
+| Controller | 21 | **41** |
+| Model | 34 | **58** |
+| Service | 6 | **17** |
+| Repository | 0 | **25** |
+| DTO / Enums / Support | 0 | **3 / 9 / 3** |
+| Seeder | 2 | **53** |
+| Migration | 51 (36 lama + 15 baru) | 25 (1 InitialSchema + 24 baru) |
+| Test bisnis | **109** | **0** |
+
+**Keduanya tidak saling menggantikan.** Jalur B jauh lebih lengkap secara fitur; jalur A lebih benar
+secara fondasi. Sebagian besar temuan CRITICAL di laporan audit **masih terbuka di jalur B**.
+
+---
+
+## 2. Yang hanya ada di Jalur B (dan jalur A tidak punya)
+
+Ini modul yang laporan audit saya nyatakan "belum ada sama sekali" — ternyata sudah dibangun di sana:
+
+| Modul | Tabel / berkas | Menutup |
+|---|---|---|
+| **Produksi & QC** | `checkups`, `master_checkups`, `ng_checkups` | §39–§51 |
+| **Material Shipment** | `delivery_materials`, `delivery_material_details` | §36 (langkah 10) |
+| **Stock Reservation** | `stock_reservations` (+ `released_reason`, `released_at`) | §22 "Reserved" |
+| **Retur** | `returs`, `retur_details` | §43 |
+| **Restrukturisasi BOM** | `main_boms`, `main_bom_details` | §15 sebagian |
+| **Restrukturisasi Pricelist** | `main_pricelists`, `main_pricelist_details`, `main_pricelist_services` | §17 sebagian |
+| **Akuntansi** | `CreateAkuntansiTables` | §82 sebagian |
+| **Import Excel terstruktur** | `ExcelImportService` + DTO (`ImportHeader`, `ImportDetailRow`) | §75 sebagian |
+| **Soft delete + force delete** | beberapa migration | §73 |
+| **Enum terpusat** | `app/Enums/` — 9 enum status | §105 |
+| **Lapisan Repository** | `app/Repositories/` — 25 berkas | §84 |
+| **PDF lengkap** | 7 PDF service (PO FG, PO Material, SJ, GR) | §91 |
+
+`stock_reservations` layak disorot: itu konsep **Reserved** dari §22 yang jalur A sama sekali belum
+punya, dan strukturnya benar — ada status, alasan pelepasan, dan waktunya.
+
+---
+
+## 3. Yang hanya ada di Jalur A (dan jalur B tidak punya)
+
+| Perbaikan | Temuan | Status di jalur B |
+|---|---|---|
+| Tabel `companies` + `company_type` | §3 | **tidak ada** |
+| `role_type` (SUPER_ADMIN/PRINCIPAL/SUBCON/QC) | §4 | **tidak ada** |
+| `CompanyScopeService` + filter | C-04 | **tidak ada** |
+| Dimensi satuan + penolakan KG→PCS | §8 | **tidak ada** |
+| Konversi satuan khusus produk/material | §9 | **tidak ada** |
+| Base unit / display unit per item | §10, §11 | **tidak ada** |
+| `pricing_unit_id` di pricelist | **C-01** | **tidak ada** |
+| Snapshot komersial di item transaksi | §14, §82 | **tidak ada** |
+| `inventory_movements` + `inventory_balances` | **C-08** | **tidak ada** |
+| `document_counters` (nomor anti-balapan) | H-01 | **tidak ada** |
+| Selisih & outstanding penerimaan | **C-02**, §25, §26 | **tidak ada** |
+| Aritmetika BCMath (bukan float) | §13 | **tidak ada** |
+| 109 test bisnis | §100 | **tidak ada** |
+
+---
+
+## 4. Temuan audit: status di kedua jalur
+
+| # | Temuan | Jalur A | Jalur B | Catatan |
+|---|---|:--:|:--:|---|
+| C-01 | Harga tanpa konversi satuan | **beres** | **terbuka** | `qty × price` masih ada di 8 berkas jalur B, termasuk callback `MaterialOrderDetailModel` yang sama |
+| C-02 | GR tidak menambah stok | **beres** | **terbuka** | tidak ada layer penerimaan yang memposting stok |
+| C-03 | Rute PDF tanpa auth | **beres** | **terbuka** | 5+ rute `pdf/*` di luar group `auth` |
+| C-04 | Tidak ada isolasi antar-subcon | **beres** | **sebagian** | ada penyaringan `subcon_id` di 6 controller, tapi berbasis session ad-hoc, bukan satu engine |
+| C-05 | Schedule terduplikasi | **terbuka** | **beres** | pola `status_po = 4` hilang sepenuhnya di jalur B; `createMaterialOrderManual()` kini memanggil `TransactionService::generateMaterialOrder()` tanpa menyalin schedule |
+| C-06 | `rand()` di dashboard | terbuka | **terbuka** | `getTotalPO()` masih `rand(10,50)`; 4 kemunculan |
+| C-07 | Kuantitas bertipe INT | **beres** (`numeric(20,6)`) | **sebagian** (`numeric(10,2)`) | jalur B memperbaiki tipenya, tapi skala 2 desimal; `finish_goods.quantity` masih `integer` |
+| C-08 | Stok tanpa ledger | **beres** | **terbuka** | mutasi langsung tinggal 1 (`Checkup.php`), tapi tidak ada ledger append-only |
+| H-01 | Nomor dokumen rawan balapan | **beres** | **terbuka** | |
+| §13 | Float untuk uang/stok | **beres** | **terbuka** | `UnitConversionService` jalur B memakai `float` di seluruh API-nya |
+
+### Catatan khusus: `UnitConversionService` jalur B
+
+Kelas itu punya nama sama dengan milik jalur A tetapi perilakunya berbeda pada tiga hal:
+
+1. **Memakai `float`**, bukan string desimal + BCMath (§13).
+2. **Tidak memeriksa dimensi** — KG→PCS akan lolos bila ada barisnya (§8).
+3. Bila satuan tidak ditemukan, ia **mengembalikan kuantitas apa adanya**:
+
+   ```php
+   if ($fromUnit === null || $toUnit === null) {
+       return $quantity;   // diam-diam tidak dikonversi
+   }
+   ```
+
+   §7 dan §149 justru meminta kegagalan yang eksplisit. Nilai yang tidak dikonversi akan mengalir
+   ke stok dan harga tanpa ada yang menyadarinya.
+
+Sisi baiknya: ia **melempar exception** ketika aturan konversi tidak ada, dan `pickBomRatio()`
+sengaja menolak menebak — dua keputusan yang sejalan dengan dokumen target.
+
+---
+
+## 5. Titik bentrok
+
+Rebase berhenti di tiga berkas, dan ketiganya memang berat:
+
+| Berkas | Kenapa bentrok |
+|---|---|
+| `app/Config/Routes.php` | A menambah filter `auth`/`companyscope`; B menambah puluhan rute baru |
+| `app/Controllers/Transaction.php` | A menambah 9 penjaga scope; B menulis ulang hampir seluruhnya ke service |
+| `app/Controllers/Dashboard.php` | A mengganti `'penjahit'` dengan scope service; B menambah query akuntansi |
+
+**Bentrok yang jauh lebih dalam ada di migration.** Jalur B membuang seluruh 36 migration lama dan
+menggantinya dengan satu `2025-08-10-000000_InitialSchema.php`. Ke-15 migration jalur A dibangun di
+atas 36 migration lama itu. Keduanya **tidak dapat dijalankan berurutan** — bukan konflik teks,
+melainkan dua sejarah skema yang berbeda.
+
+---
+
+## 6. Rekomendasi
+
+**Jalur B sebagai basis, perbaikan jalur A di-port ke atasnya.** Alasannya:
+
+- 128 commit fitur jauh lebih mahal untuk dibuat ulang daripada 15 migration fondasi.
+- Modul yang hanya ada di B (QC, shipment, reservation, retur, akuntansi) adalah pekerjaan besar.
+- Perbaikan jalur A sebagian besar **aditif**: tabel baru dan service baru, bukan penulisan ulang.
+
+Melakukan rebase seperti yang tadi dijalankan **tidak akan berhasil**, karena memaksa 15 migration
+jalur A menempel di atas sejarah skema yang sudah dibuang.
+
+### Urutan port yang disarankan
+
+Dikerjakan sebagai commit baru di atas `cd0700b`, bukan sebagai rebase:
+
+| # | Yang di-port | Kenapa lebih dulu | Perkiraan |
+|---|---|---|---|
+| 1 | `document_counters` + `DocumentCodeService` | berdiri sendiri, nol bentrok | ringan |
+| 2 | Rute PDF ke dalam `auth` (C-03) | satu baris per rute | ringan |
+| 3 | `companies` + `role_type` + `CompanyScopeService` | dasar semua isolasi | sedang |
+| 4 | Dimensi satuan + base unit + konversi per-item | dasar pricing & ledger | sedang |
+| 5 | `pricing_unit_id` + snapshot + `PricingService` (C-01) | butuh #4 | sedang |
+| 6 | `inventory_movements` + `InventoryService` (C-08) | butuh #4; harus diselaraskan dengan `stock_reservations` milik B | berat |
+| 7 | Selisih & outstanding penerimaan (C-02) | butuh #6 | sedang |
+| 8 | 109 test | mengunci semuanya | sedang |
+
+Nomor 6 yang paling perlu kehati-hatian: jalur B sudah punya `stock_reservations` dan
+`material_transactions`. Ledger jalur A harus **melengkapi**, bukan menduplikasi — `stock_reservations`
+mengisi konsep Reserved (§22) yang justru belum ada di jalur A.
+
+### Yang perlu dikonfirmasi pemilik proyek
+
+1. Apakah `cd0700b` memang jalur yang dilanjutkan, atau ada jalur ketiga?
+2. Apakah `redesign-database` (terlihat di riwayat merge B) masih hidup?
+3. Database `subcon` saat ini memuat skema jalur A. Menjalankan `InitialSchema` jalur B di atasnya
+   akan bentrok — perlu database bersih atau langkah penyelarasan tersendiri.
+
+---
+
+## 7. Catatan atas laporan audit
+
+`PROJECT_AUDIT_REPORT.md` dikerjakan terhadap commit `fd02fb8`, yaitu jalur A. Beberapa
+kesimpulannya **tidak berlaku untuk jalur B**, terutama:
+
+- "Production Run, QC bertingkat, NG/reject: belum ada sama sekali" — **sudah ada** di jalur B
+  (`checkups`, `ng_checkups`, `master_checkups`).
+- "Tidak ada layer service" — jalur B punya 17 service dan 25 repository.
+- "Nol test bisnis" — masih benar untuk jalur B.
+
+- "Schedule terduplikasi saat membuat material order" (C-05) — **sudah diperbaiki** di jalur B.
+
+Yang **tetap berlaku untuk kedua jalur**: C-01, C-02, C-03, C-06, H-01, dan §13 (float). Ini
+memperkuat kesimpulan bahwa perbaikan jalur A tetap dibutuhkan, hanya saja tempatnya di atas
+jalur B.
+
+Konsekuensi praktis: **langkah 5 tidak perlu dikerjakan lagi.** C-05 — satu-satunya alasan langkah
+itu diprioritaskan — sudah selesai di jalur B. Yang tersisa dari langkah 5 hanyalah
+`document_references` (§64) untuk referensi dokumen jamak, dan itu lebih tepat dikerjakan setelah
+penggabungan.
+
+---
+
+## 8. Status Port ke Jalur B (2026-08-29)
+
+Branch kerja: **`port-foundation`**, bercabang dari `cd0700b`.
+Database kerja: **`subcon_b`**; database test: **`subcon_b_test`** (keduanya terpisah dari `subcon`
+milik jalur A, yang tetap utuh).
+
+### Port 1 — Document Code Generator (H-01) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-100000_CreateDocumentCountersTable.php` | baru |
+| `app/Config/DocumentCodes.php` | baru |
+| `app/Services/DocumentCodeService.php` | baru |
+| `app/Support/ServiceFactory.php` | + `documentCodeService()` |
+| 6 model | generator dialihkan ke service |
+| `tests/database/DocumentCodeServiceTest.php` | baru — 16 test |
+
+Jalur B ternyata punya **6 generator aktif**, bukan 5 seperti jalur A: bertambah `DLVMT`
+(surat jalan material), `DLVFG` (surat jalan FG), dan `RTR` (retur). Format lama dipertahankan
+persis, termasuk `DLVFG` yang memakai 5 digit sementara yang lain 6 (§62 mengizinkan penamaan mapan
+tetap dipakai).
+
+Penghitung **di-backfill dari dokumen yang sudah ada** saat migration dijalankan, sehingga penomoran
+melanjutkan — bukan mengulang dari 1 dan menabrak data seeder.
+
+Port ini mengikuti konvensi jalur B, bukan memaksakan konvensi jalur A: `declare(strict_types=1)`,
+constructor promotion, named arguments, `LoggerInterface` di-inject, exception lewat
+`NotFoundException::forEntity()` dan `BusinessRuleException::ruleViolation()`, serta pendaftaran
+lewat `ServiceFactory::memo()`.
+
+**Uji konkurensi**, 6 proses paralel × 25 nomor:
+
+| | Pola lama | Sekarang |
+|---|---:|---:|
+| Nomor terbit | 150 | 150 |
+| Nomor unik | 40 | **150** |
+| Nomor kembar | 110 | **0** |
+
+Hasil baru berurutan rapat `DLVMT000001`–`DLVMT000150`.
+
+### Port 2 — Rute PDF tanpa autentikasi (C-03) · selesai
+
+Jalur B punya **8 rute PDF** di luar seluruh group berfilter (jalur A hanya 1), ditambah
+`create-material-order` yang juga terbuka. Kesembilannya kini memakai `'filter' => 'auth'`.
+
+`cron/expiry-check` sengaja **tidak** disentuh — endpoint itu memang dijaga token sendiri.
+
+Pemeriksaan **kepemilikan** dokumen per subcon belum ada; itu menyusul bersama port
+`CompanyScopeService` (port 3). Untuk saat ini akses anonim sudah tertutup.
+
+### Temuan baru pada jalur B
+
+**Rangkaian migration tidak dapat berjalan di database bersih.**
+`2026-06-30-000003_FixCheckupPermissions` menyisipkan permission yang merujuk baris `menus` hasil
+**seeder**, sehingga `php spark migrate` gagal di tengah dengan pelanggaran foreign key. Urutan yang
+benar adalah:
+
+```
+php spark migrate            # berhenti setelah 21 dari 24 migration
+php spark db:seed DatabaseSeeder
+php spark migrate            # menyelesaikan 3 sisanya
+```
+
+Ini melanggar §96 (migration harus dapat dijalankan berurutan) dan menyulitkan setup lingkungan
+baru maupun CI. Akibat praktisnya, `DocumentCodeServiceTest` memakai `$migrate = false` dan
+bergantung pada database test yang disiapkan sekali di muka — didokumentasikan di dalam berkas
+testnya.
+
+**Empat generator mati** (`MaterialModel`, `PricelistModel`, `ProductModel`, `SubconModel`) punya
+`generateCode()` lengkap tetapi tidak terdaftar di `$beforeInsert`, sama seperti di jalur A.
+Sengaja dibiarkan agar diff port tetap kecil; pembersihannya terpisah.
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 3 | `companies` + `role_type` + `CompanyScopeService` | C-04 | dasar semua isolasi; sekaligus melengkapi port 2 dengan cek kepemilikan |
+| 4 | Dimensi satuan + base unit + konversi per-item | §8–§11 | `UnitConversionService` jalur B perlu diselaraskan: ia memakai `float` dan mengembalikan kuantitas apa adanya bila satuan tidak ditemukan |
+| 5 | `pricing_unit_id` + snapshot + `PricingService` | C-01 | butuh #4 |
+| 6 | `inventory_movements` + `InventoryService` | C-08 | butuh #4; harus melengkapi `stock_reservations` milik jalur B, bukan menduplikasi |
+| 7 | Selisih & outstanding penerimaan | C-02 | butuh #6 |
+
+### Port 3 — Company Scope & Auth (C-04) · selesai
+
+**Keputusan desain: tidak menambahkan tabel `companies`.**
+
+Jalur B ternyata **sudah memodelkan PT IRC** lewat kolom `subcons.main`:
+
+```
+#1  SC000003  PT. IRC INOAC INDONESIA   main=1
+#2  SC000002  YONGAN INDOMAJU           main=0
+#35 WKI       PT WASA KHARISMA          main=0
+#37 NEXA-001  PT NEXA                   main=0
+```
+
+Menambahkan tabel `companies` dari jalur A akan menciptakan model kedua untuk pertanyaan yang sama —
+persis yang dilarang §149. `CompanyScopeService` karena itu dibangun **di atas** `subcons.main`, dan
+`role_type` melengkapi, bukan menggantikan: `main` menjawab "perusahaan mana", `role_type` menjawab
+"boleh berbuat apa".
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-110000_AddRoleTypeToRoles.php` | baru |
+| `app/Services/CompanyScopeService.php` | baru |
+| `app/Controllers/BaseController.php` | + `scope()`, `denyUnlessSubcon()` |
+| `app/Support/ServiceFactory.php` | + `companyScopeService()` |
+| `app/Controllers/Transaction.php` | + 13 penjaga kepemilikan |
+| `app/Controllers/PdfController.php` | + 8 penjaga + 3 helper resolusi subcon |
+| `Dashboard`, `Product`, `Service`, `TransactionMaterial`, `TransactionService` | keputusan akses pindah dari session ke service |
+| `DeliveryMaterialModel`, `DeliveryProductModel` | idem |
+| `tests/database/CompanyScopeServiceTest.php` | baru — 16 test |
+
+Backfill `role_type` mempertahankan perilaku hari ini: `admin` → SUPER_ADMIN, `penjahit` → SUBCON,
+`admin_checkup2`/`admin_checkup3` → QC. Peran yang tidak dikenali dibiarkan NULL dan diperlakukan
+sebagai tidak berhak, bukan ditebak.
+
+**Dua kelemahan yang ditutup:**
+
+1. **Keputusan akses diambil dari session.** `if (session()->get('main') == 0)` muncul di 9 tempat,
+   dan session diisi sekali saat login lalu tidak pernah diverifikasi ulang. Service membaca dari
+   database, sehingga perubahan hak berlaku seketika. Diuji lewat
+   `testSessionCannotEscalateScope()`: menyetel `session('main') = 1` **tidak** memperluas akses.
+
+2. **Penyaringan hanya pada DAFTAR, bukan akses berbasis ID.** Inilah C-04 yang sebenarnya.
+   `Transaction::view/edit/update/delete/restore/destroy/cancel/updateStatus/material*` dan seluruh
+   endpoint PDF mengambil dokumen apa pun yang ID-nya ditebak. Kini 21 endpoint memeriksa
+   kepemilikan; pesan penolakan sengaja tidak membedakan "tidak ada" dan "bukan milik Anda" supaya
+   keberadaan dokumen subcon lain tidak dapat diintip.
+
+Port ini melengkapi port 2: rute PDF kini tertutup untuk anonim **dan** untuk subcon lain.
+
+**Catatan:** `session('main')` masih dipakai di 8 tempat pada view untuk menyembunyikan/menampilkan
+elemen UI. Itu murni tampilan dan tidak menentukan akses — §5 mengizinkannya selama penegakan ada di
+sisi server, yang kini terpenuhi. Penyelarasannya bisa menyusul.
+
+**Temuan tambahan:** `tests/database/ExampleDatabaseTest.php` bawaan CI4 memakai `$refresh` default,
+yang me-regress seluruh skema sebelum tiap test dan merontokkan database untuk test lain. Karena
+rangkaian migration jalur ini tidak dapat dijalankan ulang sendiri (butuh seeder di tengah), efeknya
+fatal. `$refresh = false` ditambahkan.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (37 tests, 84 assertions)
+git diff --stat cd0700b            → 20 berkas
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01 nomor dokumen rawan balapan | **beres** |
+| C-03 rute PDF tanpa auth | **beres** |
+| C-04 isolasi antar-subcon | **beres** |
+| C-01, C-02, C-06, C-08, §13 | masih terbuka |
+
+### Port 4 — Dimensi Satuan, Satuan Dasar, Konversi per Item (§8–§11, §13, §14) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-120000_CreateUnitDimensions.php` | baru |
+| `app/Services/UnitConversionService.php` | jalur ketat ditambahkan; satu bug arah diperbaiki |
+| `UnitModel`, `ProductModel`, `MaterialModel` | + kolom baru |
+| `tests/database/UnitConversionServiceTest.php` | baru — 23 test |
+
+**Yang ditambahkan:** `unit_dimensions` (WEIGHT/LENGTH/QUANTITY/VOLUME), `units.dimension_id` +
+`is_base`, `product_unit_conversions` (aturan khusus item, mendukung produk maupun material,
+ber-masa berlaku), `base_unit_id`/`display_unit_id` pada `products` dan `materials`, presisi
+`unit_conversions.ratio` naik ke `numeric(20,6)`, plus UNIQUE pasangan konversi dan CHECK rasio
+positif.
+
+**Service kini punya dua jalur, dan itu disengaja:**
+
+- *Jalur lama* (`convertByUnitNames`, `pickBomRatio`) — dipakai `AbstractTransactionService` dan
+  `TransactionMaterialService`. Perilakunya dipertahankan agar pemanggil tidak berubah.
+- *Jalur ketat* (`convertForItem`, `toBaseFor`, `getFactorSnapshotForItem`) — untuk kode baru.
+  BCMath (§13), memeriksa dimensi (§8), mendukung aturan khusus item (§9), menyediakan snapshot (§14),
+  dan merangkai konversi lewat satuan perantara (TON → KG → GRAM).
+
+Jalur lama masih memakai `float` karena mengubah tanda tangannya berarti menyentuh seluruh rantai
+pemanggil sekaligus; konversi bertahap ini menjaga perubahan tetap dapat ditinjau (§147).
+
+#### Dua bug nyata yang ditemukan dan ditutup
+
+**1. `convertByUnitNames()` arahnya TERBALIK.**
+
+Semantik data dikonfirmasi dari tiga sisi — label form ("Ratio (From)" / "Ratio (To)"), isi tabel,
+dan kewajaran fisiknya:
+
+```
+12 pcs = 1 lusin        1 kg = 1000 gram        1 Karung = 25 kg
+```
+
+Artinya konversi dari `unit_id` ke `unit_id2` harus mengalikan dengan `ratio2/ratio`. Rumusnya
+memakai `ratio/ratio2`, dan arah baliknya pun tertukar.
+
+Pemanggilnya adalah jalur **penerimaan material** di `AbstractTransactionService`, yang mengubah
+stok. Menerima 1 kg akan tercatat sebagai **0,001 gram** alih-alih 1000 gram — meleset sejuta kali.
+Dikunci oleh `testLegacyConversionDirectionMatchesDataSemantics()` dan
+`testLegacyAndStrictPathsAgree()`.
+
+**2. Satuan tak dikenal diam-diam lolos tanpa konversi.**
+
+```php
+if ($fromUnit === null || $toUnit === null) {
+    return $quantity;   // dipakai sebagai stok apa adanya
+}
+```
+
+Salah ketik nama satuan atau satuan yang terhapus menghasilkan angka tak terkonversi yang langsung
+menjadi stok. §7 dan §149 meminta kegagalan eksplisit; kini melempar `BusinessRuleException`.
+
+#### Keputusan: tidak menolak konversi lintas dimensi yang sudah ada
+
+Data memuat `1 Karung = 25 kg` — lintas dimensi (QUANTITY → WEIGHT), tetapi aturan bisnis yang sah.
+Yang keliru hanyalah tempatnya: ia berlaku global padahal semestinya melekat pada item tertentu (§9).
+
+Menambahkan trigger penolak seperti pada jalur A akan mematikan data yang sedang dipakai. Karena itu
+migration ini **aditif**: konversi lintas dimensi yang ada tetap berfungsi, `product_unit_conversions`
+disediakan sebagai rumah yang benar, dan pemeriksaan ketat hanya berlaku di jalur baru. Baris lintas
+dimensi dilaporkan ke log agar dapat dipindahkan secara sadar.
+
+#### Temuan yang TIDAK diperbaiki (perlu konfirmasi pemilik proyek)
+
+`pickBomRatio()` mengembalikan `uc_ratio2` lebih dulu, lalu pemanggilnya membagi dengan nilai itu
+untuk mengubah satuan BOM ke satuan stok. Dengan bentuk join `uc2.unit_id = stock_unit` dan
+`uc2.unit_id2 = bom_unit`, faktor yang benar adalah `ratio/ratio2` — sehingga membagi dengan `ratio2`
+saja **hanya benar ketika `ratio = 1`**.
+
+Pada data saat ini hanya baris `12 pcs = 1 lusin` yang punya `ratio ≠ 1`, jadi dampaknya belum
+terlihat. Tidak saya ubah karena jalur BOM punya semantik sendiri dan mengubahnya tanpa konfirmasi
+berisiko merusak alur yang sedang berjalan.
+
+#### Temuan tambahan
+
+`tests/database/ExampleDatabaseTest.php` bawaan CI4 menumpuk baris seedernya setiap run begitu
+`$refresh` dimatikan (3 → 6 → 9 → …), sehingga assertion-nya gagal pada run kedua. Tabelnya kini
+dikosongkan di `setUp()` — assertion aslinya tidak dilemahkan. Suite diverifikasi stabil pada dua
+run berturut-turut.
+
+### Ringkasan setelah Port 4
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (60 tests, 114 assertions)
+git diff --stat cd0700b            → 23 berkas, +898/-149
+```
+
+| Temuan | Status setelah Port 4 |
+|---|---|
+| H-01 nomor dokumen rawan balapan | **beres** |
+| C-03 rute PDF tanpa auth | **beres** |
+| C-04 isolasi antar-subcon | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| §13 float pada jalur baru | **beres** (jalur lama menyusul) |
+| Arah konversi terbalik | **beres** (temuan baru) |
+| C-01 harga tanpa konversi satuan | berikutnya (port 5) |
+| C-02, C-06, C-08 | masih terbuka |
+
+### Port 5 — Nilai Komersial & Satuan Harga (C-01) · selesai
+
+`PricingService` dan migration snapshot-nya sudah ditulis di sesi sebelumnya, tetapi **belum satu
+baris pun yang benar-benar melewatinya.** Dua sambungan putus:
+
+1. **Tidak ada kode yang mengisi `pricelists.pricing_unit_id`.** Kolomnya ada di database, tetapi
+   tidak masuk `PricelistModel::$allowedFields`, tidak ada di form, dan tidak ada di template
+   import — jadi `insert()` membuangnya diam-diam.
+2. **`AbstractTransactionService` tidak pernah mengoper `$pricingUnitId`.** Nilainya dihitung di
+   baris 619, dipakai untuk satu `logger->warning`, lalu berhenti di situ.
+   `MaterialOrderDetailRepository::recordLine()` menerima parameter itu sejak awal — tidak ada
+   pemanggil yang mengisinya.
+
+Akibatnya jalur ketat lengkap tetapi mati: setiap PO material tetap memakai `qty × price`.
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-140000_AddCompoundPriceUnitToPricelists.php` | baru |
+| `app/Database/Migrations/2026-08-29-150000_FixMaterialOrderDetailMoneyTypes.php` | baru |
+| `app/Services/UnitConversionService.php` | + `factorMatrix()` |
+| `app/Services/AbstractTransactionService.php` | `pricingUnitId` dioper ke `recordLine()` |
+| `app/Models/PricelistModel.php`, `MainPricelistDetailModel.php` | + kolom satuan di `$allowedFields` |
+| `app/Models/MaterialOrderModel.php` | `getOrdersByPO()` ikut mengambil snapshot |
+| `app/Controllers/Pricelist.php` | + `withServerComputedPrices()`, validasi, kolom satuan pada import & template |
+| `app/Controllers/Dashboard.php` | kirim `units` + `unitFactors` ke layar pricelist |
+| `app/Views/dashboards/pricelists.php` | 3 select satuan; 6 salinan rumus JS → 1 pratinjau |
+| `app/Views/pdf/po_material.php` | membaca snapshot, berhenti menghitung ulang dari master |
+| `app/Commands/PricingAuditUnits.php` | baru — `spark pricing:audit-units` |
+| `tests/database/PricingServiceTest.php` | baru — 15 test |
+| `tests/database/MaterialOrderPricingTest.php` | baru — 3 test |
+
+#### Tiga harga, tiga satuan — bukan satu
+
+Kekeliruan yang hampir terjadi saat port ini: memperlakukan `pricing_unit_id` sebagai "satuan
+harga" tunggal. `pricelists` sebenarnya menyimpan **dua harga yang berbeda**, dan §11 memang
+memisahkannya:
+
+| Kolom | Artinya | Satuannya |
+|---|---|---|
+| `price` ("Harga Compd") | biaya bahan baku, hanya untuk menyusun `harga_material_pcs_incld_waste_5` | `compound_unit_id` — **kolom baru** |
+| `grand_total_price_per_pcs` | harga yang disepakati; **inilah** yang dibaca sebagai harga PO material | `pricing_unit_id` |
+| `berat_bahan_pcs` | berat per pcs | `berat_unit_id` |
+
+Migration 130000 hanya menyediakan rumah untuk satuan yang kedua. Satuan yang pertama belum punya
+tempat, padahal justru itu yang dipakai rumus `/1000` yang di-hardcode. Karena 130000 sudah
+dijalankan, kolomnya ditambahkan lewat migration baru (140000), bukan dengan menyunting migration
+yang sudah terpakai (§96).
+
+Label form lama menyimpan asumsinya sebagai teks — "Harga Compd **(Kg)**", "Berat Bahan/pcs
+**(Gr)**". Ketiga label itu kini menjadi pilihan yang tersimpan sebagai data.
+
+#### Rumus yang hidup di JavaScript
+
+Berkas view memuat **enam salinan** dari:
+
+```js
+let vall = (price * berat_bahan_pcs) / 1000 * 1.05
+```
+
+`/1000` adalah konversi GRAM→KG yang di-hardcode (§137), dan nilainya dikirim ke server sebagai
+POST lalu disimpan apa adanya — siapa pun yang mengirim form langsung dapat menuliskan angka apa
+pun ke kolom harga.
+
+Sekarang: server **menghitung ulang** `harga_material_pcs_incld_waste_5` dan `total_price_per_pcs`
+lewat `PricingService`, mengabaikan nilai POST-nya (§108). JavaScript tinggal pratinjau, dan
+faktornya pun **dibaca** dari `UnitConversionService::factorMatrix()`, tidak dihitung sendiri (§7).
+Bila pasangan satuannya tidak sah, pratinjau dikosongkan alih-alih menampilkan angka tebakan.
+
+`grand_total_price_per_pcs` sengaja tidak dihitung server: itu harga yang disepakati, bukan nilai
+turunan.
+
+Tiga blok JS lama untuk modal edit/detail juga terbukti membaca field yang salah — bergeser satu
+posisi, sehingga `harga_proses_pcs` diisi dari `harga_material_pcs_incld_waste_5`. Ikut hilang
+bersama penyatuan itu.
+
+#### PDF berhenti berubah sendiri
+
+`getOrdersByPO()` mengambil `grand_total_price_per_pcs` lewat subquery ke master harga yang
+**berlaku saat ini**, dan `po_material.php` mengalikannya dengan kuantitas transaksi. Artinya
+dokumen yang sudah terbit ikut berubah nilainya setiap master harga diperbarui — persis yang
+dilarang §67, §91, dan §143.
+
+Kini bila baris punya snapshot, PDF memakai `subtotalFromSnapshot()`: kuantitas sudah dalam satuan
+harga, harganya harga saat dokumen terbit, dan master tidak disentuh. Dokumen legacy tanpa snapshot
+tetap memakai jalur lama (§146). Satuan harga ikut ditampilkan agar angkanya terbaca tanpa menebak.
+
+#### Temuan baru: uang bertipe INTEGER menghalangi perbaikannya
+
+`material_order_details.unit_price` dan `total_price` bertipe **INTEGER**. Selama subtotal dihitung
+`qty × price` dengan keduanya bulat, ini hanya soal presisi. Begitu §12 dijalankan, hasilnya
+menjadi pecahan dan PostgreSQL **menolak menyimpannya**:
+
+```
+ERROR: invalid input syntax for type integer: "20000.00"
+```
+
+Jadi kolom ini bukan sekadar kurang presisi (§13), melainkan penghalang nyata bagi perbaikan C-01.
+Ditemukan oleh `MaterialOrderPricingTest`, bukan oleh pembacaan kode — jalur itu memang belum
+pernah dijalankan sekali pun. Diperbaiki di migration 150000; INTEGER → NUMERIC(15,2) memperlebar,
+tidak memotong.
+
+#### Backfill sengaja tidak dilakukan
+
+13 pricelist yang ada belum bersatuan, 12 di antaranya berharga > 0. Menebak satuannya berarti
+mengarang angka settlement, dan §144 justru meminta masalah datanya dilaporkan lebih dulu.
+`spark pricing:audit-units` yang menampilkan sisanya; pengisiannya lewat layar Pricelist.
+
+Selama satuan belum diisi, perilaku lama dipertahankan utuh dan dicatat ke log — dikunci oleh
+`testRecordLineWithoutPricingUnitKeepsLegacyBehaviour()`, supaya tidak ada keadaan
+setengah-diperbaiki yang lebih sulit dibaca daripada keduanya.
+
+#### Yang TIDAK dikerjakan
+
+- **`TransactionService.php:234`** — `qty * price` untuk transaksi **jasa**. Pricelist jasa
+  (`main_pricelist_services`) belum punya kolom satuan sama sekali, jadi memperbaikinya berarti
+  menambah model data baru; pekerjaan tersendiri.
+- **`MainPricelistDetail`** — `create()`/`update()` menetapkan seluruh komponen harga ke `0` dan
+  hanya menyimpan `total_price`; tidak ada form komponen harga untuk dipasangi satuan. Kolomnya
+  sudah dibuka di model agar tidak terbuang diam-diam ketika layarnya menyusul.
+- **`mo_det.material_id` bermakna ganda** — jalur BOM menulis `materials.id`, sementara
+  `addOthersMaterial()` menulis `main_product_details.id`, dan PDF menjoin ke
+  `main_product_details`. Ambiguitas lama, di luar cakupan port ini, tetapi perlu diselesaikan
+  sebelum ledger (port 6).
+- **`pricelists.created_by`/`updated_by`** dikirim controller tetapi tidak ada di `$allowedFields`,
+  jadi selalu terbuang. Dibiarkan agar diff port tetap kecil.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (78 tests, 164 assertions)
+git diff --stat cd0700b            → 31 berkas, +1509/-276
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01 nomor dokumen rawan balapan | **beres** |
+| C-03 rute PDF tanpa auth | **beres** |
+| C-04 isolasi antar-subcon | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| Arah konversi terbalik | **beres** (temuan baru) |
+| **C-01 harga tanpa konversi satuan** | **beres** — menunggu satuan diisi pada 12 pricelist |
+| §67/§91/§143 PDF menghitung ulang dari master | **beres** (PO Material; PDF lain menyusul) |
+| §13 uang bertipe INTEGER | **beres** pada `material_order_details` (temuan baru) |
+| §13 float pada jalur konversi lama | masih terbuka |
+| C-02, C-06, C-08 | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6 | `inventory_movements` + `InventoryService` | C-08 | harus melengkapi `stock_reservations` milik jalur B, bukan menduplikasi; selesaikan dulu ambiguitas `mo_det.material_id` |
+| 7 | Selisih & outstanding penerimaan | C-02 | butuh #6 |

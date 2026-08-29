@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use CodeIgniter\Model;
+use App\Support\ServiceFactory;
 
 class DeliveryProductModel extends Model
 {
@@ -49,23 +50,19 @@ class DeliveryProductModel extends Model
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
 
+    /**
+     * Nomor dokumen diserahkan ke DocumentCodeService (§62, §72).
+     *
+     * Isi lama method ini menghasilkan nomor dengan membaca baris terakhir
+     * (atau menghitung baris hari ini) lalu menambah satu — dua request
+     * bersamaan menerima nomor yang sama. Lihat temuan audit H-01.
+     *
+     * @see \App\Services\DocumentCodeService::next()
+     */
     protected function generateCode(array $data)
     {
-        if (!isset($data['data']['code']) || empty($data['data']['code'])) {
-            $last = $this->orderBy('id', 'DESC')->first();
-
-            if ($last) {
-                $lastCode = $last['code'];
-                // Support both old "DLV" prefix and new "DLVFG" prefix
-                $number = str_starts_with($lastCode, 'DLVFG')
-                    ? (int) substr($lastCode, 5)
-                    : (int) substr($lastCode, 3);
-                $newCode = 'DLVFG' . str_pad($number + 1, 5, '0', STR_PAD_LEFT);
-            } else {
-                $newCode = 'DLVFG00001';
-            }
-
-            $data['data']['code'] = $newCode;
+        if (empty($data['data']['code'])) {
+            $data['data']['code'] = ServiceFactory::documentCodeService()->next('delivery_product');
         }
 
         return $data;
@@ -155,8 +152,8 @@ class DeliveryProductModel extends Model
             $builder->where('delivery_products.date <=', $filters['date_to']);
         }
 
-        if (session()->get('main') == 0) {
-            $subconId = (int) session()->get('subcon_id');
+        if (! ServiceFactory::companyScopeService()->canSeeAllSubcons()) {
+            $subconId = (int) ServiceFactory::companyScopeService()->subconId();
             $builder->where("delivery_products.id IN (
                 SELECT dpd.delivery_product_id FROM delivery_product_details dpd
                 JOIN transactions tx ON tx.id = dpd.transaction_id

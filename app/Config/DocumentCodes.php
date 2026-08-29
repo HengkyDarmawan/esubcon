@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Config;
+
+use CodeIgniter\Config\BaseConfig;
+
+/**
+ * Bentuk nomor dokumen, terpusat di satu tempat
+ * (AUDIT_AND_REFACTOR.md §62, §105).
+ *
+ * Sebelumnya setiap model menyusun sendiri prefix, panjang padding, dan format
+ * tanggalnya di dalam callback masing-masing. Akibatnya tidak ada satu tempat
+ * yang bisa dibaca untuk menjawab "seperti apa nomor dokumen di sistem ini?",
+ * dan setiap perubahan format berarti berburu ke enam berkas.
+ *
+ * §62 mencontohkan pola `SCH-YYYYMM-000001`, tetapi juga menyatakan penamaan
+ * yang sudah mapan boleh dipertahankan. Format di bawah karena itu MEMPERTAHANKAN
+ * bentuk yang sudah dipakai — yang berubah hanya cara nomor dihasilkan.
+ */
+class DocumentCodes extends BaseConfig
+{
+    /**
+     * Definisi per jenis dokumen.
+     *
+     *   prefix    : awalan nomor
+     *   period    : format tanggal PHP untuk reset penomoran, null = tidak pernah reset
+     *   padding   : jumlah digit urutan
+     *   separator : pemisah antar bagian, '' untuk nomor tanpa pemisah
+     *
+     * @var array<string, array{prefix: string, period: string|null, padding: int, separator: string}>
+     */
+    public array $types = [
+        // DLVMT000001 — surat jalan material
+        'delivery_material' => ['prefix' => 'DLVMT', 'period' => null, 'padding' => 6, 'separator' => ''],
+
+        // DLVFG00001 — surat jalan finished good (sengaja 5 digit, mengikuti data yang ada)
+        'delivery_product' => ['prefix' => 'DLVFG', 'period' => null, 'padding' => 5, 'separator' => ''],
+
+        // RTR000001 — retur
+        'retur' => ['prefix' => 'RTR', 'period' => null, 'padding' => 6, 'separator' => ''],
+
+        // PO-202608-0001
+        'purchase_order' => ['prefix' => 'PO', 'period' => 'Ym', 'padding' => 4, 'separator' => '-'],
+
+        // MO-20260829-0001
+        'material_order' => ['prefix' => 'MO', 'period' => 'Ymd', 'padding' => 4, 'separator' => '-'],
+
+        // MR-20260829-0001
+        'material_receipt' => ['prefix' => 'MR', 'period' => 'Ymd', 'padding' => 4, 'separator' => '-'],
+    ];
+}

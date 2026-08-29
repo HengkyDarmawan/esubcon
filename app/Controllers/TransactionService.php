@@ -26,7 +26,7 @@ class TransactionService extends BaseController
     {
         $dateFrom    = $this->request->getGet('date_from') ?: date('Y-m-01');
         $dateTo      = $this->request->getGet('date_to')   ?: date('Y-m-t');
-        $subconId    = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $subconId    = ! $this->scope()->canSeeAllSubcons() ? (int) $this->scope()->subconId() : null;
         $showDeleted = $this->request->getGet('show_deleted') == '1';
 
         $transactions = ServiceFactory::transactionServiceRepository()

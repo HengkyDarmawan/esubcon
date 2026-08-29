@@ -55,4 +55,36 @@ abstract class BaseController extends Controller
 
         // E.g.: $this->session = service('session');
     }
+
+    /**
+     * Scope subcon pengguna yang sedang login (§4, §5).
+     */
+    protected function scope(): \App\Services\CompanyScopeService
+    {
+        return \App\Support\ServiceFactory::companyScopeService();
+    }
+
+    /**
+     * Penjaga kepemilikan untuk aksi berbasis ID (temuan audit C-04).
+     *
+     * Mengembalikan RedirectResponse bila pengguna tidak berhak, atau null bila
+     * boleh lanjut. Dipakai sebagai penjaga di awal method:
+     *
+     *     if ($denied = $this->denyUnlessSubcon($transaction['subcon_id'])) {
+     *         return $denied;
+     *     }
+     *
+     * Pesan sengaja tidak membedakan "tidak ada" dan "bukan milik Anda", supaya
+     * keberadaan dokumen milik subcon lain tidak dapat diintip lewat ID.
+     */
+    protected function denyUnlessSubcon(int|string|null $subconId, ?string $route = null): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        if ($this->scope()->allowsSubcon($subconId)) {
+            return null;
+        }
+
+        $redirect = $route !== null ? redirect()->route($route) : redirect()->back();
+
+        return $redirect->with('error', 'Data tidak ditemukan atau Anda tidak memiliki akses.');
+    }
 }

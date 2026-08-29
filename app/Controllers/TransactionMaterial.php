@@ -25,7 +25,7 @@ class TransactionMaterial extends BaseController
         $search      = $this->request->getGet('search');
         $dateFrom    = $this->request->getGet('date_from') ?: date('Y-m-01');
         $dateTo      = $this->request->getGet('date_to')   ?: date('Y-m-t');
-        $subconId    = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $subconId    = ! $this->scope()->canSeeAllSubcons() ? (int) $this->scope()->subconId() : null;
         $showDeleted = $this->request->getGet('show_deleted') == '1';
 
         $material = ServiceFactory::transactionRepository()
@@ -81,7 +81,7 @@ class TransactionMaterial extends BaseController
     /** POST /transaction_material/create — generate material order from existing transaction. */
     public function create(): RedirectResponse
     {
-        if (session()->get('main') == 1) {
+        if ($this->scope()->canSeeAllSubcons()) {
             return redirect()->back()->with('error', 'Hanya subcon/penjahit yang dapat membuat material order.');
         }
 
@@ -103,7 +103,7 @@ class TransactionMaterial extends BaseController
     {
         $perPage  = TransactionRules::clampPerPage($this->request->getGet('per_page'));
         $search   = $this->request->getGet('search');
-        $subconId = session()->get('main') == 0 ? (int) session()->get('subcon_id') : null;
+        $subconId = ! $this->scope()->canSeeAllSubcons() ? (int) $this->scope()->subconId() : null;
 
         $page = ServiceFactory::transactionRepository()
             ->paginateFinished($perPage, $search, $subconId);
@@ -342,7 +342,45 @@ class TransactionMaterial extends BaseController
             ]);
         }
 
-        $orderDetailModel->insert([
+        $unitName = $this->request->getPost('unit1') ?: '';
+
+        // §12: nilai komersial dihitung PricingService, bukan `qty * price`
+        // langsung (temuan audit C-01).
+        //
+        // Untuk Others Material, harga diketik pengguna pada form yang sama
+        // dengan satuannya — jadi harga itu memang PER SATUAN TERSEBUT, dan
+        // satuan harga sama dengan satuan transaksi. Faktor konversinya 1,
+        // tetapi tetap dilewatkan service agar rumusnya seragam dan snapshot
+        // komersialnya tercatat (§14).
+        $pricingColumns = [
+            'unit_price'  => $unitPrice,
+            'total_price' => $qty * $unitPrice,
+        ];
+
+        $unitRow = $unitName === ''
+            ? null
+            : db_connect()->table('units')->select('id')->where('name', $unitName)->get()->getFirstRow('array');
+
+        if ($unitRow !== null) {
+            try {
+                $quote = \App\Support\ServiceFactory::pricingService()->quote(
+                    itemType: \App\Services\UnitConversionService::ITEM_PRODUCT,
+                    itemId: (int) $product['id'],
+                    qty: $qty,
+                    transactionUnitId: (int) $unitRow['id'],
+                    unitPrice: $unitPrice,
+                    pricingUnitId: (int) $unitRow['id'],
+                );
+
+                $pricingColumns = \App\Support\ServiceFactory::pricingService()->toDetailColumns($quote);
+            } catch (\App\Exceptions\BusinessRuleException $e) {
+                // §107: sampaikan kegagalan bisnisnya, jangan simpan angka yang
+                // belum tentu benar.
+                return redirect()->back()->with('error', $e->getMessage());
+            }
+        }
+
+        $orderDetailModel->insert(array_merge([
             'material_order_id'  => $orderId,
             'material_id'        => $materialDetailId,
             'product_id'         => null,
@@ -352,12 +390,10 @@ class TransactionMaterial extends BaseController
             'quantity_needed'    => $qty,
             'quantity_ordered'   => $qty,
             'quantity_received'  => 0,
-            'unit1'              => $this->request->getPost('unit1') ?: '',
-            'unit_price'         => $unitPrice,
-            'total_price'        => $qty * $unitPrice,
+            'unit1'              => $unitName,
             'status'             => 'pending',
             'notes'              => $this->request->getPost('notes'),
-        ]);
+        ], $pricingColumns));
 
         addLogHistory((int) session()->get('user_id'), 'ADD_OTHERS_MATERIAL', 'material_order_details');
         return redirect()->back()->with('success', 'Others Material ditambahkan (ikut mengurangi stok saat Generate PO Material).');

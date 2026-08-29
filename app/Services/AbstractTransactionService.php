@@ -606,6 +606,32 @@ abstract class AbstractTransactionService extends BaseService
         );
         $unitPrice = (float) ($pricelist['grand_total_price_per_pcs'] ?? 0);
 
+        // §12 (temuan audit C-01): nilai komersial hanya benar bila kuantitas
+        // dikonversi lebih dulu ke SATUAN HARGA. `quantity_ordered` berada dalam
+        // satuan stok material, sedangkan harga pricelist punya satuannya
+        // sendiri — dan satuan itu baru bisa dinyatakan sejak kolom
+        // `pricelists.pricing_unit_id` ada.
+        //
+        // Selama kolom itu belum diisi, satuan harga TIDAK DAPAT DIKETAHUI.
+        // Menebaknya berarti mengarang angka yang dipakai untuk settlement,
+        // yang justru dilarang §149 — jadi perilaku lama dipertahankan dan
+        // ketidaklengkapannya dicatat agar terlihat, bukan disembunyikan.
+        $pricingUnitId = isset($pricelist['pricing_unit_id']) && $pricelist['pricing_unit_id'] !== null
+            ? (int) $pricelist['pricing_unit_id']
+            : null;
+
+        if ($pricingUnitId === null && $unitPrice > 0.0) {
+            $this->logger->warning(
+                '[Pricing] Pricelist belum memiliki satuan harga, sehingga subtotal dihitung '
+                . 'tanpa konversi satuan dan berpotensi keliru (§12, temuan C-01).',
+                [
+                    'material_id'  => (int) $material['material_id'],
+                    'pricelist_id' => $pricelist['id'] ?? null,
+                    'unit_stok'    => $material['unit_name'] ?? null,
+                ],
+            );
+        }
+
         $materialOrderDetailId = null;
         if ($createPo) {
             // Satu header per transaksi: buat sekali (lazy) lalu reuse untuk semua baris material.
@@ -632,6 +658,7 @@ abstract class AbstractTransactionService extends BaseService
                 unit2: ($unit2 !== '' && $unit2 !== $unit1) ? $unit2 : '',
                 fgOrderedQty: (float) ($detail['qty'] ?? 0),
                 bomPerFg: (float) ($material['material_quantity'] ?? 0),
+                pricingUnitId: $pricingUnitId,
             );
         }
 

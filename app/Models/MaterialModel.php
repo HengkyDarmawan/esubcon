@@ -12,7 +12,7 @@ class MaterialModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = false;
     protected $protectFields    = true;
-    protected $allowedFields    = ['subcon_id', 'code', 'name', 'quantity', 'unit_id', 'qty_temporary'];
+    protected $allowedFields    = ['subcon_id', 'code', 'name', 'quantity', 'unit_id', 'qty_temporary', 'base_unit_id', 'display_unit_id'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

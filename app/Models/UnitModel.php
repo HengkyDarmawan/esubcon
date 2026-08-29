@@ -12,7 +12,7 @@ class UnitModel extends Model
     protected $returnType       = 'array';
     protected $useSoftDeletes   = true;
     protected $protectFields    = true;
-    protected $allowedFields    = ['name'];
+    protected $allowedFields    = ['name', 'dimension_id', 'is_base'];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;
