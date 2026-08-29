@@ -181,6 +181,18 @@ class Checkup extends BaseController
                 );
             }
 
+            // §45, §49: tahap pertama ikut tercatat di `checkup_stages`,
+            // bersamaan dengan kolom lama (dual-write, §96).
+            $this->alsoRecordStage(
+                (object) ['id' => (int) $insertId],
+                $txRow,
+                1,
+                $this->request->getPost('total_ok1'),
+                $this->request->getPost('total_ng1'),
+                $this->request->getPost('employee_id'),
+                $this->request->getPost('note1'),
+            );
+
             foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
                 if ($master_checkup_id) {
                     $this->ngCheckupModel->insert([
@@ -190,18 +202,22 @@ class Checkup extends BaseController
                     ]);
                 }
             }
-            // §42: pengeluaran material ke produksi adalah mutasi stok yang
-            // sesungguhnya, bukan sekadar rencana dari BOM.
+            // §42: pengeluaran material kini berbentuk DOKUMEN, bukan mutasi
+            // stok yang lepas tanpa rujukan.
             //
-            // Bentuk lamanya menyimpan bug yang sulit terlihat:
+            // Sebelumnya stok dipotong langsung ke ledger dengan
+            // `documentType: 'checkup'`, sehingga tidak ada dokumen yang dapat
+            // dibuka, dikoreksi, atau dikembalikan sebagiannya (§43).
             //
-            //     $newQty = $detail['quantity'] - ($bomQty * $total_production);
-            //     if ($newQty >= 0) { ...update... }
-            //
-            // Ketika stok TIDAK cukup, pengurangannya dilewati sepenuhnya —
-            // produksi tetap jalan, material tetap terpakai, tetapi stok di
-            // sistem tidak bergerak sama sekali. §102 melarangnya; sekarang
-            // kekurangan stok menghentikan proses dengan pesan yang jelas.
+            // Yang perlu dinyatakan terus terang: jumlahnya MASIH berasal dari
+            // BOM — yaitu rencana. §42 menghendaki operator mengonfirmasi
+            // jumlah sebenarnya, dan itu menunggu layar §117. Yang berubah di
+            // sini adalah angka itu kini punya tempat untuk dikoreksi:
+            // `recommended_qty` menyimpan usulan BOM, `issued_qty` menyimpan
+            // yang tercatat keluar, dan pengembalian sisa dapat dicatat
+            // terpisah tanpa menyunting keduanya (§43).
+            $issueItems = [];
+
             foreach ($boms as $value) {
                 $bomQty = $this->bomQtyToStockUnit(
                     (float) $value['quantity'],
@@ -214,14 +230,27 @@ class Checkup extends BaseController
                     continue;
                 }
 
+                $materialDetailId = $this->materialStockRowFor((int) $subconId, (int) $value['main_product_id']);
+
+                if ($materialDetailId === null) {
+                    continue;
+                }
+
+                $issueItems[] = [
+                    'material_id'     => $materialDetailId,
+                    'recommended_qty' => $issueQty,
+                    'issued_qty'      => $issueQty,
+                ];
+            }
+
+            if ($issueItems !== []) {
                 try {
-                    ServiceFactory::inventoryService()->post(
+                    ServiceFactory::materialIssueService()->issue(
                         subconId: (int) $subconId,
-                        mainProductId: (int) $value['main_product_id'],
-                        type: InventoryMovementType::PRODUCTION_ISSUE,
-                        baseQty: -$issueQty,
-                        documentType: 'checkup',
-                        documentId: (int) $insertId,
+                        items: $issueItems,
+                        checkupId: (int) $insertId,
+                        transactionId: $transactionId ?: null,
+                        note: 'Dibuat otomatis dari BOM saat produksi dicatat.',
                         actorId: (int) (session()->get('user_id') ?? 0) ?: null,
                     );
                 } catch (BusinessRuleException $e) {
@@ -236,6 +265,87 @@ class Checkup extends BaseController
         }
     }
     
+    /**
+     * Tulis hasil tahap ke `checkup_stages` di samping kolom lama (§45, §49, §96).
+     *
+     * **Dual-write yang disengaja.** Kolom lama tetap ditulis karena layar,
+     * PDF, dan laporan masih membacanya (§146); `checkup_stages` ditulis
+     * bersamaan karena hanya di sanalah revisi dapat disimpan tanpa menimpa
+     * nilai sebelumnya (§49), dan hanya di sanalah alur berlebih dari tiga
+     * tahap punya tempat (§45).
+     *
+     * §96 menyebut pola ini sebagai langkah yang memang diharapkan: struktur
+     * baru diisi lebih dulu, pembacaannya menyusul setelah terbukti.
+     *
+     * Kegagalan menulis di sini TIDAK menggagalkan pencatatan QC — kolom lama
+     * sudah tersimpan, dan menggagalkan seluruh proses karena catatan pendamping
+     * akan mendorong orang menghindarinya. Kegagalannya dicatat agar terlihat.
+     */
+    private function alsoRecordStage(
+        object $checkup,
+        ?object $transaction,
+        int $sequence,
+        mixed $good,
+        mixed $ng,
+        mixed $employeeId = null,
+        ?string $note = null,
+    ): void {
+        try {
+            ServiceFactory::qualityControlService()->recordStage(
+                checkupId: (int) $checkup->id,
+                subconId: $transaction?->subcon_id !== null ? (int) $transaction->subcon_id : null,
+                sequence: $sequence,
+                good: $good ?? 0,
+                ng: $ng ?? 0,
+                employeeId: $employeeId === null || $employeeId === '' ? null : (int) $employeeId,
+                note: $note,
+                // Pencatatan pertama tidak memerlukan alasan; bila tahap ini
+                // sudah pernah tercatat, ini koreksi dan §49 menuntut alasannya.
+                revisionReason: ServiceFactory::qualityControlService()
+                    ->currentStage((int) $checkup->id, $sequence) !== null
+                        ? 'Diperbarui lewat layar checkup.'
+                        : null,
+                actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            );
+        } catch (\Throwable $e) {
+            log_message('error', '[QC] Gagal mencatat tahap ke checkup_stages: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Baris stok material milik subcon ini.
+     *
+     * `main_bom_details` menyebut material lewat `main_product_id` (identitas
+     * produk), sedangkan ledger dan dokumen pengeluaran bekerja dengan
+     * `main_product_details.id` (identitas stok milik satu perusahaan).
+     * Keduanya sengaja tidak disamakan: satu produk dapat punya stok di
+     * beberapa subcon (§5).
+     *
+     * Mengembalikan null bila subcon ini belum punya baris stok untuk material
+     * tersebut — dicatat, bukan dibuatkan diam-diam, karena baris stok yang
+     * muncul sendiri akan menyembunyikan master data yang belum lengkap (§149).
+     */
+    private function materialStockRowFor(int $subconId, int $mainProductId): ?int
+    {
+        $row = db_connect()->table('main_product_details')
+            ->select('id')
+            ->where('subcon_id', $subconId)
+            ->where('main_product_id', $mainProductId)
+            ->get()->getFirstRow('array');
+
+        if ($row === null) {
+            log_message(
+                'warning',
+                '[MaterialIssue] Subcon ' . $subconId . ' belum punya baris stok untuk material '
+                . $mainProductId . '; material ini dilewati saat pencatatan pengeluaran.',
+            );
+
+            return null;
+        }
+
+        return (int) $row['id'];
+    }
+
     /**
      * Tolak tahap QC yang aritmetikanya mustahil (§48, §102).
      *
@@ -296,6 +406,11 @@ class Checkup extends BaseController
                 return $denied;
             }
 
+            $this->alsoRecordStage(
+                $data_get, $data_transaction, 2, $total_ok2, $total_ng2,
+                $employee_id, $this->request->getPost('note2'),
+            );
+
             $data = array_merge($data, [
                 'total_ok2'    => $total_ok2,
                 'total_ng2'    => $total_ng2,
@@ -320,6 +435,11 @@ class Checkup extends BaseController
             if ($denied = $this->rejectImpossibleStage($data_get, $data_transaction, 3, $total_ok3, $total_ng3)) {
                 return $denied;
             }
+
+            $this->alsoRecordStage(
+                $data_get, $data_transaction, 3, $total_ok3, $total_ng3,
+                $employee_id, $this->request->getPost('note3'),
+            );
 
             $data = array_merge($data, [
                 'total_ok3'    => $total_ok3,

@@ -2662,7 +2662,7 @@ berarti mengklaim pemeriksaan yang belum terjadi.
 - **§50 belum tersambung ke tahap.** Kolom `workflow_step_id` pada `ng_checkups` ada sejak port 10,
   tetapi pengisiannya menunggu layar QC yang mengikuti alur.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 23
 
 ```
 php spark routes                   → 300 rute
@@ -2697,3 +2697,110 @@ php spark inventory:reconcile      → tidak ada selisih
 | — | Penyambungan controller QC ke `recordStage()` | menyentuh jalur produksi (§99) |
 | — | Peralihan pemotongan otomatis BOM ke dokumen issue | idem |
 | — | Layar: revisi QC, riwayat audit, telusur dokumen penuh | — |
+
+### Port 24 — Peralihan Jalur Produksi (§42, §45, §49, §96) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Controllers/Checkup.php` | pemotongan stok → dokumen; tahap QC dual-write |
+| `tests/database/CheckupProductionWiringTest.php` | baru — 8 test |
+
+Tanpa migration: seluruh strukturnya sudah dibangun port 14 dan 23.
+
+Dua peralihan yang sengaja ditunda sejak port 14 dan 23 karena menyentuh alur yang sedang dipakai
+produksi. §99 meminta itu dilakukan sebagai langkah tersendiri yang dapat ditinjau — bukan
+diselipkan ke dalam port yang membangun strukturnya.
+
+#### 1. Pemotongan stok kini berbentuk dokumen (§42)
+
+Sebelumnya `Checkup::create()` memotong stok **langsung ke ledger**:
+
+```php
+InventoryService::post(type: PRODUCTION_ISSUE, documentType: 'checkup', ...)
+```
+
+Mutasi itu sah dan tercatat, tetapi tidak punya dokumen yang dapat dibuka, dikoreksi, atau
+dikembalikan sebagiannya. §43 (pengembalian sisa) karena itu tidak dapat dipakai sama sekali untuk
+material yang dipotong lewat jalur ini.
+
+Sekarang satu dokumen `material_issues` dibuat untuk seluruh BOM, dan ledger tetap bergerak lewat
+`MaterialIssueService::issue()`.
+
+**Yang perlu dinyatakan terus terang:** jumlahnya **masih berasal dari BOM** — yaitu rencana. §42
+menghendaki operator mengonfirmasi jumlah sebenarnya, dan itu menunggu layar §117. Yang berubah di
+sini adalah angka itu kini **punya tempat untuk dikoreksi**: `recommended_qty` menyimpan usulan BOM,
+`issued_qty` menyimpan yang tercatat keluar, dan pengembalian sisa dapat dicatat terpisah tanpa
+menyunting keduanya.
+
+Ada test yang membuktikan kemampuan baru itu: mengembalikan 20 dari 500, lalu memastikan pengeluaran
+aslinya tetap 500 dan konsumsi bersihnya 480.
+
+#### Satu penerjemahan yang diperlukan
+
+`main_bom_details` menyebut material lewat `main_product_id` (identitas produk), sedangkan dokumen
+pengeluaran bekerja dengan `main_product_details.id` (identitas stok milik satu perusahaan).
+Keduanya sengaja tidak sama: satu produk dapat punya stok di beberapa subcon (§5).
+
+`materialStockRowFor()` menerjemahkannya, dan **mengembalikan null bila baris stoknya belum ada** —
+dicatat ke log, bukan dibuatkan diam-diam. Baris stok yang muncul sendiri akan menyembunyikan master
+data yang belum lengkap (§149).
+
+#### 2. Tahap QC ditulis ke dua tempat (§45, §49, §96)
+
+Kolom lama **tetap ditulis** — layar, PDF, dan laporan masih membacanya, dan mematikannya sekarang
+akan merusak yang sedang berjalan (§146). `checkup_stages` ditulis bersamaan, karena hanya di
+sanalah:
+
+- revisi dapat disimpan tanpa menimpa nilai sebelumnya (§49);
+- alur berlebih dari tiga tahap punya tempat (§45).
+
+§96 menyebut pola ini sebagai langkah yang memang diharapkan: struktur baru diisi lebih dulu,
+pembacaannya menyusul setelah terbukti.
+
+Pencatatan ulang tahap yang sama otomatis menjadi **revisi** dengan alasan "Diperbarui lewat layar
+checkup" — §49 menuntut alasan pada setiap koreksi, dan menyediakannya di sini lebih jujur daripada
+membiarkan pencatatan gagal diam-diam.
+
+**Kegagalan menulis ke `checkup_stages` tidak menggagalkan pencatatan QC.** Kolom lama sudah
+tersimpan, dan menggagalkan seluruh proses karena catatan pendamping akan mendorong orang
+menghindarinya. Kegagalannya dicatat ke log.
+
+#### Yang belum berubah, dan itu disengaja
+
+- **Pembacaan masih dari kolom lama.** Layar QC belum membaca `checkup_stages`; itu langkah
+  berikutnya setelah dual-write terbukti berjalan pada data sungguhan.
+- **Jumlah pengeluaran masih dari BOM.** Konfirmasi operator menunggu layar §117.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 300 rute
+vendor/bin/phpunit --no-coverage   → OK (288 tests, 611 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| **§42–§44, §117 issue/return & konsumsi** | **beres** — konfirmasi operator menunggu layar |
+| §56–§58, §120, §121 accept/reject & disposisi | **beres** |
+| §15/§16/§68 versi BOM & snapshot | **beres** |
+| §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
+| §67/§124 sidik jari & immutability PDF | **beres** |
+| **§45/§49 alur & revisi QC** | **beres** — pembacaan masih dari kolom lama |
+
+### Yang tersisa
+
+| Pekerjaan | Butuh |
+|---|---|
+| **Retur ke ledger** | keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
+| **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
+| Pembacaan QC dari `checkup_stages` | setelah dual-write terbukti pada data sungguhan |
+| Layar: §117 konfirmasi pengeluaran, revisi QC, riwayat audit, telusur dokumen penuh | — |
