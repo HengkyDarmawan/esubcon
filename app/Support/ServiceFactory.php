@@ -74,6 +74,7 @@ use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
 use App\Services\PricingService;
 use App\Services\CheckupStageService;
+use App\Services\QualityWorkflowService;
 use App\Services\ReturService;
 use App\Services\ReturSjPdfService;
 use App\Services\ReturGrPdfService;
@@ -531,6 +532,17 @@ final class ServiceFactory
         return self::memo(
             FgReceiptService::class,
             fn (): FgReceiptService => new FgReceiptService(self::logger()),
+        );
+    }
+
+    /**
+     * Menyusun alur QC per subcon, sebagai revisi (§45, §68, §90).
+     */
+    public static function qualityWorkflowService(): QualityWorkflowService
+    {
+        return self::memo(
+            QualityWorkflowService::class,
+            fn (): QualityWorkflowService => new QualityWorkflowService(self::logger()),
         );
     }
 

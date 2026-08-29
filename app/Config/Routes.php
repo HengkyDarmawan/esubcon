@@ -106,6 +106,20 @@ $routes->group('fg-rejections', ['filter' => 'auth'], function ($routes) {
     ]);
 });
 
+// §45: alur QC per subcon. Sampai layar ini ada, alur hanya lahir dari seeder —
+// mengubahnya berarti menyunting database dengan tangan.
+$routes->group('quality-workflow', ['filter' => 'auth'], function ($routes) {
+    $routes->get('', 'QualityWorkflow::index', [
+        'as' => 'quality_workflows.index', 'filter' => 'permission:quality_workflows.view',
+    ]);
+    $routes->get('revisions', 'QualityWorkflow::revisions', [
+        'as' => 'quality_workflows.revisions', 'filter' => 'permission:quality_workflows.view',
+    ]);
+    $routes->post('save', 'QualityWorkflow::save', [
+        'as' => 'quality_workflows.save', 'filter' => 'permission:quality_workflows.edit',
+    ]);
+});
+
 $routes->group('material-requests', ['filter' => 'auth'], function ($routes) {
     $routes->get('', 'MaterialRequest::index', [
         'as' => 'material_requests.index', 'filter' => 'permission:material_requests.view',
