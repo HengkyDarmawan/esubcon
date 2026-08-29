@@ -1894,7 +1894,7 @@ tercakup test**.
   diterima baik vs ditolak), §121 (dashboard schedule). Ketiganya menempel pada layar yang sudah ada
   dan service-nya sudah siap sejak port 14–15.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 16
 
 ```
 php spark routes                   → 298 rute
@@ -1902,7 +1902,7 @@ vendor/bin/phpunit --no-coverage   → OK (214 tests, 464 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 16 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1927,5 +1927,125 @@ php spark inventory:reconcile      → tidak ada selisih
 | 17 | Layar produksi & penerimaan FG | §117, §120, §121 | service-nya siap sejak port 14–15 |
 | 18 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
 | 19 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 17 — Layar Produksi, Penerimaan FG & Dashboard Schedule (§117, §120, §121) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Views/transactions/_schedule_fulfillment.php` | baru — §121 |
+| `app/Views/transactions/_fg_quarantine.php` | baru — §58, §120 |
+| `app/Views/transactions/_material_consumption.php` | baru — §117 |
+| `app/Views/transactions/view.php` | + 3 panel |
+| `app/Controllers/Transaction.php` | `view()` mengirim data ketiganya |
+| `app/Controllers/DeliveryProduct.php` | **dua query pemenuhan diperbaiki** |
+| `app/Services/MaterialIssueService.php` | + `consumptionForTransaction()` |
+| `tests/database/ScheduleDashboardViewTest.php` | baru — 10 test |
+
+Tanpa migration dan tanpa rute baru: ketiga panel menempel pada layar schedule yang sudah ada,
+sehingga penjagaan kepemilikan dari port 3 tetap berlaku apa adanya (§5).
+
+#### Perbaikan kebenaran, bukan sekadar tampilan
+
+Port 15 mencatat dua query pemenuhan schedule yang masih memakai `qty_received`
+(`DeliveryProduct.php:757` dan `:820`), dan menundanya sampai layarnya ada. Keduanya kini diperbaiki
+bersama panelnya:
+
+```sql
+-- sebelum
+SUM(dpd.qty_received)
+-- sesudah
+SUM(COALESCE(dpd.qty_accepted, dpd.qty_received))
+```
+
+Artinya barang yang **ditolak IRC** tidak lagi terhitung memenuhi schedule (§57). `COALESCE` menjaga
+baris lama yang `qty_accepted`-nya belum terisi — pada baris itu keduanya memang sama, karena sistem
+lama tidak pernah menolak apa pun.
+
+#### §121: yang dikirim bukan yang memenuhi
+
+§121 menutup pasalnya dengan larangan yang tegas: *"Jangan menghitung penyelesaian hanya dari
+kuantitas yang dikirim."* Panelnya karena itu memisahkan keempat angkanya — dikirim, diterima fisik,
+diterima baik, ditolak — dan menghitung sisa kewajiban hanya dari yang diterima baik.
+
+Seperti §112 pada port 9, larangan itu tidak dapat dijaga oleh test service saja: yang dilanggar
+adalah **angka yang muncul di layar**. Test-nya merender panelnya sungguhan.
+
+Yang paling telanjang: barang sudah dikirim 10, belum satu pun diterima-baik, dan outstanding masih
+**100 penuh**. Kalau dihitung dari qty dikirim, angka itu akan berbunyi 90 — schedule tampak hampir
+selesai padahal belum ada apa pun yang diterima.
+
+#### §58 dan §120: karantina yang terlihat
+
+Karantina yang tidak tampak di layar sama saja dengan tidak ada — barangnya akan tertinggal tanpa
+ada yang memutuskan nasibnya. Panelnya menampilkan barang tolak yang menunggu keputusan, dan hilang
+sendiri begitu diputuskan.
+
+#### §117: usulan berdampingan dengan kejadian
+
+§117 meminta "Recommended Material Issue" dan "Actual Material Issue" berdampingan. Keduanya sebaris
+bukan demi kelengkapan — §42 memisahkan BOM (rencana) dari issue (kejadian), dan perbedaan itu hanya
+terlihat bila keduanya ada di baris yang sama.
+
+§44 ikut dicetak di catatan bawah: konsumsi **tidak** dihitung dari jumlah barang jadi. Itu dijaga
+test, karena kalimat itulah yang mencegah operator salah menyimpulkan.
+
+`consumptionForTransaction()` menggabungkan beberapa dokumen pengeluaran **per material**, bukan per
+dokumen — yang ingin dilihat operator adalah totalnya. Nilai yang tidak diketahui tetap tidak
+diketahui: menjumlahkannya dengan nol akan membuatnya tampak sudah terhitung (§149).
+
+#### Satu test yang premisnya salah
+
+`testFulfillmentPanelIsEmptyWhenNothingWasDelivered` gagal, dan ternyata **premis saya yang keliru**
+— fixture-nya memang sudah punya surat jalan terkonfirmasi, jadi panelnya benar tidak kosong.
+Diganti dengan test yang justru lebih bernilai: memastikan qty dikirim **tidak** memenuhi apa pun.
+
+Empat test lain sempat gagal karena CI4 menyisipkan komentar `DEBUG-VIEW` ke dalam hasil render,
+sehingga panel kosong tidak menghasilkan string kosong. Assertion-nya diubah memeriksa tidak adanya
+**isi** panel.
+
+#### Yang belum dikerjakan
+
+- **Layar penerimaan belum punya kolom isian "Diterima Baik"/"Ditolak"** (§120). Panel karantinanya
+  sudah ada dan controller sudah siap menerima (`acceptedMap` sejak port 15), tetapi form
+  konfirmasinya belum menampilkan kolomnya — sehingga penolakan baru dapat dicatat lewat service.
+- **Keputusan disposisi belum punya layar** (§58): return, rework, scrap, terima dengan penyimpangan.
+- **Layar produksi (`dashboards/checkup`) belum menampilkan panel konsumsi.** Panelnya menempel di
+  layar schedule, yang menampilkan seluruh pengeluaran untuk schedule itu; menempelkannya juga di
+  layar produksi per-checkup adalah langkah tersendiri.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 298 rute
+vendor/bin/phpunit --no-coverage   → OK (224 tests, 488 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| **§42–§44, §117 issue/return & konsumsi** | **beres** — peralihan dari jalur lama belum |
+| **§56–§58, §120, §121 accept/reject & pemenuhan** | **beres** — kolom isian & layar disposisi belum |
+| §45 alur QC per subcon | **sebagian** |
+| §19/§70 state machine schedule | masih terbuka |
+| §15/§16 versi BOM | masih terbuka |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 18 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
+| 19 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
+| 20 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |

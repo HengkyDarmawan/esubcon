@@ -228,7 +228,25 @@ class Transaction extends BaseController
             return redirect()->route(self::ROUTE_INDEX)->with('error', 'Transaction not found');
         }
 
-        return view('transactions/view', ['transaction' => $transaction]);
+        $fgReceipts = ServiceFactory::fgReceiptService();
+        $issues     = ServiceFactory::materialIssueService()->consumptionForTransaction($id);
+
+        return view('transactions/view', [
+            'transaction' => $transaction,
+
+            // §121: pemenuhan dihitung dari yang DITERIMA BAIK, bukan yang
+            // dikirim — dan keempat angkanya ditampilkan terpisah agar
+            // perbedaannya terlihat (§56, §57).
+            'fulfillment' => $fgReceipts->fulfillmentOf($id),
+
+            // §58: barang tolak yang menunggu keputusan harus terlihat.
+            // Karantina yang tidak tampak di layar sama saja dengan tidak ada.
+            'quarantined' => $fgReceipts->quarantined($id),
+
+            // §117: usulan BOM dan pengeluaran sebenarnya, berdampingan (§42, §80).
+            'issues'      => $issues['issues'],
+            'consumption' => $issues['consumption'],
+        ]);
     }
 
     /** GET /transaction/material/{id}. */

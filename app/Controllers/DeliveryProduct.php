@@ -753,8 +753,16 @@ class DeliveryProduct extends BaseController
                 foreach ($rawDetails as $det) {
                     if (empty($det['mpd_id'])) continue;
 
+                    // §56: pemenuhan schedule dihitung dari yang DITERIMA BAIK,
+                    // bukan yang diterima fisik. Sebelumnya memakai
+                    // `qty_received`, sehingga barang yang ditolak IRC tetap
+                    // terhitung memenuhi schedule (§57).
+                    //
+                    // COALESCE ke `qty_received` menjaga baris lama yang
+                    // `qty_accepted`-nya belum terisi — pada baris itu keduanya
+                    // memang sama, karena sistem lama tidak pernah menolak.
                     $delivered = (float) $db->query("
-                        SELECT COALESCE(SUM(dpd.qty_received), 0) AS total
+                        SELECT COALESCE(SUM(COALESCE(dpd.qty_accepted, dpd.qty_received)), 0) AS total
                         FROM delivery_product_details dpd
                         JOIN delivery_products dp ON dp.id = dpd.delivery_product_id
                         WHERE dpd.product_id = ? AND dpd.transaction_id = ? AND dp.status = 'confirm'
@@ -816,8 +824,10 @@ class DeliveryProduct extends BaseController
             foreach ($transaction['details'] as &$detail) {
                 $productId = (int) $detail['product_id'];
 
+                // §56, §57: lihat catatan pada query serupa di atas — yang
+                // dihitung adalah qty diterima baik.
                 $row = $db->query("
-                    SELECT COALESCE(SUM(dpd.qty_received), 0) as total
+                    SELECT COALESCE(SUM(COALESCE(dpd.qty_accepted, dpd.qty_received)), 0) as total
                     FROM delivery_product_details dpd
                     JOIN delivery_products dp ON dp.id = dpd.delivery_product_id
                     WHERE dpd.product_id = ?

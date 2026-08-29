@@ -348,6 +348,61 @@ final class MaterialIssueService
     }
 
     /**
+     * Dokumen pengeluaran untuk sebuah schedule, beserta konsumsinya (§117).
+     *
+     * Digabung menjadi satu daftar karena §117 menampilkan konsumsi PER
+     * MATERIAL, bukan per dokumen: satu schedule dapat punya beberapa
+     * pengeluaran, dan yang ingin dilihat operator adalah totalnya.
+     *
+     * @return array{issues: list<array<string, mixed>>, consumption: list<array<string, mixed>>}
+     */
+    public function consumptionForTransaction(int $transactionId): array
+    {
+        $issues = $this->db->table('material_issues')
+            ->select('id, code, issue_date, checkup_id, note')
+            ->where('transaction_id', $transactionId)
+            ->orderBy('id', 'ASC')
+            ->get()->getResultArray();
+
+        if ($issues === []) {
+            return ['issues' => [], 'consumption' => []];
+        }
+
+        // Gabungkan per material — bukan per dokumen (lihat catatan di atas).
+        $merged = [];
+
+        foreach ($issues as $issue) {
+            foreach ($this->consumptionOf((int) $issue['id']) as $line) {
+                $key = $line['material_id'];
+
+                if (! isset($merged[$key])) {
+                    $merged[$key] = $line;
+
+                    continue;
+                }
+
+                foreach (['issued', 'returned', 'consumed'] as $field) {
+                    $merged[$key][$field] = bcadd($merged[$key][$field], $line[$field], self::SCALE);
+                }
+
+                foreach (['recommended', 'variance'] as $field) {
+                    // Nilai yang tidak diketahui tetap tidak diketahui — dijumlahkan
+                    // dengan nol akan membuatnya tampak sudah terhitung (§149).
+                    if ($merged[$key][$field] === null || $line[$field] === null) {
+                        $merged[$key][$field] = null;
+
+                        continue;
+                    }
+
+                    $merged[$key][$field] = bcadd($merged[$key][$field], $line[$field], self::SCALE);
+                }
+            }
+        }
+
+        return ['issues' => $issues, 'consumption' => array_values($merged)];
+    }
+
+    /**
      * Apakah stok untuk produksi ini SUDAH dipotong otomatis berbasis BOM?
      *
      * `Checkup::create()` memotong stok saat produksi dibuat, berdasarkan

@@ -23,6 +23,12 @@
 </div>
 
 <div class="page-inner mt--5">
+    <?= $this->include('transactions/_schedule_fulfillment') ?>
+
+    <?= $this->include('transactions/_fg_quarantine') ?>
+
+    <?= $this->include('transactions/_material_consumption') ?>
+
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             <strong>Success!</strong> <?= session()->getFlashdata('success') ?>
