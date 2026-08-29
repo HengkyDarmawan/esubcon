@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\BusinessRuleException;
+use App\Support\ServiceFactory;
 use CodeIgniter\Database\BaseConnection;
 use Psr\Log\LoggerInterface;
 
@@ -282,7 +283,274 @@ final class QualityControlService
         return bcdiv(bcmul($finalGood, '100', 4), $input, 2);
     }
 
+    /**
+     * Catat hasil satu tahap QC (§45, §48, §49).
+     *
+     * Setiap pencatatan menjadi baris tersendiri. Pencatatan pertama adalah
+     * revisi 0; koreksi menjadi revisi berikutnya — nilai lama TIDAK ditimpa.
+     *
+     * §49 menyatakannya harfiah: riwayat QC yang sudah final tidak boleh
+     * ditimpa; simpan Revisi 0, Revisi 1, dan seterusnya. Sistem boleh menandai
+     * revisi terakhir sebagai yang berlaku, tetapi nilai lama tetap dapat
+     * diaudit — karena justru selisih itulah yang perlu dijelaskan.
+     *
+     * Berbeda dari kolom lama, tahap yang tidak punya `legacy_slot` pun dapat
+     * disimpan di sini. Itulah yang membuat §45 benar-benar berlaku: alur
+     * dengan berapa pun jumlah tahap punya tempat menyimpan hasilnya.
+     *
+     * @throws BusinessRuleException
+     */
+    public function recordStage(
+        int $checkupId,
+        ?int $subconId,
+        int $sequence,
+        string|int|float $good,
+        string|int|float $ng,
+        ?int $employeeId = null,
+        ?string $note = null,
+        ?string $revisionReason = null,
+        ?int $actorId = null,
+    ): int {
+        $step = $this->stepBySequence($subconId, $sequence);
+        $checkup = $this->findCheckupOrFail($checkupId);
+
+        $input = $this->stageInputFor($checkupId, $checkup, $subconId, $sequence);
+
+        $goodQty = $this->num($good);
+        $ngQty   = $this->num($ng);
+
+        $this->assertStageArithmetic($step['stage_name'], $input, $goodQty, $ngQty, $sequence);
+
+        $previous = $this->currentStage($checkupId, $sequence);
+        $revision = $previous === null ? 0 : ((int) $previous['revision'] + 1);
+
+        // §49: koreksi tanpa alasan tidak dapat dibedakan dari salah ketik yang
+        // kedua. Pencatatan pertama tidak memerlukannya.
+        if ($revision > 0 && ($revisionReason === null || trim($revisionReason) === '')) {
+            throw BusinessRuleException::ruleViolation(
+                rule: sprintf(
+                    'Koreksi %s memerlukan alasan, agar perbedaannya dari catatan sebelumnya '
+                    . '(good %s, NG %s) dapat dipertanggungjawabkan.',
+                    $step['stage_name'],
+                    $this->num($previous['good_qty']),
+                    $this->num($previous['ng_qty']),
+                ),
+                context: ['checkup_id' => $checkupId, 'sequence' => $sequence, 'revision' => $revision],
+            );
+        }
+
+        $this->db->table('checkup_stages')->insert([
+            'checkup_id'       => $checkupId,
+            'workflow_step_id' => $step['id'],
+            'sequence'         => $sequence,
+            'stage_name'       => $step['stage_name'],
+            'revision'         => $revision,
+            'input_qty'        => $input,
+            'good_qty'         => $goodQty,
+            'ng_qty'           => $ngQty,
+            'employee_id'      => $employeeId,
+            'confirmed_by'     => $actorId,
+            'confirmed_at'     => date('Y-m-d H:i:s'),
+            'note'             => $note,
+            'revision_reason'  => $revisionReason,
+            'created_by'       => $actorId,
+            'created_at'       => date('Y-m-d H:i:s'),
+        ]);
+
+        $id = (int) $this->db->insertID();
+
+        // §69: revisi QC termasuk perubahan yang wajib diaudit.
+        ServiceFactory::auditService()->record(
+            action: $revision === 0 ? 'QC_STAGE_RECORDED' : 'QC_STAGE_REVISED',
+            entityType: 'checkup_stage',
+            entityId: $id,
+            before: $previous === null ? null : [
+                'good_qty' => $previous['good_qty'],
+                'ng_qty'   => $previous['ng_qty'],
+                'revision' => $previous['revision'],
+            ],
+            after: ['good_qty' => $goodQty, 'ng_qty' => $ngQty, 'revision' => $revision],
+            reason: $revisionReason,
+        );
+
+        return $id;
+    }
+
+    /**
+     * Catatan tahap yang BERLAKU — yaitu revisi tertinggi (§49).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function currentStage(int $checkupId, int $sequence): ?array
+    {
+        return $this->db->table('checkup_stages')
+            ->where('checkup_id', $checkupId)
+            ->where('sequence', $sequence)
+            ->orderBy('revision', 'DESC')
+            ->get(1)->getFirstRow('array');
+    }
+
+    /**
+     * Seluruh revisi satu tahap, terbaru lebih dulu (§49).
+     *
+     * Inilah yang membuat nilai lama tetap dapat diaudit — bukan sekadar
+     * tersimpan, tetapi dapat dibaca berdampingan dengan penggantinya.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stageRevisions(int $checkupId, int $sequence): array
+    {
+        return $this->db->table('checkup_stages')
+            ->where('checkup_id', $checkupId)
+            ->where('sequence', $sequence)
+            ->orderBy('revision', 'DESC')
+            ->get()->getResultArray();
+    }
+
+    /**
+     * Rekap tahap berdasarkan `checkup_stages`, bukan kolom lama.
+     *
+     * Dipakai untuk alur yang tahapnya tidak muat di kolom lama — dan kelak
+     * menggantikan `stageSummary()` sepenuhnya.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stageSummaryFromStages(int $checkupId, ?int $subconId): array
+    {
+        $summary = [];
+
+        foreach ($this->stepsFor($subconId) as $step) {
+            $current = $this->currentStage($checkupId, $step['sequence']);
+
+            $summary[] = [
+                'sequence'    => $step['sequence'],
+                'stage_name'  => $step['stage_name'],
+                'is_final'    => $step['is_final'],
+                'recorded'    => $current !== null,
+                'revision'    => $current === null ? null : (int) $current['revision'],
+                'input'       => $current === null ? null : $this->num($current['input_qty']),
+                'good'        => $current === null ? null : $this->num($current['good_qty']),
+                'ng'          => $current === null ? null : $this->num($current['ng_qty']),
+            ];
+        }
+
+        return $summary;
+    }
+
     // ---------------------------------------------------------------- privat
+
+    /**
+     * @return array{id:int, sequence:int, stage_name:string, is_final:bool, legacy_slot:int|null}
+     *
+     * @throws BusinessRuleException
+     */
+    private function stepBySequence(?int $subconId, int $sequence): array
+    {
+        foreach ($this->stepsFor($subconId) as $step) {
+            if ($step['sequence'] === $sequence) {
+                return $step;
+            }
+        }
+
+        throw BusinessRuleException::ruleViolation(
+            rule: "Tahap QC dengan urutan {$sequence} tidak ada pada alur ini.",
+            context: ['subcon_id' => $subconId, 'sequence' => $sequence],
+        );
+    }
+
+    /**
+     * Input tahap, diambil dari `checkup_stages` bila tahap sebelumnya sudah
+     * tercatat di sana; bila belum, dari kolom lama (§146).
+     *
+     * Selama masa peralihan kedua sumber hidup berdampingan, dan yang lebih
+     * baru diutamakan — kalau tidak, koreksi pada tahap sebelumnya tidak akan
+     * menular ke tahap berikutnya.
+     *
+     * @param array<string, mixed> $checkup
+     */
+    private function stageInputFor(int $checkupId, array $checkup, ?int $subconId, int $sequence): string
+    {
+        $steps = $this->stepsFor($subconId);
+
+        if ($sequence === ($steps[0]['sequence'] ?? 1)) {
+            return $this->num($checkup['total_production'] ?? 0);
+        }
+
+        $previous = null;
+        foreach ($steps as $index => $step) {
+            if ($step['sequence'] === $sequence) {
+                $previous = $steps[$index - 1] ?? null;
+                break;
+            }
+        }
+
+        if ($previous === null) {
+            throw BusinessRuleException::ruleViolation(
+                rule: "Tahap QC dengan urutan {$sequence} tidak ada pada alur ini.",
+                context: ['subcon_id' => $subconId, 'sequence' => $sequence],
+            );
+        }
+
+        $recorded = $this->currentStage($checkupId, $previous['sequence']);
+
+        return $recorded !== null
+            ? $this->num($recorded['good_qty'])
+            : $this->goodOf($checkup, $previous);
+    }
+
+    /**
+     * §48, §102 — sama seperti `assertStageIsPossible()`, tetapi terhadap input
+     * yang sudah dihitung, sehingga tidak perlu membacanya dua kali.
+     *
+     * @throws BusinessRuleException
+     */
+    private function assertStageArithmetic(string $stageName, string $input, string $good, string $ng, int $sequence): void
+    {
+        foreach ([['good', $good], ['NG', $ng]] as [$label, $value]) {
+            if (bccomp($value, '0', 0) < 0) {
+                throw BusinessRuleException::ruleViolation(
+                    rule: "Jumlah {$label} pada {$stageName} tidak boleh negatif.",
+                    context: ['sequence' => $sequence, 'good' => $good, 'ng' => $ng],
+                );
+            }
+        }
+
+        $total = bcadd($good, $ng, 0);
+
+        if (bccomp($total, $input, 0) > 0) {
+            throw BusinessRuleException::ruleViolation(
+                rule: sprintf(
+                    'Pada %s, jumlah good (%s) dan NG (%s) totalnya %s, melebihi yang masuk ke tahap ini (%s). '
+                    . 'Barang tidak dapat bertambah di dalam pemeriksaan.',
+                    $stageName,
+                    $good,
+                    $ng,
+                    $total,
+                    $input,
+                ),
+                context: ['sequence' => $sequence, 'input' => $input, 'good' => $good, 'ng' => $ng],
+            );
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws BusinessRuleException
+     */
+    private function findCheckupOrFail(int $checkupId): array
+    {
+        $row = $this->db->table('checkups')->where('id', $checkupId)->get()->getFirstRow('array');
+
+        if ($row === null) {
+            throw BusinessRuleException::ruleViolation(
+                rule: "Data produksi #{$checkupId} tidak ditemukan.",
+                context: ['checkup_id' => $checkupId],
+            );
+        }
+
+        return $row;
+    }
 
     private function workflowIdFor(?int $subconId): int
     {

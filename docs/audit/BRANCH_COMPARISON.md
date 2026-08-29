@@ -2547,7 +2547,7 @@ menelusuri sebabnya lebih dulu.
 Catatan menyimpan jalur relatif, bukan absolut — supaya tetap berlaku bila aplikasi dipindah
 direktori. Verifikasi menyusunnya kembali dari `FCPATH`.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 22
 
 ```
 php spark routes                   → 300 rute
@@ -2580,3 +2580,120 @@ php spark documents:verify-hash    → belum ada PDF tercatat (belum ada yang di
 | 23 | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 23 — Penyimpanan Tahap QC & Revisi (§45, §49, §142) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-300000_CreateCheckupStages.php` | baru + migrasi 9 baris riwayat |
+| `app/Services/QualityControlService.php` | + `recordStage()`, `currentStage()`, `stageRevisions()`, `stageSummaryFromStages()` |
+| `tests/database/CheckupStageRevisionTest.php` | baru — 11 test |
+
+#### §45 sebelumnya baru separuh
+
+Port 10 memindahkan **bentuk** alur QC dari kode ke data: berapa tahap, apa namanya, mana yang
+final. Tetapi **angkanya** masih tersimpan di kolom tetap — `total_ok1/2/3`, `total_ng1/2/3`.
+
+Artinya subcon boleh punya alur berbeda **hanya selama alurnya tetap muat di tiga kolom**. Alur
+berempat tahap tidak punya tempat menyimpan hasilnya sama sekali; service hanya mencatat peringatan
+lalu membacanya sebagai nol.
+
+`checkup_stages` menutupnya. Ada test yang mencatat keempat tahap sebuah alur berempat — termasuk
+tahap yang **tidak punya `legacy_slot`** — dan memastikan hasilnya tersimpan beserta rantai
+inputnya.
+
+#### §49: koreksi tidak lagi menghapus angka sebelumnya
+
+> Riwayat QC yang sudah final tidak boleh ditimpa. Simpan Revisi 0, Revisi 1. Sistem boleh menandai
+> revisi terakhir sebagai yang berlaku, tetapi nilai lama tetap dapat diaudit.
+
+Sebelumnya koreksi menimpa: sekali operator memperbaiki hitungan, angka sebelumnya hilang
+selamanya — padahal justru selisih itulah yang perlu dijelaskan.
+
+Sekarang setiap pencatatan menjadi baris tersendiri; revisi tertinggi yang berlaku, yang lebih
+rendah tetap terbaca berdampingan dengannya.
+
+Satu aturan tambahan: **koreksi tanpa alasan ditolak**. Tanpa itu, revisi tidak dapat dibedakan dari
+salah ketik yang kedua. Pencatatan pertama tidak memerlukannya.
+
+#### Koreksi menular ke tahap berikutnya
+
+§48 menetapkan input tahap berikutnya berasal dari good tahap sebelumnya. Kalau koreksi pada tahap 1
+tidak menular ke input tahap 2, rantai itu putus tanpa ketahuan.
+
+`stageInputFor()` karena itu mengutamakan `checkup_stages` bila tahap sebelumnya sudah tercatat di
+sana, dan jatuh ke kolom lama bila belum (§146) — kedua sumber hidup berdampingan selama peralihan,
+dan yang lebih baru menang. Ada test tersendiri: memperbaiki tahap 1 dari 98 menjadi 90, lalu
+memastikan input tahap 2 ikut menjadi 90.
+
+#### §102 dijaga database, bukan hanya kode
+
+```sql
+CHECK (good_qty + ng_qty <= input_qty)
+```
+
+Invarian yang hanya dijaga service akan bocor lewat jalur yang belum terjaga. Di sini ia dijaga
+keduanya.
+
+#### §142: riwayat dipindahkan, bukan ditafsirkan ulang
+
+Sembilan baris tahap dari tiga checkup dipindahkan **apa adanya**, dipetakan lewat `legacy_slot`
+yang di-seed port 10 — bukan lewat urutan yang ditebak. Rantai inputnya diturunkan sesuai §48, dan
+hasilnya konsisten:
+
+```
+ck#1  105 → 103/2  →  103 → 102/1  →  102 → 100/2
+ck#2  200 → 190/10 →  190 → 180/10 →  180 → 180/0
+ck#3  500 → 500/0  →  500 → 490/10 →  490 → 480/10
+```
+
+Tahap yang belum diperiksa (waktu konfirmasinya kosong dan angkanya nol) dilewati: mencatatnya
+berarti mengklaim pemeriksaan yang belum terjadi.
+
+**Kolom lama tidak dihapus** dan tetap terisi untuk ketiga checkup itu.
+
+#### Yang belum dikerjakan
+
+- **`Checkup` controller belum memanggil `recordStage()`.** Alur yang berjalan masih menulis ke
+  kolom lama, dan pemindahannya menyentuh jalur produksi — §99 meminta itu sebagai langkah
+  tersendiri yang dapat ditinjau. Sampai itu terjadi, `checkup_stages` terisi hanya untuk riwayat
+  yang dimigrasikan.
+- **Layar QC belum menampilkan revisi.** `stageRevisions()` sudah siap.
+- **§50 belum tersambung ke tahap.** Kolom `workflow_step_id` pada `ng_checkups` ada sejak port 10,
+  tetapi pengisiannya menunggu layar QC yang mengikuti alur.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 300 rute
+vendor/bin/phpunit --no-coverage   → OK (280 tests, 593 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| §42–§44, §117 issue/return & konsumsi | **beres** |
+| §56–§58, §120, §121 accept/reject & disposisi | **beres** |
+| §15/§16/§68 versi BOM & snapshot | **beres** |
+| §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
+| §67/§124 sidik jari & immutability PDF | **beres** |
+| **§45 alur QC per subcon** | **beres** — penyambungan controller belum |
+| **§49 revisi QC** | **beres** — layar belum |
+
+### Yang tersisa
+
+| # | Pekerjaan | Butuh |
+|---|---|---|
+| — | **Retur ke ledger** | keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
+| — | **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
+| — | Penyambungan controller QC ke `recordStage()` | menyentuh jalur produksi (§99) |
+| — | Peralihan pemotongan otomatis BOM ke dokumen issue | idem |
+| — | Layar: revisi QC, riwayat audit, telusur dokumen penuh | — |
