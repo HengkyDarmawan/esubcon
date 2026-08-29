@@ -36,6 +36,36 @@ $statusBadge = static function (string $status): string {
     };
 };
 
+/**
+ * §20: giliran schedule ini atas material yang diperebutkan.
+ *
+ * "Kurang" saja tidak cukup ketika dua schedule membutuhkan material yang sama:
+ * keduanya akan melihat kekurangan, padahal stoknya cukup untuk salah satunya
+ * secara utuh. Yang ditampilkan di sini adalah jawaban yang berbeda bagi tiap
+ * penanya — apakah schedule INI kebagian, mengingat siapa yang di depannya.
+ */
+$priorityBadge = static function (?array $priority) use ($fmt): string {
+    if ($priority === null) {
+        // Belum ada reservasi atas material ini, jadi belum ada giliran —
+        // berbeda dari "giliran terakhir", dan dikatakan apa adanya (§149).
+        return '<span class="text-muted" title="Belum ada reservasi atas material ini">&mdash;</span>';
+    }
+
+    if ($priority['fully_covered']) {
+        return $priority['ahead_in_queue'] === 0
+            ? '<span class="badge badge-success">Giliran pertama</span>'
+            : '<span class="badge badge-success">Kebagian penuh</span>';
+    }
+
+    return sprintf(
+        '<span class="badge badge-danger" title="%d schedule lebih awal mengantre di depan">'
+        . 'Kebagian %s dari %s</span>',
+        $priority['ahead_in_queue'],
+        $fmt($priority['covered']),
+        $fmt($priority['reserved']),
+    );
+};
+
 $openOutstanding = array_filter(
     $outstanding ?? [],
     static fn (array $r): bool => $r['comparable'] && bccomp($r['outstanding'], '0', 6) > 0,
@@ -69,6 +99,8 @@ $shortVariances = array_filter($variances ?? [], static fn (array $r): bool => $
                                 <th class="text-right">Kurang (proyeksi)</th>
                                 <th>Satuan</th>
                                 <th>Status</th>
+                                <?php // §20: giliran menurut tanggal schedule, bukan urutan klik. ?>
+                                <th>Giliran</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -90,6 +122,7 @@ $shortVariances = array_filter($variances ?? [], static fn (array $r): bool => $
                                 <td class="text-right"><?= $fmt($row['projected_shortage']) ?></td>
                                 <td><?= esc($row['unit_name'] ?? '') ?></td>
                                 <td><?= $statusBadge($row['status']) ?></td>
+                                <td><?= $priorityBadge($row['priority'] ?? null) ?></td>
                             </tr>
                             <?php endforeach ?>
                         </tbody>
@@ -102,6 +135,11 @@ $shortVariances = array_filter($variances ?? [], static fn (array $r): bool => $
                     <strong>Incoming</strong> sudah dikirim tetapi belum diterima, sehingga menaikkan
                     <em>Projected</em> tanpa menaikkan <em>Available</em>.
                     Tanda <span class="text-muted">?</span> berarti angkanya belum dapat dihitung, bukan nol.
+                    <br>
+                    <strong>Giliran</strong> mengikuti §20: schedule bertanggal paling awal dilayani
+                    lebih dulu, dengan nomor dokumen sebagai pemutus seri. Dua schedule yang berebut
+                    material yang sama sama-sama terlihat kurang pada kolom <em>Kurang</em> &mdash;
+                    kolom ini yang menyatakan siapa yang sebenarnya kebagian.
                 </p>
             </div>
         </div>

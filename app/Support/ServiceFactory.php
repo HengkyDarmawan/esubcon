@@ -69,6 +69,7 @@ use App\Services\ScheduleLifecycleService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
+use App\Services\FgAvailabilityService;
 use App\Services\FgReceiptService;
 use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
@@ -521,6 +522,17 @@ final class ServiceFactory
         return self::memo(
             InventoryAvailabilityService::class,
             fn (): InventoryAvailabilityService => new InventoryAvailabilityService(self::logger()),
+        );
+    }
+
+    /**
+     * Barang jadi yang belum dijanjikan ke schedule mana pun (§52, §53).
+     */
+    public static function fgAvailabilityService(): FgAvailabilityService
+    {
+        return self::memo(
+            FgAvailabilityService::class,
+            fn (): FgAvailabilityService => new FgAvailabilityService(self::logger()),
         );
     }
 

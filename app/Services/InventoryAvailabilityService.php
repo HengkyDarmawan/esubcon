@@ -181,6 +181,108 @@ final class InventoryAvailabilityService
     }
 
     /**
+     * Siapa yang benar-benar dilayani lebih dulu (§20).
+     *
+     * `reserved()` menjawab "berapa yang sudah dijanjikan ke pihak lain", dan
+     * jawabannya sama bagi setiap penanya. Akibatnya dua schedule yang berebut
+     * material yang sama **sama-sama melihat kekurangan**, dan tidak ada satu
+     * angka pun yang menyatakan siapa yang sebenarnya kebagian:
+     *
+     *     stok 100, SCH-A minta 80, SCH-B minta 60
+     *     dari sudut A: dijanjikan ke lain 60 → tersedia 40 → kurang 40
+     *     dari sudut B: dijanjikan ke lain 80 → tersedia 20 → kurang 40
+     *     ------------------------------------------------------------
+     *     keduanya kurang 40, padahal 100 cukup untuk salah satunya utuh
+     *
+     * Angkanya tidak salah — ia konservatif, dan tidak pernah menjanjikan
+     * berlebih. Tetapi IRC tidak dapat memutuskan permintaan mana yang dipenuhi
+     * lebih dulu, dan §20 ada justru untuk itu.
+     *
+     * Aturannya ditetapkan §20 dan sengaja **deterministik**, bukan urutan klik:
+     *
+     *     tanggal schedule paling awal menang
+     *     seri: nomor dokumen, lalu urutan pencatatan
+     *
+     * Stok yang ada dibagikan menurut urutan itu sampai habis. Yang di belakang
+     * antrean memang kekurangan — dan itu jawaban yang benar, bukan kegagalan.
+     *
+     * @return list<array{transaction_id:int, transaction_code:string|null, date:string|null,
+     *                    reserved:string, covered:string, short:string, fully_covered:bool}>
+     */
+    public function servedByPriority(int $mainProductDetailId): array
+    {
+        $rows = $this->db->table('stock_reservations sr')
+            ->select('sr.transaction_id, sr.qty_reserved, t.code AS transaction_code, t.date')
+            ->join('transactions t', 't.id = sr.transaction_id', 'left')
+            ->where('sr.material_id', $mainProductDetailId)
+            ->where('sr.status', 'active')
+            // §20: tanggal lebih dulu, lalu nomor dokumen, lalu urutan
+            // pencatatan. Ketiganya diperlukan — dua schedule dapat bertanggal
+            // sama, dan tanpa pemutus seri urutannya berubah-ubah antar
+            // pemanggilan.
+            ->orderBy('t.date', 'ASC')
+            ->orderBy('t.code', 'ASC')
+            ->orderBy('sr.id', 'ASC')
+            ->get()->getResultArray();
+
+        $remaining = $this->onHand($mainProductDetailId);
+        $out       = [];
+
+        foreach ($rows as $row) {
+            $reserved = $this->normalize($row['qty_reserved']);
+
+            // Yang tersisa mungkin kurang dari yang diminta; yang kebagian
+            // adalah yang lebih kecil di antara keduanya.
+            $covered = bccomp($remaining, $reserved, self::SCALE) < 0 ? $remaining : $reserved;
+            $covered = $this->clampToZero($covered);
+
+            $remaining = $this->clampToZero(bcsub($remaining, $covered, self::SCALE));
+
+            $out[] = [
+                'transaction_id'   => (int) $row['transaction_id'],
+                'transaction_code' => $row['transaction_code'],
+                'date'             => $row['date'],
+                'reserved'         => $reserved,
+                'covered'          => $covered,
+                'short'            => bcsub($reserved, $covered, self::SCALE),
+                'fully_covered'    => bccomp($covered, $reserved, self::SCALE) === 0,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Bagian satu transaksi menurut urutan prioritas (§20).
+     *
+     * Berbeda dari `snapshot()`, yang menjawab "berapa yang tersedia bagi siapa
+     * pun yang bertanya". Di sini pertanyaannya lebih tajam: **apakah transaksi
+     * INI kebagian**, mengingat siapa yang mengantre di depannya.
+     *
+     * @return array{reserved:string, covered:string, short:string, fully_covered:bool,
+     *               ahead_in_queue:int}|null null bila transaksi ini tidak punya
+     *                                        reservasi atas material tersebut
+     */
+    public function priorityShareOf(int $mainProductDetailId, int $transactionId): ?array
+    {
+        $queue = $this->servedByPriority($mainProductDetailId);
+
+        foreach ($queue as $position => $row) {
+            if ($row['transaction_id'] === $transactionId) {
+                return [
+                    'reserved'       => $row['reserved'],
+                    'covered'        => $row['covered'],
+                    'short'          => $row['short'],
+                    'fully_covered'  => $row['fully_covered'],
+                    'ahead_in_queue' => $position,
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Ringkasan untuk seluruh baris stok satu subcon — bahan layar §112.
      *
      * @return list<array<string, mixed>>
@@ -266,6 +368,12 @@ final class InventoryAvailabilityService
                 'physical_shortage'        => $shortage['physical_shortage'],
                 'projected_shortage'       => $shortage['projected_shortage'],
                 'status'                   => $this->planningStatus($shortage),
+
+                // §20: "kurang" saja tidak cukup ketika stoknya diperebutkan.
+                // Yang ingin diketahui adalah apakah transaksi INI kebagian,
+                // mengingat siapa yang mengantre di depannya — dan itu jawaban
+                // yang berbeda bagi tiap penanya.
+                'priority'                 => $this->priorityShareOf($detailId, $transactionId),
             ]);
         }, $rows);
     }

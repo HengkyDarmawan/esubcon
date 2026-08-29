@@ -25,6 +25,8 @@
 <div class="page-inner mt--5">
     <?= $this->include('transactions/_schedule_fulfillment') ?>
 
+    <?= $this->include('transactions/_free_fg') ?>
+
     <?= $this->include('transactions/_fg_quarantine') ?>
 
     <?= $this->include('transactions/_material_consumption') ?>

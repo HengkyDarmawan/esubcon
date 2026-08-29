@@ -250,6 +250,13 @@ class Transaction extends BaseController
             // §117: usulan BOM dan pengeluaran sebenarnya, berdampingan (§42, §80).
             'issues'      => $issues['issues'],
             'consumption' => $issues['consumption'],
+
+            // §52, §53: kelebihan produksi tidak dibuang — ia menjadi FG bebas
+            // yang boleh memenuhi schedule lain. Tanpa angkanya, kelebihan
+            // tampak sama saja dengan barang yang sudah ada pemiliknya.
+            'freeFg'      => empty($transaction['subcon_id'])
+                ? []
+                : ServiceFactory::fgAvailabilityService()->freeStockForSubcon((int) $transaction['subcon_id']),
         ]);
     }
 
