@@ -13,12 +13,15 @@
  * Perbedaan antara "dikirim" dan "diterima baik" itulah yang paling sering
  * disamakan, dan justru itu yang menentukan apakah subcon masih berutang.
  *
- * @var list<array<string, mixed>> $fulfillment
+ * @var list<array<string, mixed>>       $fulfillment
+ * @var \App\Enums\ScheduleLifecycle|null $lifecycle
  */
 
 if (empty($fulfillment)) {
     return;
 }
+
+$lifecycle = $lifecycle ?? null;
 
 $fmt = static function (?string $value): string {
     if ($value === null) {
@@ -39,6 +42,9 @@ $rejectedAny = array_filter($fulfillment, static fn (array $r): bool => bccomp($
         <div class="card">
             <div class="card-header">
                 <h4 class="card-title d-inline">Pemenuhan Schedule</h4>
+                <?php if ($lifecycle !== null): ?>
+                    <span class="badge <?= $lifecycle->badgeClass() ?> ml-2"><?= esc($lifecycle->label()) ?></span>
+                <?php endif ?>
                 <?php if ($open !== []): ?>
                     <span class="badge badge-warning ml-2"><?= count($open) ?> belum terpenuhi</span>
                 <?php else: ?>

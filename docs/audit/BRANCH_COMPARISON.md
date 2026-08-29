@@ -2128,7 +2128,7 @@ line ending lalu mengembalikannya seperti semula.
 - **§68 untuk pricelist** sudah ditutup port 5 lewat snapshot komersial; untuk konversi satuan
   khusus produk belum diperiksa.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 18
 
 ```
 php spark routes                   → 298 rute
@@ -2136,7 +2136,7 @@ vendor/bin/phpunit --no-coverage   → OK (236 tests, 513 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 18 |
 |---|---|
 | H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -2160,5 +2160,138 @@ php spark inventory:reconcile      → tidak ada selisih
 | 19 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
 | 20 | Sambungkan snapshot BOM ke import & perhitungan | sisa §16 | menyentuh jalur produksi |
 | 21 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 19 — Daur Hidup Schedule (§19, §70, §71) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Enums/ScheduleLifecycle.php` | baru |
+| `app/Services/ScheduleLifecycleService.php` | baru |
+| `app/Commands/ScheduleStatus.php` | baru — `spark schedule:status` |
+| `app/Services/AbstractTransactionService.php` | pembatalan dijaga §19 |
+| `app/Controllers/Transaction.php`, `_schedule_fulfillment.php` | lencana status |
+| `tests/database/ScheduleLifecycleServiceTest.php` | baru — 14 test |
+
+Tanpa migration: tidak ada satu pun kolom baru.
+
+#### Ketujuh kolom status ternyata bukan state machine yang pecah
+
+Dugaan awal saya: tujuh kolom status pada `transactions` adalah satu daur hidup yang terpecah, dan
+tugasnya menyatukannya menjadi satu kolom.
+
+**Itu keliru.** Setelah ditelusuri, ketujuhnya adalah penanda **fase yang berbeda** — masing-masing
+menjawab pertanyaannya sendiri:
+
+```
+status_po           status_sj (alur material, memakai TransactionStatus 0–3)
+status_production   status_fg
+status_bill         status_cancel        status_accept_item
+```
+
+Menggantinya dengan satu kolom justru **membuang informasi**.
+
+Yang benar-benar hilang adalah daur hidup §19 itu sendiri — DRAFT → RELEASED → IN_PROGRESS →
+COMPLETED → VOID — yang tidak dapat dijawab oleh satu pun kolom yang ada.
+
+#### Diturunkan, bukan disimpan
+
+§70 menyebutkannya langsung:
+
+> Jangan menduplikasi status turunan bila ia dapat dihitung dengan aman.
+
+Karena itu **tidak ada kolom kedelapan**. Daur hidupnya dihitung dari fakta yang sudah ada, sehingga
+tidak dapat berbeda dari kenyataan. Kolom saldo yang menyimpang adalah persis masalah yang ditutup
+pada C-02 dan C-08; menambahkannya lagi di sini berarti mengulanginya.
+
+Ada satu test yang menjaga sifat itu secara khusus: mengubah **kejadian** (penerimaan FG), lalu
+memastikan statusnya ikut bergerak — tanpa satu pun kolom status ditulis.
+
+#### COMPLETED memakai definisi §19 yang sebenarnya
+
+> Schedule fulfilled according to Accepted FG Receipt by IRC.
+
+Bukan "sudah dikirim", dan bukan pula "sudah diterima fisik". Bentuk yang paling mudah keliru
+dijadikan test tersendiri: seluruh target sudah dikirim **dan** diterima fisik, tetapi sebagian
+ditolak — schedule **belum** selesai (§57).
+
+`isFulfilled()` juga menolak menyatakan selesai untuk schedule tanpa satu pun pengiriman:
+menyatakannya selesai berarti mengklaim sesuatu yang tidak pernah dikerjakan.
+
+IN_PROGRESS diperiksa dari **dua** tanda, bukan satu: produksi tercatat, **atau** FG sudah diterima
+sebagian. Keduanya sah karena §53 mengizinkan schedule dipenuhi dari stok FG yang sudah ada, tanpa
+produksi baru.
+
+#### §19 dijaga pada pembatalan
+
+> Should normally be allowed only if there are no meaningful downstream transactions.
+
+`cancelTransaction()` kini menolak membatalkan schedule yang produksinya sudah tercatat atau FG-nya
+sudah diterima baik — membatalkannya akan menghapus fakta yang sudah terjadi. Pesannya menunjuk
+jalan keluarnya: gunakan revisi.
+
+#### Diperiksa terhadap data nyata
+
+```
+$ php spark schedule:status
+
+| 1 | 6.001/PPIC/... | IN_PROGRESS | sj=3 cancel=0 |
+| 2 | 6.002/PPIC/... | IN_PROGRESS | sj=3 cancel=0 |
+| 3 | 6.003/PPIC/... | IN_PROGRESS | sj=3 cancel=0 |
+| 4 | 6.004/PPIC/... | DRAFT       | sj=0 cancel=0 |
+| 5 | 6.005/PPIC/... | RELEASED    | sj=3 cancel=0 |
+```
+
+Hasilnya masuk akal, termasuk pembedaan yang halus: **tx#3 IN_PROGRESS meski tidak punya satu pun
+checkup** — karena FG-nya memang sudah diterima. Itu §53 bekerja. Sementara tx#5 sudah dilepas
+tetapi belum bergerak sama sekali.
+
+Kolom lama ikut ditampilkan di perintah itu, supaya penurunannya dapat dibandingkan dengan penanda
+fase yang ada (§146).
+
+#### Yang belum dikerjakan
+
+- **REVISED belum ada.** §19 mencantumkannya, tetapi mekanisme revisi schedule (menyimpan versi
+  sebelumnya) belum dibangun — dan menambahkan keadaan yang tidak dapat dicapai hanya akan
+  menyesatkan. Enum-nya sengaja tidak memuatnya.
+- **Ketujuh kolom lama tetap ditulis seperti sebelumnya.** Daur hidup ini membaca, tidak menulis.
+  Menyatukannya adalah pekerjaan tersendiri yang menyentuh banyak jalur sekaligus (§99).
+- **Layar daftar schedule belum menampilkan lencananya** — baru layar detail dan `spark
+  schedule:status`.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 298 rute
+vendor/bin/phpunit --no-coverage   → OK (250 tests, 533 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+php spark schedule:status          → 5 schedule, penurunannya masuk akal
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| §42–§44, §117 issue/return & konsumsi | **beres** |
+| §56–§58, §120, §121 accept/reject & pemenuhan | **beres** |
+| §15/§16/§68 versi BOM & snapshot | **sebagian** |
+| **§19/§70 daur hidup schedule** | **beres** — kecuali REVISED |
+| §45 alur QC per subcon | **sebagian** |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 20 | Sambungkan snapshot BOM ke import & perhitungan | sisa §16 | menyentuh jalur produksi |
+| 21 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
+| 22 | Hash & immutability PDF | §67 | belum tersentuh |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |

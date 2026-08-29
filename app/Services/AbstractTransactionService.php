@@ -399,6 +399,12 @@ abstract class AbstractTransactionService extends BaseService
     public function cancelTransaction(int $transactionId, int $actorId): Result
     {
         return $this->execute('cancelTransaction', function () use ($transactionId, $actorId): void {
+            // §19: pembatalan hanya wajar bila belum ada transaksi hilir yang
+            // berarti. Begitu produksi tercatat atau FG sudah diterima baik,
+            // membatalkan akan menghapus fakta yang sudah terjadi — §19 meminta
+            // koreksinya lewat revisi, bukan void.
+            \App\Support\ServiceFactory::scheduleLifecycleService()->assertVoidable($transactionId);
+
             $this->transactionRepository->updateById($transactionId, [
                 'status_cancel' => CancelFlag::CANCELLED->value,
             ]);

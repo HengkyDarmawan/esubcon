@@ -239,6 +239,10 @@ class Transaction extends BaseController
             // perbedaannya terlihat (§56, §57).
             'fulfillment' => $fgReceipts->fulfillmentOf($id),
 
+            // §19, §70: daur hidup schedule DITURUNKAN dari kejadian, bukan
+            // disimpan sebagai kolom kedelapan yang dapat menyimpang.
+            'lifecycle'   => ServiceFactory::scheduleLifecycleService()->statusOf($id),
+
             // §58: barang tolak yang menunggu keputusan harus terlihat.
             // Karantina yang tidak tampak di layar sama saja dengan tidak ada.
             'quarantined' => $fgReceipts->quarantined($id),

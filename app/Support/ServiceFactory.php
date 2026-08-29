@@ -64,6 +64,7 @@ use App\Services\AuditService;
 use App\Services\BomRevisionService;
 use App\Services\DocumentReferenceService;
 use App\Services\DocumentFinalityService;
+use App\Services\ScheduleLifecycleService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
@@ -448,6 +449,17 @@ final class ServiceFactory
         return self::memo(
             DocumentReferenceService::class,
             fn (): DocumentReferenceService => new DocumentReferenceService(self::logger()),
+        );
+    }
+
+    /**
+     * Daur hidup schedule, diturunkan dari kejadian (§19, §70).
+     */
+    public static function scheduleLifecycleService(): ScheduleLifecycleService
+    {
+        return self::memo(
+            ScheduleLifecycleService::class,
+            fn (): ScheduleLifecycleService => new ScheduleLifecycleService(self::logger()),
         );
     }
 
