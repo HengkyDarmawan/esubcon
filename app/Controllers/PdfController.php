@@ -70,15 +70,40 @@ class PdfController extends BaseController
     }
 
     /** Subcon pemilik sebuah retur, lewat schedule induknya. */
+    /**
+     * Subcon yang berhak atas dokumen retur ini (§5, §109).
+     *
+     * Retur menyentuh DUA pihak, dan keduanya berhak membacanya: yang mengirim
+     * dan yang menerima. Memeriksa satu sisi saja akan menutup dokumen dari
+     * pihak yang justru harus menandatanganinya.
+     *
+     * `returs.transaction_id` yang dulu dibaca di sini sudah tidak ada —
+     * transaksi asal kini ada pada BARIS, karena satu retur dapat berasal dari
+     * beberapa transaksi (§64).
+     */
     private function subconOfRetur(int|string $returId): ?int
     {
         $row = db_connect()->table('returs')
-            ->select('transaction_id')
+            ->select('from_subcon_id, to_subcon_id')
             ->where('id', $returId)
             ->get()
             ->getFirstRow('array');
 
-        return $this->subconOfTransaction($row['transaction_id'] ?? null);
+        if ($row === null) {
+            return null;
+        }
+
+        $mine = (int) (session()->get('subcon_id') ?? 0);
+
+        foreach (['from_subcon_id', 'to_subcon_id'] as $side) {
+            if ($mine > 0 && (int) ($row[$side] ?? 0) === $mine) {
+                return $mine;
+            }
+        }
+
+        // Bukan salah satu pihaknya: kembalikan pengirim, sehingga penjaga
+        // di `denyUnlessOwnsDocument` menolaknya seperti dokumen milik orang lain.
+        return $row['from_subcon_id'] === null ? null : (int) $row['from_subcon_id'];
     }
 
     /**
@@ -408,140 +433,51 @@ class PdfController extends BaseController
             ->setBody((string) file_get_contents($path));
     }
     
+    /**
+     * Surat jalan retur (§37, §67).
+     *
+     * `$type` dipertahankan hanya agar tautan lama tidak putus; arah retur kini
+     * tersimpan pada dokumennya sendiri, jadi nilainya tidak lagi dipakai.
+     * Sebelum ini ia menentukan pengirim dan penerima — dan itulah sebabnya
+     * retur material dan retur barang jadi membaca kolom subcon yang berbeda.
+     */
     public function returSj($type, $id)
     {
         if ($denied = $this->denyUnlessOwnsDocument($this->subconOfRetur($id))) {
             return $denied;
         }
 
-        switch ($type) {
-            case 'transaction':
-                $retur = $this->returModel->getWithDetails($id);
-                
-                if (!$retur) {
-                    return redirect()->back()->with('error', 'Retur tidak ditemukan');
-                }
-                
-                $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
-                $transaction_no = $this->getNumberRetur($id, 'created_at');
-                $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
-                
-                $returDetails = [];
-                foreach ($retur['details'] as $detail) {
-                    $returDetails[] = [
-                        'product_name' => $detail['material_name'] ?? '-',
-                        'product_code' => $detail['material_code'] ?? '-',
-                        'qty' => $detail['qty'] ?? 0,
-                        'unit_name' => $detail['unit_name'] ?? '-'
-                    ];
-                }
-                
-                $data = [
-                    'transaction_no' => $transaction_no,
-                    'irc' => $irc,
-                    'transaction' => $transaction,
-                    'deliveryProduct' => [
-                        'code' => $retur['code'],
-                        'details' => $returDetails
-                    ],
-                    'tanggal' => $retur['date'] ?? date('Y-m-d'),
-                    'ref' => $retur['code'] ?? '-',
-                    'catatan' => $retur['notes'] ?? 'Barang retur dari transaksi ' . $transaction['code'],
-                    'type' => $type
-                ];
-                
-                $html = view('pdf/sj_retur', $data);
-                $dompdf = new Dompdf();
-                $dompdf->loadHtml($html);
-                $dompdf->setPaper('A4', 'portrait');
-                $dompdf->render();
-                $dompdf->stream('surat_jalan_retur_'.$retur['code'].'.pdf', ['Attachment' => false]);
-                break;
-                
-            case 'delivery':
-                $retur = $this->returModel->getWithDetails($id);
-                
-                if (!$retur) {
-                    return redirect()->back()->with('error', 'Retur tidak ditemukan');
-                }
-                
-                $deliveryProduct = $this->deliveryProductModel->getWithDetails($retur['delivery_product_id']);
-                $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
-                $transaction_no = $this->getNumber($deliveryProduct['transaction_id'], 'created_at');
-                $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
-                
-                $returDetails = [];
-                foreach ($retur['details'] as $detail) {
-                    $returDetails[] = [
-                        'product_name' => $detail['product_name'] ?? '-',
-                        'product_code' => $detail['product_code'] ?? '-',
-                        'qty' => $detail['qty'] ?? 0,
-                        'unit_name' => $detail['unit_name'] ?? '-'
-                    ];
-                }
-                
-                $data = [
-                    'transaction_no' => $transaction_no,
-                    'irc' => $irc,
-                    'transaction' => $transaction,
-                    'deliveryProduct' => [
-                        'code' => $retur['code'],
-                        'details' => $returDetails
-                    ],
-                    'tanggal' => $retur['date'] ?? date('Y-m-d'),
-                    'ref' => $deliveryProduct['code'] ?? '-',
-                    'catatan' => $retur['notes'] ?? 'Barang retur dari delivery ' . $deliveryProduct['code'],
-                    'type' => $type
-                ];
-                
-                $html = view('pdf/sj_retur', $data);
-                $dompdf = new Dompdf();
-                $dompdf->loadHtml($html);
-                $dompdf->setPaper('A4', 'portrait');
-                $dompdf->render();
-                $dompdf->stream('surat_jalan_retur_'.$retur['code'].'.pdf', ['Attachment' => false]);
-                break;
-                
-            default:
-                return redirect()->back()->with('error', 'Tipe retur tidak valid');
-                break;
-        }
+        return $this->streamPdf(
+            \App\Support\ServiceFactory::returSjPdfService()->saveToFile((int) $id),
+        );
     }
 
+    /**
+     * Bukti terima barang retur / GR-PO (§37, §67).
+     */
     public function returPoGr($id)
     {
         if ($denied = $this->denyUnlessOwnsDocument($this->subconOfRetur($id))) {
             return $denied;
         }
 
-        $retur = $this->returModel->getWithDetails($id);
-        
-        if (!$retur) {
-            return redirect()->back()->with('error', 'Retur tidak ditemukan');
-        }
-        
-        if ($retur['retur_type'] === 'delivery') {
-            $deliveryProduct = $this->deliveryProductModel->getWithDetails($retur['delivery_product_id']);
-            $transaction = $this->transactionModel->getWithDetails($deliveryProduct['transaction_id']);
-        } else {
-            $transaction = $this->transactionModel->getWithDetails($retur['transaction_id']);
-        }
-        
-        $transaction_no = $this->getNumberRetur($id, 'created_at');
-        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
-        
-        $data = [
-            'transaction' => $transaction,
-            'transaction_no' => $transaction_no,
-            'irc' => $irc,
-            'retur' => $retur
-        ];
-        
-        $html = view('pdf/po_gr_retur', $data);
-        $dompdf = new Dompdf();
-        $dompdf->loadHtml($html);
-        $dompdf->setPaper('A4', 'portrait');
-        $dompdf->render();
-        $dompdf->stream('po_gr_retur_'.$retur['code'].'.pdf', ['Attachment' => false]);
+        return $this->streamPdf(
+            \App\Support\ServiceFactory::returGrPdfService()->saveToFile((int) $id),
+        );
+    }
+
+    /**
+     * Kirimkan PDF yang SUDAH tersimpan, bukan yang dirender ulang.
+     *
+     * Berkas yang di-stream tanpa disimpan tidak dapat disidik-jari, sehingga
+     * dokumen yang dicetak hari ini tidak dapat dibuktikan sama dengan yang
+     * dicetak kemarin untuk dokumen yang sama (§67).
+     */
+    private function streamPdf(string $path): \CodeIgniter\HTTP\ResponseInterface
+    {
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
     }
 }
