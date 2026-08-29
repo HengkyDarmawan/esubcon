@@ -2361,7 +2361,7 @@ yang sedang diuji adalah query yang **benar-benar dipakai** alur perhitungan. Ti
 Fixture pertama mengisi `main_boms.main_product_id` dengan id **baris stok**, padahal kolom itu
 menunjuk `main_products`. Ketahuan dari pelanggaran foreign key, bukan dari pembacaan kode.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 20
 
 ```
 php spark routes                   → 298 rute
@@ -2392,6 +2392,100 @@ php spark schedule:status          → 5 schedule, penurunannya masuk akal
 | # | Port | Menutup | Catatan |
 |---|---|---|---|
 | 21 | Kolom isian penerimaan & layar disposisi | sisa §120, §58 | |
+| 22 | Hash & immutability PDF | §67 | belum tersentuh sama sekali |
+| 23 | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 21 — Kolom Isian Penerimaan & Layar Disposisi (§57, §58, §120) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Views/dashboards/delivery_products.php` | + kolom "Diterima Baik" & "Ditolak" |
+| `app/Controllers/FgRejection.php` | baru |
+| `app/Views/fg_rejections/` | baru — 2 berkas |
+| `app/Config/Routes.php` | + 2 rute |
+| `tests/database/FgRejectionViewTest.php` | baru — 7 test |
+
+Tanpa migration: strukturnya sudah dibangun port 15.
+
+#### Kolom yang membuat §57 dapat dipakai
+
+Port 15 menambahkan `qty_accepted`/`qty_rejected` dan controller sudah siap menerimanya
+(`acceptedMap`), tetapi form konfirmasi belum punya kolomnya — sehingga **penolakan hanya dapat
+dicatat lewat service**, tidak oleh operator.
+
+Form penerimaan FG kini memisahkan ketiganya:
+
+```
+Diterima Fisik   →  yang benar-benar sampai
+Diterima Baik    →  yang menambah stok IRC dan memenuhi schedule
+Ditolak          →  dihitung otomatis, masuk karantina
+```
+
+Dua hal dijaga di layar, dan tetap diperiksa lagi di server (§108):
+
+- **Diterima baik tidak boleh melebihi diterima fisik** (§102). Isian dijepit seketika, dan submit
+  ditolak bila tetap dilanggar.
+- **Status "Match/Diff" kini membandingkan yang DITERIMA BAIK dengan yang dikirim** — bukan yang
+  diterima fisik. Itulah yang menentukan pemenuhan schedule (§56); membandingkan yang salah akan
+  menampilkan "Match" pada pengiriman yang sebagian barangnya ditolak.
+
+#### Karantina tanpa layar keputusan hanya menunda masalah
+
+§58 meminta barang tolak masuk karantina lebih dulu, lalu nasibnya ditentukan **secara sadar**.
+Port 15 membangun karantinanya dan port 17 membuat isinya terlihat — tetapi keputusannya tidak
+dapat diambil siapa pun, sehingga barangnya akan mengendap selamanya.
+
+Layar keputusan menutupnya. Tiga hal yang dijaga test:
+
+| Yang dijaga | Kenapa |
+|---|---|
+| `QUARANTINE` tidak muncul sebagai pilihan | ia keadaan awal, bukan keputusan |
+| pilihan yang menambah stok IRC ditandai | akibatnya harus diketahui **sebelum** memilih, bukan sesudahnya |
+| ketidakbolehubahan dinyatakan | §66: keputusan hanya dapat diubah lewat revisi |
+
+Aturan "hanya `ACCEPT_WITH_DEVIATION` yang menambah stok" tetap ditegakkan di `FgReceiptService`,
+bukan di layar (§2.2) — layar hanya menyampaikannya.
+
+#### Hak akses menumpang, bukan menu baru
+
+Rutenya memakai `permission:deliveryproducts.*`. Keputusan ini adalah kelanjutan langsung dari
+penerimaan FG; memisahkannya menjadi menu tersendiri akan menuntut pemberian hak baru tanpa alasan
+yang jelas (§141) — dan hak yang harus diberikan manual cenderung tidak pernah diberikan.
+
+Scope perusahaan tetap ditegakkan di server (§5): `quarantined()` menyaring per transaksi, jadi
+penyaringan per perusahaan dilakukan di controller — bukan disembunyikan di layar.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 300 rute
+vendor/bin/phpunit --no-coverage   → OK (260 tests, 550 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| §42–§44, §117 issue/return & konsumsi | **beres** |
+| **§56–§58, §120, §121 accept/reject & disposisi** | **beres** |
+| §15/§16/§68 versi BOM & snapshot | **beres** |
+| §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
+| §45 alur QC per subcon | **sebagian** |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
 | 22 | Hash & immutability PDF | §67 | belum tersentuh sama sekali |
 | 23 | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |

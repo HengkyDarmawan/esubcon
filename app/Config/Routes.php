@@ -90,6 +90,22 @@ $routes->group('dashboard', [
  * ditegakkan lewat permission, dan kepemilikan dokumennya lewat scope
  * perusahaan di dalam controller (§5).
  */
+/**
+ * Keputusan atas barang jadi yang ditolak (§58, §120).
+ *
+ * Hak aksesnya menumpang `deliveryproducts` — keputusan ini adalah kelanjutan
+ * dari penerimaan FG, dan memisahkannya menjadi menu tersendiri akan menuntut
+ * pemberian hak baru tanpa alasan yang jelas (§141).
+ */
+$routes->group('fg-rejections', ['filter' => 'auth'], function ($routes) {
+    $routes->get('', 'FgRejection::index', [
+        'as' => 'fg_rejections.index', 'filter' => 'permission:deliveryproducts.view',
+    ]);
+    $routes->post('(:num)/decide', 'FgRejection::decide/$1', [
+        'as' => 'fg_rejections.decide', 'filter' => 'permission:deliveryproducts.process',
+    ]);
+});
+
 $routes->group('material-requests', ['filter' => 'auth'], function ($routes) {
     $routes->get('', 'MaterialRequest::index', [
         'as' => 'material_requests.index', 'filter' => 'permission:material_requests.view',

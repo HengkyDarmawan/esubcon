@@ -484,8 +484,10 @@
                                         <th width="18%">Product Name</th>
                                         <th width="10%">Unit</th>
                                         <th width="12%" class="text-center">Qty Delivered</th>
-                                        <th width="16%" class="text-center">Qty Received <span class="text-danger">*</span></th>
-                                        <th width="15%" class="text-center">Status</th>
+                                        <th width="13%" class="text-center">Diterima Fisik <span class="text-danger">*</span></th>
+                                        <th width="13%" class="text-center">Diterima Baik <span class="text-danger">*</span></th>
+                                        <th width="9%" class="text-center">Ditolak</th>
+                                        <th width="10%" class="text-center">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody id="confirmDetailsBody">
@@ -1145,6 +1147,20 @@ function confirmDelivery(id) {
                 html += 'data-qty-delivered="' + detail.qty + '" ';
                 html += 'step="1" min="0" value="' + detail.qty + '" required>';
                 html += '</td>';
+
+                // §57: yang DITERIMA BAIK dapat lebih kecil daripada yang
+                // diterima fisik. Tanpa kolom ini, barang tolak diam-diam
+                // menjadi stok FG normal (§58) dan terhitung memenuhi
+                // schedule (§56).
+                html += '<td style="padding:0 !important;">';
+                html += '<input type="number" class="form-control qty-input confirm-qty-accepted" ';
+                html += 'data-detail-id="' + detail.id + '" ';
+                html += 'data-row-index="' + index + '" ';
+                html += 'step="1" min="0" value="' + detail.qty + '" required>';
+                html += '</td>';
+
+                html += '<td class="text-center rejected-row-' + index + '">0</td>';
+
                 html += '<td class="text-center status-indicator-row-' + index + '">';
                 html += '<span class="badge badge-match">Match</span>';
                 html += '</td>';
@@ -1153,13 +1169,37 @@ function confirmDelivery(id) {
 
             $('#confirmDetailsBody').html(html);
 
-            $('.confirm-qty-received').on('input', function() {
+            // §57, §102: barang tidak dapat bertambah di dalam pemeriksaan —
+            // diterima baik tidak boleh melebihi diterima fisik. Dijaga di
+            // layar agar operator melihatnya seketika; server tetap
+            // memeriksanya lagi (§108).
+            function refreshRow(idx) {
+                let $received = $('.confirm-qty-received[data-row-index="' + idx + '"]');
+                let $accepted = $('.confirm-qty-accepted[data-row-index="' + idx + '"]');
+
+                let qtyD = parseFloat($received.data('qty-delivered')) || 0;
+                let qtyR = parseFloat($received.val()) || 0;
+                let qtyA = parseFloat($accepted.val()) || 0;
+
+                if (qtyA > qtyR) {
+                    qtyA = qtyR;
+                    $accepted.val(qtyA);
+                }
+
+                $('.rejected-row-' + idx).text((qtyR - qtyA).toFixed(2));
+
+                // Status membandingkan yang DITERIMA BAIK dengan yang dikirim —
+                // itulah yang menentukan pemenuhan schedule (§56).
+                let match = (qtyA === qtyD);
+                $('.status-indicator-row-' + idx).html(
+                    '<span class="badge badge-' + (match ? 'match' : 'mismatch') + '">'
+                    + (match ? 'Match' : 'Diff') + '</span>'
+                );
+            }
+
+            $('.confirm-qty-received, .confirm-qty-accepted').on('input', function() {
                 if ((parseFloat($(this).val()) || 0) < 0) { $(this).val(0); }
-                let idx  = $(this).data('row-index');
-                let qtyD = parseFloat($(this).data('qty-delivered'));
-                let qtyR = parseFloat($(this).val()) || 0;
-                let cell = $('.status-indicator-row-' + idx);
-                cell.html('<span class="badge badge-' + (qtyR === qtyD ? 'match' : 'mismatch') + '">' + (qtyR === qtyD ? 'Match' : 'Diff') + '</span>');
+                refreshRow($(this).data('row-index'));
             });
 
             $('#confirmDeliveryModal').modal('show');
@@ -1172,16 +1212,27 @@ $('#confirmDeliveryForm').on('submit', function(e) {
     e.preventDefault();
     let details = [];
     let hasNegative = false;
+    let hasOverAccept = false;
     $('.confirm-qty-received').each(function() {
+        let idx         = $(this).data('row-index');
         let qtyReceived = parseFloat($(this).val()) || 0;
-        if (qtyReceived < 0) { hasNegative = true; }
+        let qtyAccepted = parseFloat($('.confirm-qty-accepted[data-row-index="' + idx + '"]').val()) || 0;
+
+        if (qtyReceived < 0 || qtyAccepted < 0) { hasNegative = true; }
+        if (qtyAccepted > qtyReceived) { hasOverAccept = true; }
+
         details.push({
             detail_id:    parseInt($(this).data('detail-id')),
             product_id:   parseInt($(this).data('product-id')),
-            qty_received: qtyReceived
+            qty_received: qtyReceived,
+            qty_accepted: qtyAccepted
         });
     });
     if (hasNegative) { alert('Qty diterima tidak boleh minus!'); return false; }
+    if (hasOverAccept) {
+        alert('Qty diterima baik tidak boleh lebih besar dari qty diterima fisik.');
+        return false;
+    }
     $('#confirmDetailsData').val(JSON.stringify(details));
     this.submit();
 });
