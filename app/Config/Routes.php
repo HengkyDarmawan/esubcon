@@ -83,7 +83,35 @@ $routes->group('dashboard', [
         'filter' => 'permission:transactions.view'
     ]); 
 
-    $routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
+    /**
+ * Permintaan material (AUDIT_AND_REFACTOR.md §113, §114).
+ *
+ * §113 milik subcon (create/edit), §114 milik IRC (approve) — pemisahannya
+ * ditegakkan lewat permission, dan kepemilikan dokumennya lewat scope
+ * perusahaan di dalam controller (§5).
+ */
+$routes->group('material-requests', ['filter' => 'auth'], function ($routes) {
+    $routes->get('', 'MaterialRequest::index', [
+        'as' => 'material_requests.index', 'filter' => 'permission:material_requests.view',
+    ]);
+    $routes->get('create', 'MaterialRequest::create', [
+        'as' => 'material_requests.create', 'filter' => 'permission:material_requests.create',
+    ]);
+    $routes->post('store', 'MaterialRequest::store', [
+        'as' => 'material_requests.store', 'filter' => 'permission:material_requests.create',
+    ]);
+    $routes->get('(:num)', 'MaterialRequest::view/$1', [
+        'as' => 'material_requests.view', 'filter' => 'permission:material_requests.view',
+    ]);
+    $routes->post('(:num)/submit', 'MaterialRequest::submit/$1', [
+        'as' => 'material_requests.submit', 'filter' => 'permission:material_requests.edit',
+    ]);
+    $routes->post('(:num)/approve', 'MaterialRequest::approve/$1', [
+        'as' => 'material_requests.approve', 'filter' => 'permission:material_requests.approve',
+    ]);
+});
+
+$routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
         $routes->get('', 'TransactionMaterial::index', [
             'as' => 'dashboard.transaction_material', 
             'filter' => 'permission:transaction_material.view'

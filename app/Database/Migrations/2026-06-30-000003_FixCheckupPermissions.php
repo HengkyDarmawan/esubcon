@@ -8,6 +8,14 @@ class FixCheckupPermissions extends Migration
 {
     public function up()
     {
+        // Pemasangan baru: `menus` masih kosong, jadi menu_id 29 belum ada dan
+        // insert di bawah akan melanggar `permissions_menu_id_foreign`. Migration
+        // data lain di repo ini memakai penjaga yang sama, mis.
+        // 2026-06-17-020000_HideMenusAndReorganizeSidebar.php:15.
+        if ($this->db->table('menus')->where('id', 29)->countAllResults() === 0) {
+            return;
+        }
+
         // Add process2 permission for checkups (menu_id=29) — for admin_checkup2 (status 1→2)
         $this->db->table('permissions')->insert([
             'menu_id'    => 29,

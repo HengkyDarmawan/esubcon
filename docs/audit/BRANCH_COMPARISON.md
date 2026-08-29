@@ -1770,7 +1770,7 @@ Keduanya terungkap oleh test, bukan oleh pembacaan kode:
 - **§58 belum punya layar disposisi.** Barang tolak masuk karantina dengan benar, tetapi
   keputusannya baru dapat diambil lewat service.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 15
 
 ```
 php spark routes                   → 292 rute
@@ -1778,7 +1778,7 @@ vendor/bin/phpunit --no-coverage   → OK (207 tests, 445 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 15 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1810,3 +1810,122 @@ layar, peralihan dari jalur lama, dan beberapa hal yang menunggu keputusan pemil
 | 18 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | |
+
+### Port 16 — Layar Permintaan & Persetujuan Material (§113, §114) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-270000_AddMaterialRequestMenu.php` | baru — menu + 4 permission |
+| `app/Controllers/MaterialRequest.php` | baru |
+| `app/Views/material_requests/` | baru — 6 berkas |
+| `app/Config/Routes.php` | + 6 rute |
+| `tests/database/MaterialRequestViewTest.php` | baru — 7 test |
+
+Port 13 membangun modelnya; tanpa layar, modul itu tidak dapat dipakai siapa pun. Dua layar yang
+diminta dokumen kini ada.
+
+#### §33 dijaga di lapisan yang berbeda
+
+Port 13 menjaga §33 di service: `approve()` tidak menyentuh `requested_qty`. Tetapi ada celah yang
+tidak dapat ditutup dari sana — **kalau kolom "Diminta" menjadi isian di layar**, MOQ dapat
+menghapus jejak permintaan aslinya lewat form, dan service tidak akan tahu apa-apa.
+
+Karena itu ada test tersendiri yang merender tabel persetujuannya dan memastikan:
+
+```php
+assertStringNotContainsString('name="requested_qty[', $html);
+assertStringContainsString('name="approved_qty[', $html);
+```
+
+Kolom "Diminta" selalu teks; yang dapat disunting hanya "Disetujui" beserta alasannya. Baris yang
+selisihnya bukan nol diberi latar peringatan, sehingga MOQ terlihat tanpa perlu dibandingkan manual.
+
+#### §113 menampilkan kelima angka di baris yang sama
+
+§28 menempatkan keputusan pada subcon **setelah** ia melihat kebutuhan, stok, reservasi, dan barang
+dalam perjalanan. Layar permintaan karena itu menaruh kelima angka §22 di baris yang sama dengan
+kolom isiannya — bukan di layar lain, yang memaksa operator mengingat angka sambil berpindah.
+
+Peringatan §30 ikut tercetak di layar: *"Reserved adalah komitmen ke transaksi lain, bukan
+penguncian fisik."* Itu dijaga oleh test, karena kalimat itulah yang mencegah operator salah
+menyimpulkan bahwa stoknya sudah terkunci.
+
+#### Temuan: tidak ada role ber-`role_type = PRINCIPAL`
+
+§114 menempatkan persetujuan pada PT IRC. Saat memberikan hak akses, ternyata **tidak ada satu pun
+role yang ber-`role_type = PRINCIPAL`**:
+
+```
+admin           -> SUPER_ADMIN
+penjahit        -> SUBCON
+admin_checkup2  -> QC
+admin_checkup3  -> QC
+```
+
+Backfill port 3 hanya mengenali empat nama role yang ada, dan tidak satu pun mewakili pengguna
+operasional IRC. Artinya §114 belum punya pemiliknya.
+
+Itu tidak saya karang. Migration mencatatnya lewat log dan melewatinya; sampai pemilik proyek
+menetapkan role mana yang mewakili PT IRC, hanya `SUPER_ADMIN` yang dapat menyetujui. Menebaknya —
+misalnya memberi hak approve ke `admin` sambil menganggapnya IRC — justru akan mengaburkan pemisahan
+yang §4 minta dijaga.
+
+#### Halaman dipecah menjadi partial
+
+Percobaan pertama menguji halaman penuh, dan gagal: `view.php` meng-`extend` layout dashboard, yang
+tidak dapat dirender di luar konteks request (`did not close its own output buffers`).
+
+Bagian intinya dipecah menjadi `_approval_table.php` dan `_material_picker.php` — sekaligus lebih
+rapi, dan mengikuti pola yang sudah dipakai port 9. Halaman penuhnya tinggal meng-`include`.
+
+Dua assertion sempat menjadi **sirkular**: menguji tombol "Serahkan" dan catatan persetujuan dengan
+string yang ditempel test itu sendiri. Itu bukan test, hanya tampak seperti test — keduanya dibuang,
+dan batasnya dinyatakan di docblock: penjagaan kedua elemen itu ada di halaman penuh dan **belum
+tercakup test**.
+
+#### Yang belum dikerjakan
+
+- **`§113` belum menghitung saran kuantitas otomatis.** §28 meminta sistem menyarankan dari
+  kekurangan proyeksi; `InventoryAvailabilityService::shortage()` menyediakan angkanya, tetapi
+  menyambungkannya memerlukan pilihan schedule di layar — pekerjaan tersendiri.
+- **Alokasi schedule belum dapat diisi dari layar.** Modelnya mendukung (§29), tampilannya sudah
+  menampilkan asal-usulnya, tetapi form pembuatannya belum punya pemilih schedule.
+- **Tiga layar sisanya belum dibuat**: §117 (produksi: usulan vs aktual), §120 (penerimaan FG:
+  diterima baik vs ditolak), §121 (dashboard schedule). Ketiganya menempel pada layar yang sudah ada
+  dan service-nya sudah siap sejak port 14–15.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 298 rute
+vendor/bin/phpunit --no-coverage   → OK (214 tests, 464 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01, C-02, C-06 | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| **§28–§33, §113, §114 Material Request & MOQ** | **beres** — kecuali saran otomatis & pemilih schedule |
+| §42–§44 issue, return, konsumsi bersih | **sebagian** — layar §117 belum |
+| §56–§58 accept/reject & disposisi | **sebagian** — layar §120 belum |
+| §45 alur QC per subcon | **sebagian** |
+| §19/§70 state machine schedule | masih terbuka |
+| §15/§16 versi BOM | masih terbuka |
+| §67 hash PDF | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 17 | Layar produksi & penerimaan FG | §117, §120, §121 | service-nya siap sejak port 14–15 |
+| 18 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
+| 19 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
