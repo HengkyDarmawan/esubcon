@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\DocumentType;
 use App\Enums\FgRejectionDisposition;
 use App\Enums\InventoryMovementType;
+use App\Enums\StockCondition;
 use App\Exceptions\BusinessRuleException;
 use App\Support\ServiceFactory;
 use CodeIgniter\Database\BaseConnection;
@@ -54,9 +55,14 @@ final class FgReceiptService
     /**
      * Catat hasil pemeriksaan penerimaan satu baris pengiriman (§57).
      *
-     * Yang menambah stok IRC hanyalah `$acceptedQty`. Yang ditolak masuk
-     * karantina, menunggu keputusan (§58) — bukan menjadi stok baik, dan bukan
-     * pula lenyap.
+     * KEDUA sisinya diposting, masing-masing ke kondisinya sendiri:
+     *
+     *     diterima baik -> stok BAIK milik IRC
+     *     ditolak       -> stok KARANTINA milik IRC (§58)
+     *
+     * Keduanya harus ada. Memposting yang baik saja membuat barang tolak
+     * menguap; memposting seluruhnya sebagai baik membuat barang yang justru
+     * dinyatakan tidak layak menjadi stok siap pakai.
      *
      * @throws BusinessRuleException
      */
@@ -76,6 +82,8 @@ final class FgReceiptService
         $detail   = $this->findDetailOrFail($deliveryProductDetailId);
         $before   = $detail;
 
+        $this->assertNotAlreadyRecorded($deliveryProductDetailId);
+
         $this->db->transBegin();
 
         try {
@@ -89,8 +97,27 @@ final class FgReceiptService
                     'updated_at'   => date('Y-m-d H:i:s'),
                 ]);
 
+            // §57: yang menambah stok FG IRC hanyalah yang diterima baik.
+            if (bccomp($accepted, '0', self::SCALE) > 0) {
+                ServiceFactory::inventoryService()->postForDetail(
+                    mainProductDetailId: $this->ircStockRowFor($deliveryProductDetailId),
+                    type: InventoryMovementType::FG_RECEIPT_IRC,
+                    baseQty: $accepted,
+                    documentType: DocumentType::DELIVERY_PRODUCT->value,
+                    documentId: $deliveryProductDetailId,
+                    note: 'Diterima dan lolos pemeriksaan.',
+                    actorId: $actorId,
+                );
+            }
+
             // §58: barang tolak masuk karantina lebih dulu. Nasibnya diputuskan
             // kemudian, secara sadar — bukan ditentukan diam-diam di sini.
+            //
+            // Barisnya mencatat FAKTA penolakan; mutasi ke kondisi KARANTINA
+            // yang memberinya SALDO. Tanpa yang kedua, barangnya ada di gudang
+            // IRC tetapi tidak ada di mana pun menurut ledger — subcon berkurang
+            // 10, IRC bertambah 8, dan dua sisanya menguap tanpa satu angka pun
+            // yang menunjukkannya.
             if (bccomp($rejected, '0', self::SCALE) > 0) {
                 $this->db->table('fg_rejections')->insert([
                     'delivery_product_detail_id' => $deliveryProductDetailId,
@@ -101,6 +128,17 @@ final class FgReceiptService
                     'created_at'                 => date('Y-m-d H:i:s'),
                     'updated_at'                 => date('Y-m-d H:i:s'),
                 ]);
+
+                ServiceFactory::inventoryService()->postForDetail(
+                    mainProductDetailId: $this->ircStockRowFor($deliveryProductDetailId),
+                    type: InventoryMovementType::FG_RECEIPT_IRC,
+                    baseQty: $rejected,
+                    documentType: DocumentType::DELIVERY_PRODUCT->value,
+                    documentId: $deliveryProductDetailId,
+                    note: 'Diterima fisik namun ditolak QC — ditahan di karantina (§58).',
+                    actorId: $actorId,
+                    condition: StockCondition::QUARANTINE,
+                );
             }
 
             $this->db->transCommit();
@@ -128,8 +166,23 @@ final class FgReceiptService
     /**
      * Putuskan nasib barang tolak yang ada di karantina (§58).
      *
-     * Hanya `ACCEPT_WITH_DEVIATION` yang memasukkannya ke stok FG IRC, dan itu
-     * pun sebagai keputusan yang tercatat — bukan diam-diam.
+     * Keputusannya MENGGERAKKAN stoknya, bukan sekadar mengubah satu kolom:
+     *
+     *   | Keputusan               | Akibat pada stok                        |
+     *   |-------------------------|-----------------------------------------|
+     *   | `ACCEPT_WITH_DEVIATION` | KARANTINA -> BAIK, tetap di IRC         |
+     *   | `SCRAP`                 | KARANTINA -> RUSAK, tetap di IRC        |
+     *   | `RETURN_TO_SUBCON`      | tetap di karantina sampai retur         |
+     *   | `REWORK`                | tetap di karantina sampai retur         |
+     *
+     * Dua yang terakhir sengaja tidak memindahkan apa pun di sini: barangnya
+     * memang masih di gudang IRC. Ia baru berpindah ketika retur diterbitkan dan
+     * dikonfirmasi, lengkap dengan surat jalan dan bukti terimanya — bukan pada
+     * saat niatnya dicatat.
+     *
+     * Perpindahan `ACCEPT_WITH_DEVIATION` kini berupa TRANSFER, bukan penambahan.
+     * Sebelumnya ia menambah stok baik tanpa mengurangi karantina, sehingga satu
+     * barang terhitung dua kali.
      *
      * @throws BusinessRuleException
      */
@@ -174,16 +227,13 @@ final class FgReceiptService
                     'updated_at'  => date('Y-m-d H:i:s'),
                 ]);
 
-            if ($disposition->addsToIrcStock()) {
-                $ircDetailId = $this->ircStockRowFor((int) $rejection['delivery_product_detail_id']);
+            $destination = $this->conditionFor($disposition);
 
-                ServiceFactory::inventoryService()->postForDetail(
-                    mainProductDetailId: $ircDetailId,
-                    type: InventoryMovementType::FG_RECEIPT_IRC,
-                    baseQty: $this->num($rejection['qty']),
-                    documentType: DocumentType::DELIVERY_PRODUCT->value,
-                    documentId: (int) $rejection['delivery_product_detail_id'],
-                    note: 'Diterima dengan penyimpangan: ' . ($reason ?? '-'),
+            if ($destination !== null) {
+                $this->moveOutOfQuarantine(
+                    rejection: $rejection,
+                    to: $destination,
+                    note: $disposition->label() . ': ' . ($reason ?? '-'),
                     actorId: $actorId,
                 );
             }
@@ -286,6 +336,82 @@ final class FgReceiptService
     }
 
     // ---------------------------------------------------------------- privat
+
+    /**
+     * Kondisi tujuan barang karantina menurut keputusannya, atau `null` bila
+     * barangnya memang belum berpindah ke mana-mana.
+     */
+    private function conditionFor(FgRejectionDisposition $disposition): ?StockCondition
+    {
+        return match ($disposition) {
+            FgRejectionDisposition::ACCEPT_WITH_DEVIATION => StockCondition::GOOD,
+            FgRejectionDisposition::SCRAP                 => StockCondition::DAMAGED,
+
+            // Masih di gudang IRC, masih karantina. Perpindahannya terjadi saat
+            // retur dikonfirmasi — bukan saat keputusannya dicatat.
+            FgRejectionDisposition::RETURN_TO_SUBCON,
+            FgRejectionDisposition::REWORK,
+            FgRejectionDisposition::QUARANTINE => null,
+        };
+    }
+
+    /**
+     * Pindahkan barang tolak keluar dari karantina, di gudang yang sama.
+     *
+     * @param array<string, mixed> $rejection
+     *
+     * @throws BusinessRuleException
+     */
+    private function moveOutOfQuarantine(
+        array $rejection,
+        StockCondition $to,
+        string $note,
+        ?int $actorId,
+    ): void {
+        $detailId = (int) $rejection['delivery_product_detail_id'];
+        $stockRow = $this->db->table('main_product_details')
+            ->select('subcon_id, main_product_id')
+            ->where('id', $this->ircStockRowFor($detailId))
+            ->get()->getFirstRow('array');
+
+        ServiceFactory::inventoryService()->transfer(
+            subconId: (int) $stockRow['subcon_id'],
+            mainProductId: (int) $stockRow['main_product_id'],
+            from: StockCondition::QUARANTINE,
+            to: $to,
+            baseQty: $this->num($rejection['qty']),
+            documentType: DocumentType::DELIVERY_PRODUCT->value,
+            documentId: $detailId,
+            note: $note,
+            actorId: $actorId,
+        );
+    }
+
+    /**
+     * §66: hasil pemeriksaan yang sudah tercatat tidak ditimpa diam-diam.
+     *
+     * Tanpa penjaga ini, memanggil ulang `recordAcceptance()` akan memposting
+     * stoknya untuk kedua kalinya — dan barangnya berlipat tanpa ada satu pun
+     * barang yang benar-benar datang.
+     *
+     * @throws BusinessRuleException
+     */
+    private function assertNotAlreadyRecorded(int $deliveryProductDetailId): void
+    {
+        $existing = $this->db->table('inventory_movements')
+            ->where('document_type', DocumentType::DELIVERY_PRODUCT->value)
+            ->where('document_id', $deliveryProductDetailId)
+            ->where('movement_type', InventoryMovementType::FG_RECEIPT_IRC->value)
+            ->countAllResults();
+
+        if ($existing > 0) {
+            throw BusinessRuleException::ruleViolation(
+                rule: 'Hasil pemeriksaan penerimaan untuk baris ini sudah tercatat. '
+                    . 'Perubahannya memerlukan revisi, agar angka sebelumnya tetap terbaca (§66).',
+                context: ['delivery_product_detail_id' => $deliveryProductDetailId],
+            );
+        }
+    }
 
     /**
      * §102: barang tidak dapat bertambah di dalam pemeriksaan penerimaan.

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Enums\InventoryMovementType;
 use App\Enums\DocumentType;
+use App\Enums\StockCondition;
 use App\Support\ServiceFactory;
 use App\Models\DeliveryProductModel;
 use App\Models\DeliveryProductDetailModel;
@@ -137,6 +138,7 @@ class DeliveryProduct extends BaseController
         ?string $documentCode = null,
         ?int $documentItemId = null,
         ?string $note = null,
+        StockCondition $condition = StockCondition::GOOD,
     ): void {
         if ($delta == 0.0) {
             return;
@@ -152,6 +154,7 @@ class DeliveryProduct extends BaseController
             documentItemId: $documentItemId,
             note: $note,
             actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            condition: $condition,
         );
     }
 
@@ -655,6 +658,12 @@ class DeliveryProduct extends BaseController
 
                 // §58: yang ditolak masuk karantina — bukan stok baik, bukan
                 // pula lenyap. Nasibnya diputuskan kemudian secara sadar.
+                //
+                // Baris `fg_rejections` mencatat FAKTA penolakannya; mutasi ke
+                // kondisi KARANTINA yang memberinya SALDO. Tanpa yang kedua,
+                // barangnya ada di gudang IRC tetapi tidak ada di mana pun
+                // menurut ledger: subcon berkurang 10, IRC bertambah 8, dan dua
+                // sisanya menguap tanpa satu pun angka yang menunjukkannya.
                 if ($qtyRejectedBase > 1e-9) {
                     $db->table('fg_rejections')->insert([
                         'delivery_product_detail_id' => (int) $detail['id'],
@@ -664,6 +673,16 @@ class DeliveryProduct extends BaseController
                         'created_at'                 => date('Y-m-d H:i:s'),
                         'updated_at'                 => date('Y-m-d H:i:s'),
                     ]);
+
+                    $this->postStockMovement(
+                        detailId: (int) $mainStock['id'],
+                        delta: $qtyRejectedBase,
+                        type: InventoryMovementType::FG_RECEIPT_IRC,
+                        documentId: $id,
+                        documentItemId: (int) $detail['id'],
+                        note: 'Diterima fisik namun ditolak QC — ditahan di karantina sampai nasibnya diputuskan (§58).',
+                        condition: StockCondition::QUARANTINE,
+                    );
                 }
 
                 // Selisih kirim-terima dikembalikan ke stok penjahit.
