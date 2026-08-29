@@ -66,6 +66,7 @@ use App\Services\DocumentFinalityService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
+use App\Services\FgReceiptService;
 use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
 use App\Services\PricingService;
@@ -457,6 +458,17 @@ final class ServiceFactory
         return self::memo(
             InventoryAvailabilityService::class,
             fn (): InventoryAvailabilityService => new InventoryAvailabilityService(self::logger()),
+        );
+    }
+
+    /**
+     * Penerimaan FG oleh IRC: diterima baik vs ditolak (§56–§58).
+     */
+    public static function fgReceiptService(): FgReceiptService
+    {
+        return self::memo(
+            FgReceiptService::class,
+            fn (): FgReceiptService => new FgReceiptService(self::logger()),
         );
     }
 

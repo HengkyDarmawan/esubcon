@@ -1660,7 +1660,7 @@ dilakukan sebagai peralihan yang sadar, bukan dua jalur yang berjalan diam-diam 
 - **`recommend()` membaca BOM aktif, bukan snapshot revisi.** §16 meminta schedule lama dihitung
   dengan BOM yang berlaku saat itu; versinya belum ada (masih terbuka sejak awal).
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 14
 
 ```
 php spark routes                   → 292 rute
@@ -1668,7 +1668,7 @@ vendor/bin/phpunit --no-coverage   → OK (194 tests, 416 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 14 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1695,5 +1695,118 @@ php spark inventory:reconcile      → tidak ada selisih
 | 15 | Penerimaan FG accept/reject + disposisi | §56–§58 | modul utuh terakhir yang belum ada |
 | 13b/14b | Layar permintaan, persetujuan, dan pengeluaran | §113, §114, §117 | model & service sudah siap |
 | 16 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | |
+
+### Port 15 — Penerimaan FG: diterima baik vs ditolak (§56–§58) · selesai sebagian
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-260000_AddFgAcceptanceAndRejection.php` | baru |
+| `app/Enums/FgRejectionDisposition.php` | baru |
+| `app/Services/FgReceiptService.php` | baru |
+| `app/Controllers/DeliveryProduct.php` | hanya qty diterima baik yang menambah stok IRC |
+| `tests/database/FgReceiptServiceTest.php` | baru — 13 test |
+
+#### Dua kuantitas, padahal butuh tiga
+
+`delivery_product_details` hanya menyimpan `qty` dan `qty_received`. §57 membutuhkan tiga:
+
+```
+Diterima fisik = 100
+Diterima baik  =  95     → menambah stok IRC, memenuhi schedule
+Ditolak        =   5     → karantina, TIDAK memenuhi schedule
+```
+
+Tanpa pemisahan itu, dua aturan dilanggar sekaligus:
+
+**1. Barang tolak diam-diam menjadi stok baik.** Seluruh 100 masuk stok FG IRC — persis yang §58
+larang: *"Jangan diam-diam menambahkan barang tolak ke stok FG IRC normal."*
+
+**2. Barang tolak terhitung memenuhi schedule.** Pemenuhan dihitung dari `qty_received`
+(`DeliveryProduct.php:718` dan `:781`), padahal §56 menyatakan dasarnya adalah penerimaan yang
+**diterima baik**. Akibatnya schedule tampak terpenuhi oleh barang yang justru dinyatakan tidak
+layak.
+
+Contoh §132 kini menjadi test langsung: target 100, kirim 10, terima fisik 10, terima baik 8, tolak
+2 → terpenuhi **8**, outstanding **92**, stok FG IRC **+8**, dan yang 2 masuk karantina.
+
+#### Karantina adalah keadaan awal, bukan keputusan
+
+§58 meminta keadaan karantina lebih dulu, lalu nasibnya ditentukan secara sadar. `fg_rejections`
+karena itu berdiri sebagai tabel tersendiri — bukan satu kolom pada baris pengiriman, karena satu
+penolakan dapat diputuskan bertahap (sebagian di-rework, sebagian dimusnahkan) dan satu kolom hanya
+sanggup menyimpan satu keputusan.
+
+Dari kelima disposisi, **hanya `ACCEPT_WITH_DEVIATION` yang menambah stok FG IRC** — dan itu pun
+sebagai keputusan yang tercatat, lengkap dengan alasannya di catatan mutasi ledger. Keputusan yang
+sudah diambil tidak dapat disunting diam-diam (§66).
+
+#### Backfill: fakta, bukan asumsi
+
+Baris yang ada diisi `qty_accepted = qty_received` dan `qty_rejected = 0`. Ini bukan tebakan: sistem
+lama memang tidak pernah menolak apa pun, sehingga seluruh yang diterima memang diterima baik (§89).
+
+#### Dua asumsi saya yang ternyata keliru
+
+Keduanya terungkap oleh test, bukan oleh pembacaan kode:
+
+1. **`subcons.main` bertipe integer, bukan boolean.** `where('main', true)` menghasilkan
+   `operator tidak ada: integer = boolean`. Konvensi yang benar sudah ada di
+   `SubconModel::getMain()` — `where('main', 1)`.
+2. **`delivery_products` tidak mengenal status `draft`.** CHECK constraint-nya hanya mengizinkan
+   `pending` dan `confirm`. Test-nya disesuaikan ke status yang memang ada, bukan constraint-nya
+   yang dilonggarkan.
+
+#### Yang belum dikerjakan
+
+- **Layar penerimaan belum punya kolom "Diterima Baik" dan "Ditolak"** (§120). Controller sudah siap
+  menerimanya (`acceptedMap`); selama form belum mengirimkannya, seluruh yang diterima dianggap
+  diterima baik — sama persis dengan perilaku hari ini, jadi tidak ada yang berubah bagi pengguna.
+- **Dua query pemenuhan schedule yang lama masih memakai `qty_received`** (`DeliveryProduct.php:718`
+  dan `:781`). `FgReceiptService::fulfillmentOf()` menyediakan hitungan yang benar menurut §56;
+  mengganti kedua query itu mengubah angka yang tampil di layar produksi, dan sebaiknya dilakukan
+  bersama layar §121 agar perubahannya terlihat utuh — bukan sepotong.
+- **§58 belum punya layar disposisi.** Barang tolak masuk karantina dengan benar, tetapi
+  keputusannya baru dapat diambil lewat service.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (207 tests, 445 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §45 alur QC per subcon | **sebagian** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33 Material Request & MOQ | **sebagian** — modelnya jadi, layarnya belum |
+| §42–§44 issue, return, konsumsi bersih | **sebagian** — modelnya jadi, peralihan belum |
+| **§56–§58 accept/reject & disposisi** | **sebagian** — modelnya jadi, layarnya belum |
+| §19/§70 state machine schedule | masih terbuka |
+| §15/§16 versi BOM | masih terbuka |
+| §67 hash PDF | masih terbuka |
+
+**Seluruh modul yang diminta rantai §150 kini punya modelnya.** Yang tersisa sebagian besar adalah
+layar, peralihan dari jalur lama, dan beberapa hal yang menunggu keputusan pemilik proyek.
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 16 | Layar: permintaan, persetujuan, pengeluaran, penerimaan FG | §113, §114, §117, §120, §121 | lima layar, seluruh service-nya sudah siap |
+| 17 | Versi BOM + snapshot pada schedule | §15, §16 | menopang §42 dan reproduksibilitas |
+| 18 | State machine schedule | §19, §70 | tujuh kolom status jadi satu |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | |

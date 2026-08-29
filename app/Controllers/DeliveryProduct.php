@@ -566,8 +566,15 @@ class DeliveryProduct extends BaseController
         // muncul di >1 baris (mis. dari beberapa transaksi / clone) sehingga
         // key product_id akan saling menimpa dan salah membandingkan qty.
         $receivedMap = [];
+        $acceptedMap = [];
         foreach ($receivedDetails as $r) {
             $receivedMap[(int) $r['detail_id']] = (float) $r['qty_received'];
+
+            // §57: kolom terpisah bila form sudah mengirimkannya. Selama belum,
+            // seluruh yang diterima dianggap diterima baik — perilaku hari ini.
+            if (isset($r['qty_accepted']) && $r['qty_accepted'] !== '') {
+                $acceptedMap[(int) $r['detail_id']] = (float) $r['qty_accepted'];
+            }
         }
 
         $db = \Config\Database::connect();
@@ -612,20 +619,52 @@ class DeliveryProduct extends BaseController
                     );
                 }
 
+                // §57: qty yang DITERIMA BAIK dapat lebih kecil daripada yang
+                // diterima fisik. Selama layar penerimaan belum punya kolomnya,
+                // seluruh yang diterima dianggap diterima baik — sama seperti
+                // perilaku hari ini, dan itu pula yang di-backfill ke baris lama.
+                $qtyAcceptedBase = (float) ($acceptedMap[(int) $detail['id']] ?? $qtyReceivedBase);
+
+                if ($qtyAcceptedBase > $qtyReceivedBase + 1e-9) {
+                    throw new \Exception(
+                        "Qty diterima baik ($qtyAcceptedBase) tidak boleh lebih besar dari qty diterima fisik "
+                        . "($qtyReceivedBase) untuk produk '{$product['name']}'. "
+                        . 'Barang tidak dapat bertambah di dalam pemeriksaan.'
+                    );
+                }
+
+                $qtyRejectedBase = $qtyReceivedBase - $qtyAcceptedBase;
+
                 $this->deliveryProductDetailModel->update($detail['id'], [
                     'qty_received' => $qtyReceivedBase,
+                    'qty_accepted' => $qtyAcceptedBase,
+                    'qty_rejected' => $qtyRejectedBase,
                 ]);
 
-                // Add received qty to PT IRC's stock
-                // §56: yang menambah stok IRC adalah qty yang DITERIMA, bukan qty dikirim.
+                // §57: yang menambah stok FG IRC HANYALAH yang diterima baik.
+                // Menambahkan yang ditolak berarti stok baik bertambah dari
+                // barang yang justru dinyatakan tidak layak (§58).
                 $mainStock = $this->getOrCreateSubconStockRow($mainProductId, (int) $mainSubcon['id']);
                 $this->postStockMovement(
                     detailId: (int) $mainStock['id'],
-                    delta: $qtyReceivedBase,
+                    delta: $qtyAcceptedBase,
                     type: InventoryMovementType::FG_RECEIPT_IRC,
                     documentId: $id,
                     documentItemId: (int) $detail['id'],
                 );
+
+                // §58: yang ditolak masuk karantina — bukan stok baik, bukan
+                // pula lenyap. Nasibnya diputuskan kemudian secara sadar.
+                if ($qtyRejectedBase > 1e-9) {
+                    $db->table('fg_rejections')->insert([
+                        'delivery_product_detail_id' => (int) $detail['id'],
+                        'qty'                        => $qtyRejectedBase,
+                        'disposition'                => \App\Enums\FgRejectionDisposition::QUARANTINE->value,
+                        'created_by'                 => session()->get('user_id'),
+                        'created_at'                 => date('Y-m-d H:i:s'),
+                        'updated_at'                 => date('Y-m-d H:i:s'),
+                    ]);
+                }
 
                 // Selisih kirim-terima dikembalikan ke stok penjahit.
                 $diff = $qtyDeliveredBase - $qtyReceivedBase;

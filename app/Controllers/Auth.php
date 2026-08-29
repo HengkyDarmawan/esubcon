@@ -7,6 +7,7 @@ use App\Models\UserModel;
 use App\Models\LoginAttemptModel;
 use App\Models\SubconUserModel;
 use App\Models\SubconModel;
+use App\Services\CompanyScopeService;
 
 class Auth extends BaseController
 {
@@ -110,20 +111,30 @@ class Auth extends BaseController
 
         if ($user && password_verify($password, $user['password'])) {
             session()->remove('login_fail_count');
-            $subcon = $this->subconUserModel->where('user_id', $user['id'])->first();
-            if ($subcon == null) {
+
+            $role     = $this->roleModel->where('id', $user['role_id'])->first();
+            $roleType = $role['role_type'] ?? null;
+
+            $subcon  = $this->subconUserModel->where('user_id', $user['id'])->first();
+            $subcon2 = $subcon !== null
+                ? $this->subconModel->where('id', $subcon['subcon_id'])->first()
+                : null;
+
+            // AUDIT_AND_REFACTOR.md §4: SUPER_ADMIN mengurus sistem dan TIDAK
+            // bernaung di perusahaan mana pun — "Super Admin is NOT the PT IRC
+            // operational user". Peran lain tetap wajib punya perusahaan.
+            if ($subcon === null && $roleType !== CompanyScopeService::ROLE_SUPER_ADMIN) {
                 $this->addAttempt($ip, $email);
                 return redirect()->back()->withInput()->with('error', "Account Don't have Company");
             }
-            $subcon2 = $this->subconModel->where('id', $subcon['subcon_id'])->first();
 
             session()->set([
                 'user_id'    => $user['id'],
-                'subcon_id'    => $subcon['subcon_id'],
-                'main'    => $subcon2['main'],
+                'subcon_id'  => $subcon['subcon_id'] ?? null,
+                'main'       => $subcon2['main'] ?? 0,
                 'username'   => $user['username'],
                 'email'      => $user['email'],
-                'role'       => $this->roleModel->where('id', $user['role_id'])->first()['name'],
+                'role'       => $role['name'] ?? null,
                 'isLoggedIn' => true
             ]);
 
