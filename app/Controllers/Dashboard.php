@@ -1790,11 +1790,12 @@ class Dashboard extends BaseController
             ->orderBy('transactions.id', 'DESC')
             ->findAll();
 
-        $data['deliveries'] = $this->deliveryProductModel
-            ->select('delivery_products.id, delivery_products.code, delivery_products.date, transactions.code as transaction_code')
-            ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-            ->where('delivery_products.status', 'confirm')
-            ->orderBy('delivery_products.id', 'DESC')
+        // Retur berjalan dua arah, jadi layar memerlukan SELURUH subcon —
+        // termasuk IRC, yang menjadi pengirim pada retur barang jadi.
+        $data['subcons'] = $this->subconModel
+            ->select('id, name, main')
+            ->orderBy('main', 'DESC')
+            ->orderBy('name', 'ASC')
             ->findAll();
 
         return view('dashboards/retur', $data);

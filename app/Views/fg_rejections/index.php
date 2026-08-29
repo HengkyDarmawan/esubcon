@@ -16,5 +16,7 @@
     <?= $this->include('material_requests/_flash') ?>
 
     <?= $this->include('fg_rejections/_decision_table') ?>
+
+    <?= $this->include('fg_rejections/_awaiting_return') ?>
 </div>
 <?= $this->endSection() ?>

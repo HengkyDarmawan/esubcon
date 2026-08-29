@@ -28,23 +28,30 @@ final class FgRejection extends BaseController
     /** Daftar barang tolak yang menunggu keputusan (§58, §120). */
     public function index(): string
     {
-        $quarantined = ServiceFactory::fgReceiptService()->quarantined();
+        $receipts    = ServiceFactory::fgReceiptService();
+        $quarantined = $receipts->quarantined();
+
+        // §58: keputusan "dikembalikan ke subcon" belum memindahkan barangnya.
+        // Tanpa daftar ini keputusan itu berhenti sebagai niat — barangnya
+        // keluar dari layar karantina, tidak pernah masuk retur, dan mengendap.
+        $awaitingReturn = $receipts->awaitingReturn();
 
         // §5: subcon hanya melihat miliknya sendiri. Penyaringan dilakukan di
-        // sini karena `quarantined()` menyaring per transaksi, bukan per
+        // sini karena kedua daftar menyaring per transaksi, bukan per
         // perusahaan — dan menyaring di layar saja tidak pernah cukup.
         if (! $this->scope()->canSeeAllSubcons()) {
-            $subconId    = (int) $this->scope()->subconId();
-            $quarantined = array_values(array_filter(
-                $quarantined,
-                fn (array $row): bool => $this->subconOfTransaction((int) $row['transaction_id']) === $subconId,
-            ));
+            $subconId = (int) $this->scope()->subconId();
+            $mine     = fn (array $row): bool => $this->subconOfTransaction((int) $row['transaction_id']) === $subconId;
+
+            $quarantined    = array_values(array_filter($quarantined, $mine));
+            $awaitingReturn = array_values(array_filter($awaitingReturn, $mine));
         }
 
         return view('fg_rejections/index', [
-            'title'        => '- Barang Jadi Ditolak',
-            'quarantined'  => $quarantined,
-            'dispositions' => array_values(array_filter(
+            'title'          => '- Barang Jadi Ditolak',
+            'quarantined'    => $quarantined,
+            'awaitingReturn' => $awaitingReturn,
+            'dispositions'   => array_values(array_filter(
                 FgRejectionDisposition::cases(),
                 static fn (FgRejectionDisposition $d): bool => $d !== FgRejectionDisposition::QUARANTINE,
             )),

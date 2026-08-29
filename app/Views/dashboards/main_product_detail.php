@@ -113,7 +113,16 @@
                                 <tr>
                                     <th>#</th>
                                     <th>Subcon</th>
-                                    <th>Quantity</th>
+                                    <!-- §111: rincian per kondisi. Satu angka "Quantity"
+                                         tidak dapat membedakan barang siap pakai dari
+                                         barang karantina yang menunggu keputusan, dan
+                                         perbedaan itulah yang menentukan apakah stoknya
+                                         boleh dijanjikan ke produksi (§22). -->
+                                    <th class="text-right">Baik</th>
+                                    <th class="text-right">Karantina</th>
+                                    <th class="text-right">Rusak</th>
+                                    <th class="text-right">Perbaikan</th>
+                                    <th class="text-right">Total Fisik</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -125,8 +134,34 @@
                                     <td class="product-name-cell">
                                         <span class="product-code"><?= esc($product['subcon_name']) ?></span>
                                     </td>
-                                    <td>
-                                        <?= number_format($product['quantity'], 2, ',', '.') ?>
+                                    <?php
+                                        // "Baik" tetap dibaca dari kolom `quantity` yang
+                                        // sama seperti dulu: artinya tidak berubah, dan
+                                        // itulah yang membuat seluruh perhitungan lama
+                                        // — Available, BOM, perencanaan — tetap benar.
+                                        $baik      = (float) ($product['quantity'] ?? 0);
+                                        $karantina = (float) ($product['quantity_quarantine'] ?? 0);
+                                        $rusak     = (float) ($product['quantity_damaged'] ?? 0);
+                                        $perbaikan = (float) ($product['quantity_rework'] ?? 0);
+                                    ?>
+                                    <td class="text-right"><?= number_format($baik, 2, ',', '.') ?></td>
+                                    <td class="text-right">
+                                        <?php if ($karantina > 0): ?>
+                                            <span class="badge badge-warning"><?= number_format($karantina, 2, ',', '.') ?></span>
+                                        <?php else: ?>
+                                            <?= number_format(0, 2, ',', '.') ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-right">
+                                        <?php if ($rusak > 0): ?>
+                                            <span class="badge badge-danger"><?= number_format($rusak, 2, ',', '.') ?></span>
+                                        <?php else: ?>
+                                            <?= number_format(0, 2, ',', '.') ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-right"><?= number_format($perbaikan, 2, ',', '.') ?></td>
+                                    <td class="text-right">
+                                        <b><?= number_format($baik + $karantina + $rusak + $perbaikan, 2, ',', '.') ?></b>
                                     </td>
                                     <td>
                                         <div class="form-button-action">

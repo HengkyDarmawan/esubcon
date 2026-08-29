@@ -7,9 +7,17 @@
  * benar-benar diambil — karantina tanpa layar keputusan hanya menunda masalah,
  * bukan menyelesaikannya.
  *
- * Dari kelima pilihan, hanya "Diterima dengan Penyimpangan" yang menambah stok
- * FG IRC. Itu dinyatakan di layar supaya operator tahu akibat pilihannya
- * sebelum memilih, bukan sesudahnya.
+ * Setiap pilihan punya akibat yang berbeda pada stok, dan akibat itu dinyatakan
+ * di layar supaya operator tahu sebelum memilih, bukan sesudahnya:
+ *
+ *     Diterima dengan Penyimpangan  karantina -> baik, tetap di IRC
+ *     Dimusnahkan                   karantina -> rusak, tetap di IRC
+ *     Dikembalikan ke Subcon        tetap karantina sampai retur dikirim
+ *     Perbaikan (Rework)            tetap karantina sampai retur dikirim
+ *
+ * Dua yang terakhir sengaja tidak memindahkan apa pun saat diputuskan: barangnya
+ * masih di gudang IRC. Ia berpindah ketika returnya diterbitkan dan
+ * dikonfirmasi — dan panel "Menunggu Diterbitkan Returnya" yang menagihnya.
  *
  * Dipisah sebagai partial agar dapat dirender dan diuji berdiri sendiri —
  * halaman penuhnya meng-`extend` layout dashboard.
@@ -64,8 +72,15 @@ $fmt = static function (?string $value): string {
                                         <select name="disposition" class="form-control form-control-sm" required>
                                             <option value="">-- Pilih Keputusan --</option>
                                             <?php foreach ($dispositions as $option): ?>
+                                                <?php
+                                                    $akibat = match (true) {
+                                                        $option->addsToIrcStock()  => ' — karantina jadi stok baik',
+                                                        $option->returnsToSubcon() => ' — menerbitkan retur ke subcon',
+                                                        default                    => ' — karantina jadi barang rusak',
+                                                    };
+                                                ?>
                                                 <option value="<?= esc($option->value) ?>">
-                                                    <?= esc($option->label()) ?><?= $option->addsToIrcStock() ? ' (menambah stok IRC)' : '' ?>
+                                                    <?= esc($option->label() . $akibat) ?>
                                                 </option>
                                             <?php endforeach ?>
                                         </select>
@@ -89,8 +104,10 @@ $fmt = static function (?string $value): string {
 
                 <p class="text-muted mb-0" style="font-size:12px;">
                     Barang ini <strong>tidak</strong> masuk stok FG normal dan <strong>tidak</strong> memenuhi
-                    schedule. Hanya <em>Diterima dengan Penyimpangan</em> yang menambah stok IRC &mdash; keempat
-                    pilihan lainnya tidak. Keputusan yang sudah diambil hanya dapat diubah lewat revisi.
+                    schedule; ia tercatat sebagai <strong>karantina</strong> di gudang IRC. Hanya
+                    <em>Diterima dengan Penyimpangan</em> yang menjadikannya stok baik. <em>Dikembalikan ke
+                    Subcon</em> dan <em>Perbaikan</em> belum memindahkan barangnya &mdash; returnya masih harus
+                    diterbitkan. Keputusan yang sudah diambil hanya dapat diubah lewat revisi.
                 </p>
                 <?php endif ?>
             </div>

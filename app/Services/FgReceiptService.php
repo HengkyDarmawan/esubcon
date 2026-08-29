@@ -335,6 +335,48 @@ final class FgReceiptService
         return $builder->orderBy('r.id', 'ASC')->get()->getResultArray();
     }
 
+    /**
+     * Barang tolak yang sudah diputuskan kembali ke subcon, tetapi returnya
+     * belum diterbitkan (§58).
+     *
+     * Tanpa daftar ini keputusan "dikembalikan ke subcon" berhenti sebagai
+     * niat: barangnya keluar dari layar karantina, tidak pernah masuk retur, dan
+     * mengendap di gudang IRC tanpa satu pun layar yang menyebutnya.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function awaitingReturn(?int $transactionId = null): array
+    {
+        $builder = $this->db->table('fg_rejections r')
+            ->select('r.id, r.qty, r.disposition, r.reason, r.decided_at,
+                      dpd.transaction_id, dp.code AS delivery_code,
+                      mp.code AS product_code, mp.name AS product_name,
+                      t.subcon_id, s.name AS subcon_name')
+            ->join('delivery_product_details dpd', 'dpd.id = r.delivery_product_detail_id')
+            ->join('delivery_products dp', 'dp.id = dpd.delivery_product_id', 'left')
+            ->join('main_product_details mpd', 'mpd.id = dpd.product_id', 'left')
+            ->join('main_products mp', 'mp.id = mpd.main_product_id', 'left')
+            ->join('transactions t', 't.id = dpd.transaction_id', 'left')
+            ->join('subcons s', 's.id = t.subcon_id', 'left')
+            ->whereIn('r.disposition', [
+                FgRejectionDisposition::RETURN_TO_SUBCON->value,
+                FgRejectionDisposition::REWORK->value,
+            ])
+            // Sudah masuk sebuah retur berarti sudah ditindaklanjuti — termasuk
+            // retur yang masih draft, karena stoknya sudah bergerak saat itu.
+            ->whereNotIn('r.id', static function ($sub) {
+                return $sub->select('fg_rejection_id')
+                    ->from('retur_details')
+                    ->where('fg_rejection_id IS NOT NULL', null, false);
+            });
+
+        if ($transactionId !== null) {
+            $builder = $builder->where('dpd.transaction_id', $transactionId);
+        }
+
+        return $builder->orderBy('r.id', 'ASC')->get()->getResultArray();
+    }
+
     // ---------------------------------------------------------------- privat
 
     /**

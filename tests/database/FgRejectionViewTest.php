@@ -84,17 +84,24 @@ final class FgRejectionViewTest extends CIUnitTestCase
     }
 
     /**
-     * Akibat tiap pilihan dinyatakan SEBELUM operator memilih — hanya satu dari
-     * lima yang menambah stok IRC, dan itu tidak boleh menjadi kejutan.
+     * Akibat SETIAP pilihan dinyatakan sebelum operator memilih.
+     *
+     * Keempatnya berbeda, dan perbedaannya bukan hal sepele: dua memindahkan
+     * barang saat itu juga, dua lagi hanya menerbitkan retur dan meninggalkan
+     * barangnya di karantina. Operator yang mengira keempatnya sama akan
+     * menganggap barangnya sudah kembali padahal masih di gudangnya sendiri.
      */
-    public function testTheStockAffectingChoiceIsMarkedAsSuch(): void
+    public function testEveryChoiceStatesItsEffectOnStock(): void
     {
         $this->reject();
 
         $html = $this->renderTable();
 
-        $this->assertStringContainsString('menambah stok IRC', $html);
-        $this->assertStringContainsString('Hanya <em>Diterima dengan Penyimpangan</em>', $html);
+        $this->assertStringContainsString('karantina jadi stok baik', $html);
+        $this->assertStringContainsString('karantina jadi barang rusak', $html);
+        $this->assertStringContainsString('menerbitkan retur ke subcon', $html);
+        $this->assertStringContainsString('Hanya
+                    <em>Diterima dengan Penyimpangan</em>', $html);
     }
 
     /** §66: keputusan tidak dapat diubah diam-diam — operator diberi tahu. */
@@ -141,7 +148,83 @@ final class FgRejectionViewTest extends CIUnitTestCase
         );
     }
 
+    // -------------------------------------------- §58: langkah setelah putusan
+
+    /**
+     * Keputusan "dikembalikan ke subcon" belum memindahkan barangnya, jadi
+     * layar harus menagih langkah berikutnya.
+     *
+     * Tanpa panel ini keputusan itu berhenti sebagai niat: barangnya keluar
+     * dari daftar karantina, tidak pernah masuk retur, dan mengendap di gudang
+     * IRC tanpa satu pun layar yang menyebutnya.
+     */
+    public function testAnItemDecidedForReturnIsListedAsAwaitingItsRetur(): void
+    {
+        $this->reject();
+        $this->decide(FgRejectionDisposition::RETURN_TO_SUBCON);
+
+        $html = $this->renderAwaiting();
+
+        $this->assertStringContainsString('Menunggu Diterbitkan Returnya', $html);
+        $this->assertStringContainsString('FGRTEST Subcon', $html, 'Tujuan returnya harus terbaca.');
+        $this->assertStringContainsString('masih ada di', $html, 'Bahwa barangnya belum berpindah harus dinyatakan.');
+    }
+
+    /** Yang dimusnahkan tidak menunggu retur — barangnya tetap di IRC. */
+    public function testAScrappedItemIsNotListedAsAwaitingARetur(): void
+    {
+        $this->reject();
+        $this->decide(FgRejectionDisposition::SCRAP);
+
+        $this->assertSame([], ServiceFactory::fgReceiptService()->awaitingReturn($this->transactionId));
+    }
+
+    /** Sekali returnya terbit, ia tidak boleh ditagih untuk kedua kalinya. */
+    public function testTheItemLeavesTheListOnceItsReturIsIssued(): void
+    {
+        $this->reject();
+        $this->decide(FgRejectionDisposition::RETURN_TO_SUBCON);
+
+        $rejectionId = (int) ServiceFactory::fgReceiptService()->awaitingReturn($this->transactionId)[0]['id'];
+        ServiceFactory::returService()->createFromRejections([$rejectionId]);
+
+        $this->assertSame([], ServiceFactory::fgReceiptService()->awaitingReturn($this->transactionId));
+    }
+
+    /**
+     * Retur yang terbit mengambil barangnya dari KARANTINA, bukan dari stok
+     * baik — mengambilnya dari stok baik akan mengurangi barang yang justru
+     * lolos pemeriksaan.
+     */
+    public function testTheIssuedReturDrawsFromQuarantine(): void
+    {
+        $this->reject();
+        $this->decide(FgRejectionDisposition::RETURN_TO_SUBCON);
+
+        $rejectionId = (int) ServiceFactory::fgReceiptService()->awaitingReturn($this->transactionId)[0]['id'];
+        $returId     = ServiceFactory::returService()->createFromRejections([$rejectionId]);
+
+        $line = ServiceFactory::returService()->find($returId)['details'][0];
+
+        $this->assertSame('QUARANTINE', $line['condition_out']);
+        $this->assertSame(0, bccomp('2', (string) $line['qty'], 6));
+        $this->assertSame($rejectionId, (int) $line['fg_rejection_id'], 'Asal barangnya harus tetap terbaca.');
+    }
+
     // ------------------------------------------------------------- bantuan
+
+    private function renderAwaiting(): string
+    {
+        return view('fg_rejections/_awaiting_return', [
+            'awaitingReturn' => ServiceFactory::fgReceiptService()->awaitingReturn($this->transactionId),
+        ]);
+    }
+
+    private function decide(FgRejectionDisposition $disposition): void
+    {
+        $rejectionId = (int) ServiceFactory::fgReceiptService()->quarantined($this->transactionId)[0]['id'];
+        ServiceFactory::fgReceiptService()->decideDisposition($rejectionId, $disposition);
+    }
 
     private function renderTable(): string
     {
@@ -233,7 +316,18 @@ final class FgRejectionViewTest extends CIUnitTestCase
     {
         $db = db_connect();
 
-        $db->query("DELETE FROM audit_logs WHERE entity_type IN ('fg_rejection','delivery_product_detail')");
+        $db->query("DELETE FROM audit_logs WHERE entity_type IN ('fg_rejection','delivery_product_detail','retur')");
+
+        // Retur yang terbit dari keputusan karantina harus ikut dibersihkan:
+        // barisnya merujuk produk fixture, sehingga produknya tidak dapat
+        // dihapus selama retur itu masih ada.
+        $db->query("DELETE FROM document_references WHERE target_document_type = 'retur'
+                      AND target_document_id IN (SELECT retur_id FROM retur_details WHERE main_product_id IN
+                          (SELECT id FROM main_products WHERE code LIKE 'FGRTEST-%'))");
+        $db->query("DELETE FROM returs WHERE id IN (SELECT retur_id FROM retur_details WHERE main_product_id IN
+                          (SELECT id FROM main_products WHERE code LIKE 'FGRTEST-%'))");
+        $db->query("DELETE FROM retur_details WHERE main_product_id IN (SELECT id FROM main_products WHERE code LIKE 'FGRTEST-%')");
+
         $db->query("DELETE FROM fg_rejections WHERE delivery_product_detail_id IN (SELECT dpd.id FROM delivery_product_details dpd JOIN delivery_products dp ON dp.id = dpd.delivery_product_id WHERE dp.code LIKE 'FGRTEST-%')");
         $db->query("DELETE FROM delivery_product_details WHERE delivery_product_id IN (SELECT id FROM delivery_products WHERE code LIKE 'FGRTEST-%')");
         $db->query("DELETE FROM delivery_products WHERE code LIKE 'FGRTEST-%'");

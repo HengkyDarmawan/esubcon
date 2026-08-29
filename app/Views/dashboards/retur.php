@@ -1,17 +1,37 @@
 <?= $this->extend('layouts/dashboard') ?>
 
 <?= $this->section('content') ?>
+<?php
+/**
+ * Layar retur (AUDIT_AND_REFACTOR.md §34, §35, §37, §58, §64, §66).
+ *
+ * Disusun ulang mengikuti layar pengiriman FG, karena bentuk dokumennya kini
+ * sama: satu retur memuat baris dari beberapa transaksi, punya surat jalan, lalu
+ * dikonfirmasi dengan qty DITERIMA per baris.
+ *
+ * Bentuk lamanya meminta pengguna memilih SATU transaksi atau SATU delivery
+ * lebih dulu, dan itulah yang membuat retur lintas transaksi tidak mungkin
+ * dinyatakan sama sekali.
+ *
+ * @var list<array<string, mixed>> $returs
+ * @var list<array<string, mixed>> $subcons
+ * @var list<array<string, mixed>> $transactions
+ */
+?>
 <div class="panel-header bg-primary-gradient">
     <div class="page-inner py-5">
         <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
             <div>
-                <h2 class="text-white pb-2 fw-bold">Retur Management</h2>
-                <h5 class="text-white op-7 mb-2">Manage retur from transactions and deliveries</h5>
+                <h2 class="text-white pb-2 fw-bold">Retur</h2>
+                <h5 class="text-white op-7 mb-2">
+                    Pengembalian barang dua arah &mdash; material ke IRC, barang jadi ke subcon
+                </h5>
             </div>
             <?php if (user_permission('retur.create')) { ?>
                 <div class="ml-md-auto py-2 py-md-0">
-                    <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addReturModal">
-                        <i class="fa fa-plus"></i> Create Retur
+                    <button type="button" class="btn btn-white btn-border btn-round mr-2"
+                            data-toggle="modal" data-target="#addReturModal">
+                        <i class="fa fa-plus"></i> Buat Retur
                     </button>
                 </div>
             <?php } ?>
@@ -22,19 +42,15 @@
 <div class="page-inner mt--5">
     <?php if (session()->getFlashdata('success')): ?>
         <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <strong>Success!</strong> <?= session()->getFlashdata('success') ?>
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
+            <strong>Berhasil!</strong> <?= session()->getFlashdata('success') ?>
+            <button type="button" class="close" data-dismiss="alert"><span aria-hidden="true">&times;</span></button>
         </div>
     <?php endif; ?>
 
     <?php if (session()->getFlashdata('error')): ?>
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <strong>Error!</strong> <?= session()->getFlashdata('error') ?>
-            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                <span aria-hidden="true">&times;</span>
-            </button>
+            <strong>Gagal!</strong> <?= session()->getFlashdata('error') ?>
+            <button type="button" class="close" data-dismiss="alert"><span aria-hidden="true">&times;</span></button>
         </div>
     <?php endif; ?>
 
@@ -42,28 +58,31 @@
         <div class="col-md-12">
             <div class="card">
                 <div class="card-header">
-                    <h4 class="card-title">Retur List</h4>
+                    <h4 class="card-title">Daftar Retur</h4>
                     <form action="<?= base_url('dashboard/retur') ?>" class="row mt-2 ml-0">
-                        <select class="form-control col-sm-2 selectpicker" data-live-search="true"  name="retur_type" id="filterReturType">
-                            <option value="">All Types</option>
-                            <option value="transaction" <?= service('request')->getGet('retur_type') === 'transaction' ? 'selected' : '' ?>>Transaction</option>
-                            <option value="delivery" <?= service('request')->getGet('retur_type') === 'delivery' ? 'selected' : '' ?>>Delivery</option>
+                        <select class="form-control col-sm-3" name="direction">
+                            <option value="">Semua Arah</option>
+                            <option value="MATERIAL_TO_IRC" <?= service('request')->getGet('direction') === 'MATERIAL_TO_IRC' ? 'selected' : '' ?>>
+                                Material &rarr; IRC
+                            </option>
+                            <option value="FG_TO_SUBCON" <?= service('request')->getGet('direction') === 'FG_TO_SUBCON' ? 'selected' : '' ?>>
+                                Barang Jadi &rarr; Subcon
+                            </option>
                         </select>
                         <select class="form-control col-sm-2 ml-2" name="status">
-                            <option value="">All Status</option>
-                            <option value="pending" <?= service('request')->getGet('status') === 'pending' ? 'selected' : '' ?>>Pending</option>
-                            <option value="approved" <?= service('request')->getGet('status') === 'approved' ? 'selected' : '' ?>>Approved</option>
-                            <option value="rejected" <?= service('request')->getGet('status') === 'rejected' ? 'selected' : '' ?>>Rejected</option>
+                            <option value="">Semua Status</option>
+                            <option value="draft" <?= service('request')->getGet('status') === 'draft' ? 'selected' : '' ?>>Draft</option>
+                            <option value="confirm" <?= service('request')->getGet('status') === 'confirm' ? 'selected' : '' ?>>Dikonfirmasi</option>
                         </select>
-                        <select class="form-control col-sm-3 ml-2 selectpicker" data-live-search="true"  name="transaction_id" id="filterTransaction">
-                            <option value="">Select Transaction</option>
+                        <select class="form-control col-sm-3 ml-2 selectpicker" data-live-search="true" name="transaction_id">
+                            <option value="">Semua Transaksi</option>
                             <?php foreach ($transactions as $transaction): ?>
                                 <option value="<?= $transaction['id'] ?>" <?= service('request')->getGet('transaction_id') == $transaction['id'] ? 'selected' : '' ?>>
-                                    <?= esc($transaction['code']) ?> - <?= esc($transaction['name_sj'] ?? 'N/A') ?>
+                                    <?= esc($transaction['code']) ?> &mdash; <?= esc($transaction['name_sj'] ?? '-') ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <button type="submit" class="btn btn-dark ml-2">Filter</button>
+                        <button type="submit" class="btn btn-dark ml-2">Saring</button>
                         <a href="<?= base_url('dashboard/retur') ?>" class="btn btn-primary ml-2">Reset</a>
                     </form>
                 </div>
@@ -73,14 +92,14 @@
                             <thead>
                                 <tr>
                                     <th style="width: 50px;">#</th>
-                                    <th>Code</th>
-                                    <th>Date</th>
-                                    <th>Type</th>
-                                    <th>Reference</th>
-                                    <th>Subcon</th>
+                                    <th>Kode</th>
+                                    <th>Tanggal</th>
+                                    <th>Arah</th>
+                                    <th>Dari</th>
+                                    <th>Ke</th>
                                     <th>Status</th>
-                                    <th>Created By</th>
-                                    <th style="width: 150px;">Action</th>
+                                    <th>Dibuat Oleh</th>
+                                    <th style="width: 180px;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -89,85 +108,47 @@
                                 <tr>
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td><?= esc($retur['code']) ?></td>
-                                    <td><?= date('d M Y', strtotime($retur['date'])) ?></td>
-                                    <td>
-                                        <?php if ($retur['retur_type'] === 'transaction'): ?>
-                                            <span class="badge badge-info">Transaction</span>
-                                        <?php else: ?>
-                                            <span class="badge badge-warning">Delivery</span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <?php if ($retur['retur_type'] === 'transaction'): ?>
-                                            <?= esc($retur['transaction_code'] ?? '-') ?>
-                                        <?php else: ?>
-                                            <?= esc($retur['delivery_code'] ?? '-') ?>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><?= esc($retur['subcon_name'] ?? '-') ?></td>
-                                    <td>
-                                        <?php if ($retur['status'] === 'pending'): ?>
-                                            <span class="badge badge-warning">Pending</span>
-                                        <?php elseif ($retur['status'] === 'approved'): ?>
-                                            <span class="badge badge-success">Approved</span>
-                                        <?php else: ?>
-                                            <span class="badge badge-danger">Confirmed</span>
-                                        <?php endif; ?>
-                                    </td>
+                                    <td><?= format_retur_date($retur['date']) ?></td>
+                                    <td><?= get_retur_direction_badge($retur['direction']) ?></td>
+                                    <td><?= esc($retur['from_subcon_name'] ?? '-') ?></td>
+                                    <td><?= esc($retur['to_subcon_name'] ?? '-') ?></td>
+                                    <td><?= get_retur_status_badge($retur['status']) ?></td>
                                     <td><?= esc($retur['created_by_name'] ?? '-') ?></td>
                                     <td>
                                         <div class="form-button-action">
-                                            <button type="button" class="btn btn-link btn-info btn-sm" 
-                                                    onclick="viewReturInvoice(<?= $retur['id'] ?>)" 
-                                                    title="View Invoice">
+                                            <button type="button" class="btn btn-link btn-info btn-sm"
+                                                    onclick="viewRetur(<?= $retur['id'] ?>)" title="Lihat rincian">
+                                                <i class="fa fa-eye"></i>
+                                            </button>
+
+                                            <!-- Surat jalan terbit bersama returnya, jadi selalu ada. -->
+                                            <button type="button" class="btn btn-link btn-primary btn-sm"
+                                                    onclick="window.open('<?= route_to('dashboard.transactions.retur-sj', $retur['direction'], $retur['id']) ?>')"
+                                                    title="Surat Jalan">
                                                 <i class="fa fa-file-invoice"></i>
                                             </button>
 
-                                            <?php if ($retur['status'] === 'confirmed'): ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                    onclick="window.open('<?= route_to('dashboard.transactions.retur-sj', $retur['retur_type'], $retur['id']) ?>')" 
-                                                    data-toggle="tooltip" title="SJ Retur">
-                                                    <i class="fa fa-file-invoice"></i>
-                                                </button>
-                                            <?php endif; ?>
-                                            
-                                            <?php if ($retur['status'] === 'approved'): ?>
-                                                <!-- $retur['retur_type'] === 'delivery' &&  -->
-                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
-                                                        onclick="window.open('<?= route_to('dashboard.transactions.retur-po-gr', $retur['id']) ?>')" 
-                                                        data-toggle="tooltip" title="PO GR Retur">
+                                            <?php if ($retur['status'] === 'confirm'): ?>
+                                                <!-- Bukti terima baru berarti setelah barangnya diperiksa (§37). -->
+                                                <button type="button" class="btn btn-link btn-success btn-sm"
+                                                        onclick="window.open('<?= route_to('dashboard.transactions.retur-po-gr', $retur['id']) ?>')"
+                                                        title="Bukti Terima (GR)">
                                                     <i class="fas fa-file-download"></i>
                                                 </button>
                                             <?php endif; ?>
 
-                                            <?php if ($retur['status'] === 'pending' && user_permission('retur.edit')): ?>
-                                                <button type="button" class="btn btn-link btn-primary btn-sm" 
-                                                        onclick="editRetur(<?= $retur['id'] ?>)" 
-                                                        title="Edit Retur">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                            <?php endif; ?>
-
-                                            <?php if ($retur['status'] === 'pending' && user_permission('retur.process')): ?>
-                                                <button type="button" class="btn btn-link btn-success btn-sm" 
-                                                        onclick="confirmRetur(<?= $retur['id'] ?>, '<?= esc($retur['code']) ?>')" 
-                                                        title="Confirm Retur">
+                                            <?php if (can_confirm_retur($retur)): ?>
+                                                <button type="button" class="btn btn-link btn-success btn-sm"
+                                                        onclick="openConfirm(<?= $retur['id'] ?>, '<?= esc($retur['code'], 'js') ?>')"
+                                                        title="Konfirmasi penerimaan">
                                                     <i class="fa fa-check"></i>
                                                 </button>
                                             <?php endif; ?>
 
-                                            <?php if ($retur['status'] === 'confirmed' && user_permission('retur.approve')): ?>
-                                                <button type="button" class="btn btn-link btn-success btn-sm" 
-                                                        onclick="approveRetur(<?= $retur['id'] ?>, '<?= esc($retur['code']) ?>')" 
-                                                        title="Approve Retur">
-                                                    <i class="fa fa-check"></i>
-                                                </button>
-                                            <?php endif; ?>
-
-                                            <?php if ($retur['status'] === 'pending' && user_permission('retur.delete')): ?>
-                                                <button type="button" class="btn btn-link btn-danger btn-sm" 
-                                                        onclick="deleteRetur(<?= $retur['id'] ?>, '<?= esc($retur['code']) ?>')" 
-                                                        title="Delete Retur">
+                                            <?php if (can_delete_retur($retur)): ?>
+                                                <button type="button" class="btn btn-link btn-danger btn-sm"
+                                                        onclick="deleteRetur(<?= $retur['id'] ?>, '<?= esc($retur['code'], 'js') ?>')"
+                                                        title="Batalkan retur">
                                                     <i class="fa fa-trash"></i>
                                                 </button>
                                             <?php endif; ?>
@@ -185,102 +166,157 @@
 </div>
 
 <?php if (user_permission('retur.create')) { ?>
-<div class="modal fade" id="addReturModal" tabindex="-1" role="dialog" aria-labelledby="addReturModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+<!-- ============================================================ BUAT RETUR -->
+<div class="modal fade" id="addReturModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="addReturModalLabel">Create New Retur</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+                <h5 class="modal-title">Buat Retur</h5>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
             </div>
             <form action="<?= route_to('retur.create') ?>" method="post" id="addReturForm">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <div class="form-group">
-                                <label for="date">Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" id="date" name="date" value="<?= date('Y-m-d') ?>" required>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="retur_type">Retur Type <span class="text-danger">*</span></label>
-                                <select class="form-control" id="retur_type" name="retur_type" required>
-                                    <option value="">Select Type</option>
-                                    <option value="transaction">Transaction (Material)</option>
-                                    <option value="delivery">Delivery (Product)</option>
+                                <label>Arah <span class="text-danger">*</span></label>
+                                <select class="form-control" name="direction" id="direction" required>
+                                    <option value="MATERIAL_TO_IRC">Material &rarr; IRC</option>
+                                    <option value="FG_TO_SUBCON">Barang Jadi &rarr; Subcon</option>
                                 </select>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="form-group" id="transactionSelectGroup" style="display: none;">
-                        <label for="transaction_id">Transaction <span class="text-danger">*</span></label>
-                        <select class="form-control" id="transaction_id selectpicker" data-live-search="true"  name="transaction_id">
-                            <option value="">Select Transaction</option>
-                            <?php foreach ($transactions as $transaction): ?>
-                                <option value="<?= $transaction['id'] ?>">
-                                    <?= esc($transaction['code']) ?> - <?= esc($transaction['name_sj'] ?? 'N/A') ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-
-                    <div class="form-group" id="deliverySelectGroup" style="display: none;">
-                        <label for="delivery_product_id">Delivery Product <span class="text-danger">*</span></label>
-                        <select class="form-control selectpicker" data-live-search="true"  id="delivery_product_id" name="delivery_product_id">
-                            <option value="">Select Delivery</option>
-                            <?php foreach ($deliveries as $delivery): ?>
-                                <option value="<?= $delivery['id'] ?>">
-                                    <?= esc($delivery['code']) ?> - <?= date('d M Y', strtotime($delivery['date'])) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Dari <span class="text-danger">*</span></label>
+                                <select class="form-control" name="from_subcon_id" id="fromSubcon" required>
+                                    <option value="">Pilih pengirim</option>
+                                    <?php foreach ($subcons as $subcon): ?>
+                                        <option value="<?= $subcon['id'] ?>" data-main="<?= (int) ($subcon['main'] ?? 0) ?>">
+                                            <?= esc($subcon['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Ke <span class="text-danger">*</span></label>
+                                <select class="form-control" name="to_subcon_id" id="toSubcon" required>
+                                    <option value="">Pilih penerima</option>
+                                    <?php foreach ($subcons as $subcon): ?>
+                                        <option value="<?= $subcon['id'] ?>" data-main="<?= (int) ($subcon['main'] ?? 0) ?>">
+                                            <?= esc($subcon['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Tanggal <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" name="date" value="<?= date('Y-m-d') ?>" required>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="form-group">
-                        <label for="notes">Notes</label>
-                        <textarea class="form-control" id="notes" name="notes" rows="2"></textarea>
+                        <label>Catatan</label>
+                        <textarea class="form-control" name="notes" rows="2" maxlength="500"></textarea>
                     </div>
 
                     <hr>
 
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="mb-0">Retur Items</h6>
-                        <button type="button" class="btn btn-sm btn-primary" id="loadItemsBtn" disabled>
-                            <i class="fa fa-download"></i> Load Items
-                        </button>
+                    <div class="row align-items-end">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Kondisi stok yang diretur</label>
+                                <select class="form-control" id="conditionOut">
+                                    <option value="GOOD">Baik</option>
+                                    <option value="QUARANTINE">Karantina</option>
+                                    <option value="DAMAGED">Rusak</option>
+                                    <option value="REWORK">Perbaikan</option>
+                                </select>
+                                <small class="form-text text-muted">
+                                    Barang yang ditolak IRC berada di <b>Karantina</b>, bukan di stok baik.
+                                </small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Transaksi asal baris berikutnya</label>
+                                <select class="form-control selectpicker" data-live-search="true" id="lineTransaction">
+                                    <option value="">Tanpa transaksi</option>
+                                    <?php foreach ($transactions as $transaction): ?>
+                                        <option value="<?= $transaction['id'] ?>"><?= esc($transaction['code']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-text text-muted">
+                                    Setiap baris menyebut transaksinya sendiri, jadi satu retur boleh
+                                    memuat barang dari beberapa transaksi.
+                                </small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <button type="button" class="btn btn-secondary btn-block" id="loadStockBtn">
+                                    <i class="fa fa-sync"></i> Muat stok pengirim
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="table-responsive">
-                        <table class="table table-bordered" id="returItemsTable">
-                            <thead class="bg-light">
+                        <table class="table table-sm table-bordered" id="stockTable">
+                            <thead class="thead-light">
                                 <tr>
-                                    <th width="40%">Item</th>
-                                    <th width="15%">Available Qty</th>
-                                    <th width="15%">Retur Qty</th>
-                                    <th width="25%">Reason</th>
-                                    <th width="5%">
-                                        <button type="button" class="btn btn-sm btn-success" id="addItemBtn" disabled>
-                                            <i class="fa fa-plus"></i>
-                                        </button>
-                                    </th>
+                                    <th style="width: 40px;"></th>
+                                    <th>Kode</th>
+                                    <th>Nama</th>
+                                    <th class="text-right">Tersedia</th>
+                                    <th>Satuan</th>
+                                    <th style="width: 140px;">Qty Retur</th>
+                                    <th>Alasan</th>
                                 </tr>
                             </thead>
-                            <tbody id="returItemsBody">
-                                <tr>
-                                    <td colspan="5" class="text-center text-muted">Please select retur type and reference</td>
-                                </tr>
+                            <tbody>
+                                <tr><td colspan="7" class="text-center text-muted">Pilih pengirim lalu muat stoknya.</td></tr>
                             </tbody>
                         </table>
                     </div>
 
-                    <input type="hidden" name="details" id="returDetailsInput">
+                    <button type="button" class="btn btn-sm btn-info" id="addLinesBtn">
+                        <i class="fa fa-plus"></i> Tambahkan ke retur
+                    </button>
+
+                    <hr>
+
+                    <h6>Baris retur</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered" id="linesTable">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th>Transaksi</th>
+                                    <th>Kode</th>
+                                    <th>Nama</th>
+                                    <th>Kondisi</th>
+                                    <th class="text-right">Qty</th>
+                                    <th>Alasan</th>
+                                    <th style="width: 40px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+
+                    <input type="hidden" name="details" id="detailsInput">
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Create Retur</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="submitReturBtn" disabled>
+                        Terbitkan &amp; Cetak Surat Jalan
+                    </button>
                 </div>
             </form>
         </div>
@@ -288,640 +324,272 @@
 </div>
 <?php } ?>
 
-<div class="modal fade" id="invoiceModal" tabindex="-1" role="dialog" aria-labelledby="invoiceModalLabel" aria-hidden="true">
+<!-- ==================================================== KONFIRMASI (GR) -->
+<div class="modal fade" id="confirmReturModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="invoiceModalLabel">Retur Invoice</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
+                <h5 class="modal-title">Konfirmasi Penerimaan Retur <span id="confirmReturCode"></span></h5>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
             </div>
-            <div class="modal-body" id="invoiceContent">
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" onclick="printInvoice()">
-                    <i class="fa fa-print"></i> Print
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="approve" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Confirm Retur</h5>
-                <button type="button" class="close" data-dismiss="modal">
-                    <span>&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to confirm retur <strong id="confirmReturCode"></strong>?</p>
-                <p class="text-info">This will update the stock accordingly.</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="completeConfirmBtn" class="btn btn-success">Confirm</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="modal fade" id="approveReturModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Approve Retur</h5>
-                <button type="button" class="close" data-dismiss="modal">
-                    <span>&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to approve retur <strong id="approveReturCode"></strong>?</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="completeApproveBtn" class="btn btn-success">Approve</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Delete Modal -->
-<div class="modal fade" id="deleteReturModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Delete Retur</h5>
-                <button type="button" class="close" data-dismiss="modal">
-                    <span>&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete retur <strong id="deleteReturCode"></strong>?</p>
-                <p class="text-danger">This action cannot be undone!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Edit Retur Modal -->
-<?php if (user_permission('retur.edit')) { ?>
-<div class="modal fade" id="editReturModal" tabindex="-1" role="dialog" aria-labelledby="editReturModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="editReturModalLabel">Edit Retur</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <form method="post" id="editReturForm">
+            <form method="post" id="confirmReturForm">
+                <?= csrf_field() ?>
                 <div class="modal-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="edit_date">Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" id="edit_date" name="date" required>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="edit_retur_type">Retur Type</label>
-                                <input type="text" class="form-control" id="edit_retur_type" readonly>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="form-group" id="editTransactionGroup" style="display: none;">
-                        <label for="edit_transaction_id">Transaction</label>
-                        <input type="text" class="form-control" id="edit_transaction_id" readonly>
-                    </div>
-
-                    <div class="form-group" id="editDeliveryGroup" style="display: none;">
-                        <label for="edit_delivery_product_id">Delivery Product</label>
-                        <input type="text" class="form-control" id="edit_delivery_product_id" readonly>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="edit_notes">Notes</label>
-                        <textarea class="form-control" id="edit_notes" name="notes" rows="2"></textarea>
-                    </div>
-
-                    <hr>
-
-                    <h6 class="mb-3">Retur Items</h6>
+                    <p class="text-muted">
+                        Yang menambah stok penerima adalah <b>qty diterima</b>, bukan qty dikirim.
+                        Selisihnya dikembalikan ke stok pengirim, karena barang yang tidak sampai
+                        belum keluar dari tanggungannya.
+                    </p>
                     <div class="table-responsive">
-                        <table class="table table-bordered">
-                            <thead class="bg-light">
+                        <table class="table table-sm table-bordered">
+                            <thead class="thead-light">
                                 <tr>
-                                    <th width="50%">Item</th>
-                                    <th width="20%">Retur Qty</th>
-                                    <th width="30%">Reason</th>
+                                    <th>Transaksi</th>
+                                    <th>Kode</th>
+                                    <th>Nama</th>
+                                    <th class="text-right">Dikirim</th>
+                                    <th style="width: 160px;">Diterima</th>
                                 </tr>
                             </thead>
-                            <tbody id="editReturItemsBody">
-                            </tbody>
+                            <tbody id="confirmLines"></tbody>
                         </table>
                     </div>
-
-                    <input type="hidden" name="details" id="editReturDetailsInput">
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-                    <button type="submit" class="btn btn-primary">Update Retur</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success">Konfirmasi &amp; Cetak Bukti Terima</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-<?php } ?>
 
-<?= $this->endSection() ?>
-
-<?= $this->section('styles') ?>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
-<?= $this->endSection() ?>
-
-<?= $this->section('scripts') ?>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
-<script>
-let availableItems = [];
-
-$(document).ready(function() {
-    $('#returTable').DataTable({
-        columnDefs: [{
-            targets: 0,
-            orderable: false
-        }]
-    });
-
-    $('#retur_type').on('change', function() {
-        const type = $(this).val();
-        
-        $('#transactionSelectGroup').hide();
-        $('#deliverySelectGroup').hide();
-        $('#loadItemsBtn').prop('disabled', true);
-        $('#addItemBtn').prop('disabled', true);
-        
-        if (type === 'transaction') {
-            $('#transactionSelectGroup').show();
-            $('#transaction_id').prop('required', true);
-            $('#delivery_product_id').prop('required', false);
-        } else if (type === 'delivery') {
-            $('#deliverySelectGroup').show();
-            $('#delivery_product_id').prop('required', true);
-            $('#transaction_id').prop('required', false);
-        }
-        
-        resetItemsTable();
-    });
-
-    $('#transaction_id, #delivery_product_id').on('change', function() {
-        if ($(this).val()) {
-            $('#loadItemsBtn').prop('disabled', false);
-        } else {
-            $('#loadItemsBtn').prop('disabled', true);
-        }
-        resetItemsTable();
-    });
-
-    $('#loadItemsBtn').on('click', function() {
-        const type = $('#retur_type').val();
-        
-        if (type === 'transaction') {
-            loadTransactionMaterials();
-        } else {
-            loadDeliveryProducts();
-        }
-    });
-
-    $('#addItemBtn').on('click', function() {
-        addItemRow();
-    });
-
-    $('#addReturForm').on('submit', function(e) {
-        if (!validateAndBuildDetails()) {
-            e.preventDefault();
-            alert('Please add at least one item with quantity > 0');
-        }
-    });
-});
-
-function resetItemsTable() {
-    availableItems = [];
-    $('#returItemsBody').html('<tr><td colspan="5" class="text-center text-muted">Click "Load Items" to get items</td></tr>');
-    $('#addItemBtn').prop('disabled', true);
-}
-
-function loadTransactionMaterials() {
-    const transactionId = $('#transaction_id').val();
-    
-    $.ajax({
-        url: '<?= base_url('retur/getTransactionMaterials') ?>',
-        method: 'GET',
-        data: { transaction_id: transactionId },
-        success: function(response) {
-            if (response.success) {
-                availableItems = response.data.materials;
-                renderItemsTable();
-                $('#addItemBtn').prop('disabled', false);
-            } else {
-                alert(response.message);
-            }
-        },
-        error: function() {
-            alert('Failed to load materials');
-        }
-    });
-}
-
-function loadDeliveryProducts() {
-    const deliveryId = $('#delivery_product_id').val();
-    
-    $.ajax({
-        url: '<?= base_url('retur/getDeliveryProducts') ?>',
-        method: 'GET',
-        data: { delivery_id: deliveryId },
-        success: function(response) {
-            if (response.success) {
-                availableItems = response.data.details.map(d => ({
-                    product_id: d.product_id,
-                    product_code: d.product_code,
-                    product_name: d.product_name,
-                    unit_name: d.unit_name,
-                    quantity: d.qty,
-                    quantity_received: d.qty_received
-                }));
-                renderItemsTable();
-                $('#addItemBtn').prop('disabled', false);
-            } else {
-                alert(response.message);
-            }
-        },
-        error: function() {
-            alert('Failed to load products');
-        }
-    });
-}
-
-function renderItemsTable() {
-    if (availableItems.length === 0) {
-        $('#returItemsBody').html('<tr><td colspan="5" class="text-center text-muted">No items available</td></tr>');
-        return;
-    }
-    
-    $('#returItemsBody').empty();
-    addItemRow();
-}
-
-function addItemRow() {
-    const type = $('#retur_type').val();
-    const rowIndex = $('#returItemsBody tr').length;
-    
-    let options = '<option value="">Select Item</option>';
-    availableItems.forEach(item => {
-        if (type === 'transaction') {
-            options += `<option value="${item.material_id}" data-qty="${item.quantity}" data-unit="${item.unit_name}">
-                ${item.material_code} - ${item.material_name} (${item.unit_name})
-            </option>`;
-        } else {
-            options += `<option value="${item.product_id}" data-qty="${item.quantity_received}" data-qty-delivery="${item.quantity}" data-unit="${item.unit_name}">
-                ${item.product_code} - ${item.product_name} (${item.unit_name})
-            </option>`;
-        }
-    });
-    
-    let qtyAvailable = '';
-    if (type === 'transaction') {
-        qtyAvailable = `
-            <div class="mb-2">
-                <input type="text" class="form-control available-qty" readonly>
+<!-- ========================================================== RINCIAN -->
+<div class="modal fade" id="viewReturModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Rincian Retur</h5>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
             </div>
-        `;
-    } else {
-        qtyAvailable = `
-            <div class="mb-2">
-                <label class="form-label">Delivered</label>
-                <input type="text" class="form-control available-qty-delivery" readonly>
-            </div>
-            <div class="mb-2">
-                <label class="form-label">Received</label>
-                <input type="text" class="form-control available-qty" readonly>
-            </div>
-        `;
-    }
-
-    const row = `
-        <tr data-row="${rowIndex}">
-            <td>
-                <select class="form-control item-select" name="item_${rowIndex}" required>
-                    ${options}
-                </select>
-            </td>
-            <td>
-                ${qtyAvailable}
-            </td>
-            <td>
-                <input type="number" class="form-control retur-qty" step="0.01" min="0" required>
-            </td>
-            <td>
-                <input type="text" class="form-control reason" placeholder="Reason for return">
-            </td>
-            <td class="text-center">
-                <button type="button" class="btn btn-sm btn-danger remove-item-btn">
-                    <i class="fa fa-trash"></i>
-                </button>
-            </td>
-        </tr>
-    `;
-    
-    $('#returItemsBody').append(row);
-    
-    $(`[name="item_${rowIndex}"]`).on('change', function() {
-        const selected = $(this).find(':selected');
-        const qty = selected.data('qty');
-        const qtyDelivery = selected.data('qty-delivery');
-        const unit = selected.data('unit');
-        $(this).closest('tr').find('.available-qty').val(qty + ' ' + unit);
-
-        if (qtyDelivery !== undefined) {
-            $(this).closest('tr').find('.available-qty-delivery').val(qtyDelivery + ' ' + unit);
-        }
-    });
-    
-    $('.remove-item-btn').off('click').on('click', function() {
-        if ($('#returItemsBody tr').length > 1) {
-            $(this).closest('tr').remove();
-        }
-    });
-}
-
-function validateAndBuildDetails() {
-    const type = $('#retur_type').val();
-    const details = [];
-    
-    $('#returItemsBody tr').each(function() {
-        const itemId = $(this).find('.item-select').val();
-        const qty = parseFloat($(this).find('.retur-qty').val());
-        const reason = $(this).find('.reason').val();
-        
-        if (itemId && qty > 0) {
-            if (type === 'transaction') {
-                details.push({
-                    material_id: itemId,
-                    qty: qty,
-                    reason: reason
-                });
-            } else {
-                details.push({
-                    product_id: itemId,
-                    qty: qty,
-                    reason: reason
-                });
-            }
-        }
-    });
-    
-    if (details.length === 0) {
-        return false;
-    }
-    
-    $('#returDetailsInput').val(JSON.stringify(details));
-    return true;
-}
-
-function viewReturInvoice(id) {
-    $.ajax({
-        url: '<?= base_url('retur/getReturDetails') ?>',
-        method: 'GET',
-        data: { retur_id: id },
-        success: function(response) {
-            if (response.success) {
-                renderInvoice(response.data);
-                $('#invoiceModal').modal('show');
-            } else {
-                alert(response.message);
-            }
-        },
-        error: function() {
-            alert('Failed to load retur details');
-        }
-    });
-}
-
-function renderInvoice(data) {
-    const content = `
-        <div class="invoice-container p-4" id="printableInvoice">
-            <div class="text-center mb-4">
-                <h3 class="mb-1">RETUR INVOICE</h3>
-                <p class="text-muted">${data.code}</p>
-            </div>
-            
-            <div class="row">
-                <div class="col-md-12">
-                    <h6>Retur Information</h6>
-                    <table class="table table-sm table-borderless">
-                        <tr>
-                            <td width="120">Date</td>
-                            <td>: ${new Date(data.date).toLocaleDateString('id-ID')}</td>
-                        </tr>
-                        <tr>
-                            <td>Type</td>
-                            <td>: ${data.retur_type === 'transaction' ? 'Transaction (Material)' : 'Delivery (Product)'}</td>
-                        </tr>
-                        <tr>
-                            <td>Reference</td>
-                            <td>: ${data.retur_type === 'transaction' ? data.transaction_code : data.delivery_code}</td>
-                        </tr>
-                        <tr>
-                            <td>Status</td>
-                            <td>: <span class="badge badge-${data.status === 'approved' ? 'success' : data.status === 'rejected' ? 'danger' : 'warning'}">${data.status.toUpperCase()}</span></td>
-                        </tr>
-                        <tr>
-                            <td width="120">Subcon</td>
-                            <td>: ${data.subcon_name || '-'}</td>
-                        </tr>
-                        <tr>
-                            <td>Created By</td>
-                            <td>: ${data.created_by_name || '-'}</td>
-                        </tr>
-                        ${data.approved_by_name ? `<tr><td>Approved By</td><td>: ${data.approved_by_name}</td></tr>` : ''}
-                        <tr>
-                            <td>Notes</td>
-                            <td>: ${data.notes || '-'}</td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-            
-            <h6 class="mb-3">Retur Items</h6>
-            <table class="table table-bordered">
-                <thead class="bg-light">
-                    <tr>
-                        <th width="5%">#</th>
-                        <th width="20%">Code</th>
-                        <th width="35%">Item Name</th>
-                        <th width="15%">Quantity</th>
-                        <th width="25%">Reason</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${data.details.map((item, index) => `
-                        <tr>
-                            <td class="text-center">${index + 1}</td>
-                            <td>${data.retur_type === 'transaction' ? item.material_code : item.product_code}</td>
-                            <td>${data.retur_type === 'transaction' ? item.material_name : item.product_name}</td>
-                            <td>${parseFloat(item.qty).toLocaleString('id-ID')} ${item.unit_name}</td>
-                            <td>${item.reason || '-'}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>
-            
-            <div class="mt-4 text-right">
-                <p class="mb-0"><small>Generated on: ${new Date().toLocaleString('id-ID')}</small></p>
-            </div>
+            <div class="modal-body" id="viewReturBody"></div>
         </div>
-    `;
-    
-    $('#invoiceContent').html(content);
-}
+    </div>
+</div>
 
-function printInvoice() {
-    const content = document.getElementById('printableInvoice').innerHTML;
-    const printWindow = window.open('', '', 'height=600,width=800');
-    
-    printWindow.document.write('<html><head><title>Retur Invoice</title>');
-    printWindow.document.write('<link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">');
-    printWindow.document.write('<style>body { padding: 20px; } @media print { .no-print { display: none; } }</style>');
-    printWindow.document.write('</head><body>');
-    printWindow.document.write(content);
-    printWindow.document.write('</body></html>');
-    
-    printWindow.document.close();
-    printWindow.focus();
-    
-    setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-    }, 250);
-}
+<script>
+(function () {
+    'use strict';
 
-function confirmRetur(id, code) {
-    $('#confirmReturCode').text(code);
-    $('#completeConfirmBtn').attr('href', '<?= base_url('retur/confirm') ?>/' + id);
-    $('#approve').modal('show');
-}
+    var lines = [];
 
-function approveRetur(id, code) {
-    $('#approveReturCode').text(code);
-    $('#completeApproveBtn').attr('href', '<?= base_url('retur/approve') ?>/' + id);
-    $('#approveReturModal').modal('show');
-}
-
-function deleteRetur(id, code) {
-    $('#deleteReturCode').text(code);
-    $('#confirmDeleteBtn').attr('href', '<?= route_to('retur.delete', 0) ?>/' + id);
-    $('#deleteReturModal').modal('show');
-}
-
-function editRetur(id) {
-    $.ajax({
-        url: '<?= base_url('retur/getReturDetails') ?>',
-        method: 'GET',
-        data: { retur_id: id },
-        success: function(response) {
-            if (response.success) {
-                const data = response.data;
-                
-                $('#edit_date').val(data.date);
-                $('#edit_retur_type').val(data.retur_type).trigger('change');
-                $('#edit_notes').val(data.notes);
-                
-                if (data.retur_type === 'transaction') {
-                    $('#edit_transaction_id').val(data.transaction_id);
-                    $('#edit_transaction_id').selectpicker('refresh');
-                } else {
-                    $('#edit_delivery_product_id').val(data.delivery_product_id);
-                    $('#edit_delivery_product_id').selectpicker('refresh');
-                }
-                
-                $('#editReturItemsBody').empty();
-                data.details.forEach((item, index) => {
-                    const row = `
-                        <tr>
-                            <td>
-                                ${data.retur_type === 'transaction' ? 
-                                    `${item.material_code} - ${item.material_name}` : 
-                                    `${item.product_code} - ${item.product_name}`}
-                                <input type="hidden" name="edit_item_id_${index}" value="${data.retur_type === 'transaction' ? item.material_id : item.product_id}">
-                            </td>
-                            <td>
-                                <input type="number" class="form-control edit-retur-qty" name="edit_qty_${index}" value="${item.qty}" step="1" min="0" required>
-                            </td>
-                            <td>
-                                <input type="text" class="form-control" name="edit_reason_${index}" value="${item.reason || ''}" placeholder="Reason">
-                            </td>
-                        </tr>
-                    `;
-                    $('#editReturItemsBody').append(row);
-                });
-                
-                $('#editReturForm').attr('action', '<?= base_url('retur/update') ?>/' + id);
-                $('#editReturModal').modal('show');
-            } else {
-                alert(response.message);
-            }
-        },
-        error: function() {
-            alert('Failed to load retur details');
-        }
-    });
-}
-
-$('#editReturForm').on('submit', function(e) {
-    const details = [];
-    const type = $('#edit_retur_type').val();
-    
-    $('#editReturItemsBody tr').each(function(index) {
-        const itemId = $(this).find(`[name="edit_item_id_${index}"]`).val();
-        const qty = parseFloat($(this).find(`[name="edit_qty_${index}"]`).val());
-        const reason = $(this).find(`[name="edit_reason_${index}"]`).val();
-        
-        if (itemId && qty > 0) {
-            if (type === 'transaction') {
-                details.push({
-                    material_id: itemId,
-                    qty: qty,
-                    reason: reason
-                });
-            } else {
-                details.push({
-                    product_id: itemId,
-                    qty: qty,
-                    reason: reason
-                });
-            }
-        }
-    });
-    
-    if (details.length === 0) {
-        e.preventDefault();
-        alert('Please ensure at least one item has quantity > 0');
-        return false;
+    function esc(value) {
+        return $('<div>').text(value === null || value === undefined ? '' : value).html();
     }
-    
-    $('#editReturDetailsInput').val(JSON.stringify(details));
-});
 
+    function trimQty(value) {
+        var n = parseFloat(value || 0);
+        return isNaN(n) ? '0' : String(n);
+    }
+
+    // ------------------------------------------------------------ stok
+
+    $('#loadStockBtn').on('click', function () {
+        var subconId = $('#fromSubcon').val();
+
+        if (!subconId) {
+            alert('Pilih pengirim lebih dulu.');
+            return;
+        }
+
+        $.get('<?= base_url('retur/getSubconStock') ?>', {
+            subcon_id: subconId,
+            condition: $('#conditionOut').val()
+        }, function (res) {
+            var body = $('#stockTable tbody').empty();
+
+            if (!res.success || !res.data.length) {
+                body.append('<tr><td colspan="7" class="text-center text-muted">Tidak ada stok pada kondisi ini.</td></tr>');
+                return;
+            }
+
+            res.data.forEach(function (row) {
+                body.append(
+                    '<tr>' +
+                    '<td class="text-center"><input type="checkbox" class="pick"' +
+                        ' data-product="' + row.main_product_id + '"' +
+                        ' data-code="' + esc(row.code) + '"' +
+                        ' data-name="' + esc(row.name) + '"' +
+                        ' data-unit="' + (row.unit_id || '') + '"></td>' +
+                    '<td>' + esc(row.code) + '</td>' +
+                    '<td>' + esc(row.name) + '</td>' +
+                    '<td class="text-right">' + trimQty(row.qty) + '</td>' +
+                    '<td>' + esc(row.unit_name || '-') + '</td>' +
+                    '<td><input type="number" step="any" min="0" class="form-control form-control-sm qty"></td>' +
+                    '<td><input type="text" class="form-control form-control-sm reason"></td>' +
+                    '</tr>'
+                );
+            });
+        });
+    });
+
+    // ------------------------------------------------------ baris retur
+
+    $('#addLinesBtn').on('click', function () {
+        var txId    = $('#lineTransaction').val();
+        var txLabel = $('#lineTransaction option:selected').text().trim();
+        var cond    = $('#conditionOut').val();
+        var condLbl = $('#conditionOut option:selected').text();
+        var added   = 0;
+
+        $('#stockTable tbody tr').each(function () {
+            var row = $(this);
+            var pick = row.find('.pick');
+
+            if (!pick.is(':checked')) {
+                return;
+            }
+
+            var qty = parseFloat(row.find('.qty').val() || 0);
+
+            if (!(qty > 0)) {
+                return;
+            }
+
+            lines.push({
+                main_product_id: parseInt(pick.data('product'), 10),
+                transaction_id: txId ? parseInt(txId, 10) : null,
+                transaction_label: txId ? txLabel : '-',
+                unit_id: pick.data('unit') || null,
+                code: pick.data('code'),
+                name: pick.data('name'),
+                qty: qty,
+                condition_out: cond,
+                condition_label: condLbl,
+                reason: row.find('.reason').val() || null
+            });
+            added++;
+        });
+
+        if (!added) {
+            alert('Centang barangnya dan isi qty retur lebih dulu.');
+            return;
+        }
+
+        renderLines();
+    });
+
+    function renderLines() {
+        var body = $('#linesTable tbody').empty();
+
+        lines.forEach(function (line, i) {
+            body.append(
+                '<tr>' +
+                '<td>' + esc(line.transaction_label) + '</td>' +
+                '<td>' + esc(line.code) + '</td>' +
+                '<td>' + esc(line.name) + '</td>' +
+                '<td>' + esc(line.condition_label) + '</td>' +
+                '<td class="text-right">' + line.qty + '</td>' +
+                '<td>' + esc(line.reason || '-') + '</td>' +
+                '<td class="text-center"><button type="button" class="btn btn-link btn-danger btn-sm drop" data-i="' + i + '">' +
+                    '<i class="fa fa-times"></i></button></td>' +
+                '</tr>'
+            );
+        });
+
+        $('#detailsInput').val(JSON.stringify(lines));
+        $('#submitReturBtn').prop('disabled', lines.length === 0);
+    }
+
+    $('#linesTable').on('click', '.drop', function () {
+        lines.splice($(this).data('i'), 1);
+        renderLines();
+    });
+
+    // Pengirim dan penerima tidak boleh pihak yang sama — ditolak service juga,
+    // tetapi lebih baik terlihat sebelum halamannya dikirim.
+    $('#toSubcon, #fromSubcon').on('change', function () {
+        if ($('#fromSubcon').val() && $('#fromSubcon').val() === $('#toSubcon').val()) {
+            alert('Pengirim dan penerima tidak boleh pihak yang sama.');
+            $(this).val('');
+        }
+    });
+
+    // ------------------------------------------------------ konfirmasi
+
+    window.openConfirm = function (id, code) {
+        $('#confirmReturCode').text(code);
+        $('#confirmReturForm').attr('action', '<?= base_url('retur/confirm') ?>/' + id);
+
+        $.get('<?= base_url('retur/getReturDetails') ?>', { retur_id: id }, function (res) {
+            var body = $('#confirmLines').empty();
+
+            if (!res.success) {
+                return;
+            }
+
+            res.data.details.forEach(function (d) {
+                body.append(
+                    '<tr>' +
+                    '<td>' + esc(d.transaction_code || '-') + '</td>' +
+                    '<td>' + esc(d.product_code || '-') + '</td>' +
+                    '<td>' + esc(d.product_name || '-') + '</td>' +
+                    '<td class="text-right">' + trimQty(d.qty) + '</td>' +
+                    '<td><input type="number" step="any" min="0" max="' + trimQty(d.qty) + '"' +
+                        ' class="form-control form-control-sm" name="qty_received[' + d.id + ']"' +
+                        ' value="' + trimQty(d.qty) + '"></td>' +
+                    '</tr>'
+                );
+            });
+
+            $('#confirmReturModal').modal('show');
+        });
+    };
+
+    // ---------------------------------------------------------- rincian
+
+    window.viewRetur = function (id) {
+        $.get('<?= base_url('retur/getReturDetails') ?>', { retur_id: id }, function (res) {
+            if (!res.success) {
+                return;
+            }
+
+            var d = res.data;
+            var html = '<table class="table table-sm table-borderless">' +
+                '<tr><td width="140">Kode</td><td>: ' + esc(d.code) + '</td></tr>' +
+                '<tr><td>Tanggal</td><td>: ' + esc(d.date) + '</td></tr>' +
+                '<tr><td>Dari</td><td>: ' + esc(d.from_subcon_name || '-') + '</td></tr>' +
+                '<tr><td>Ke</td><td>: ' + esc(d.to_subcon_name || '-') + '</td></tr>' +
+                '<tr><td>Status</td><td>: ' + esc(d.status) + '</td></tr>' +
+                '<tr><td>Catatan</td><td>: ' + esc(d.notes || '-') + '</td></tr>' +
+                '</table>' +
+                '<table class="table table-sm table-bordered"><thead class="thead-light"><tr>' +
+                '<th>Transaksi</th><th>Kode</th><th>Nama</th><th class="text-right">Dikirim</th>' +
+                '<th class="text-right">Diterima</th><th>Alasan</th></tr></thead><tbody>';
+
+            d.details.forEach(function (row) {
+                html += '<tr>' +
+                    '<td>' + esc(row.transaction_code || '-') + '</td>' +
+                    '<td>' + esc(row.product_code || '-') + '</td>' +
+                    '<td>' + esc(row.product_name || '-') + '</td>' +
+                    '<td class="text-right">' + trimQty(row.qty) + '</td>' +
+                    // NULL berarti belum diperiksa — berbeda dari 0, yang berarti
+                    // diperiksa dan tidak ada yang diterima.
+                    '<td class="text-right">' + (row.qty_received === null ? '-' : trimQty(row.qty_received)) + '</td>' +
+                    '<td>' + esc(row.reason || '-') + '</td>' +
+                    '</tr>';
+            });
+
+            $('#viewReturBody').html(html + '</tbody></table>');
+            $('#viewReturModal').modal('show');
+        });
+    };
+
+    window.deleteRetur = function (id, code) {
+        if (confirm('Batalkan retur ' + code + '? Stok pengirim akan dikembalikan.')) {
+            window.location.href = '<?= base_url('retur/delete') ?>/' + id;
+        }
+    };
+})();
 </script>
 <?= $this->endSection() ?>
