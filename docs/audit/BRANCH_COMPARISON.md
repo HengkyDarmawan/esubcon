@@ -1049,7 +1049,7 @@ Panelnya diuji dengan **dirender sungguhan** beserta datanya, dan rutenya diuji 
 (`HTTP 302` ke login, bukan `500`). Tetapi saya **belum menelusurinya lewat sesi login sungguhan** —
 tampilan visualnya (lebar tabel, perilaku responsif) belum saya lihat langsung.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 9
 
 ```
 php spark routes                   → 292 rute
@@ -1057,7 +1057,7 @@ vendor/bin/phpunit --no-coverage   → OK (124 tests, 277 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 9 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1076,6 +1076,135 @@ php spark inventory:reconcile      → tidak ada selisih
 |---|---|---|---|
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
 | 10 | QC configurable per subcon | §45–§50 | jalur B masih dua stage hardcoded |
+| 11 | `document_references` | §64, §65 | referensi dokumen jamak & layar telusur |
+| 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
+| 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
+
+### Port 10 — QC Configurable & Aritmetika Tahapan (§45–§48, §102) · selesai sebagian
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-190000_CreateQualityWorkflows.php` | baru |
+| `app/Services/QualityControlService.php` | baru |
+| `app/Controllers/Checkup.php` | + `rejectImpossibleStage()`, 3 penjaga tahap |
+| `app/Support/ServiceFactory.php` | + `qualityControlService()` |
+| `tests/database/QualityControlServiceTest.php` | baru — 17 test |
+
+#### Jumlah tahap QC dipahat ke dalam kolom
+
+```
+total_ok1  total_ok2  total_ok3
+total_ng1  total_ng2  total_ng3
+confirm1_* confirm2_* confirm3_*
+note1      note2      note3
+employee_id employee_id2 employee_id3
+```
+
+Tepat tiga, tidak lebih dan tidak kurang, untuk **semua** subcon. §45 justru menyatakan sebaliknya:
+tahapan QC berbeda-beda per subcontract — ada yang hanya "Initial Checkup + Final QC", ada yang
+lebih dari tiga. Menambah satu tahap hari ini berarti menambah kolom dan menyunting setiap query
+yang menyebutnya.
+
+`quality_workflows` + `quality_workflow_steps` memindahkan bentuk itu dari **kode** ke **data**.
+Alur tiga tahap yang berlaku hari ini di-seed sebagai data untuk setiap subcon, lengkap dengan
+`legacy_slot` yang memetakannya ke kolom lama — sehingga **tidak ada perilaku yang berubah**. Yang
+berubah hanyalah bahwa bentuk itu kini dapat dibaca, dan kelak dapat diubah tanpa menyentuh skema.
+
+Indeks unik parsial menjaga tepat satu tahap akhir per alur: tanpa itu, "kapan FG boleh masuk
+persediaan" (§51, §102) menjadi pertanyaan tanpa jawaban tunggal.
+
+#### Temuan utama: tidak ada satu pun validasi aritmetika QC
+
+`total_ok1` dan `total_ng1` hanya bervalidasi `required`. Tidak ada yang memastikan
+
+```
+good + ng <= input tahap
+```
+
+maupun bahwa input tahap berikutnya berasal dari good tahap sebelumnya (§48). Barang bisa
+"bertambah" di dalam pemeriksaan tanpa ada yang menahan.
+
+Yang membuatnya serius: sejak port 6, **`total_ok3` langsung menjadi stok FG** (§51). Jadi satu
+salah ketik pada tahap akhir menambah persediaan yang tidak pernah diproduksi — dan sejak itu
+angkanya mengalir ke pengiriman FG dan pemenuhan schedule.
+
+§102 menyebutnya sebagai invarian yang harus dijaga; sekarang dijaga, di ketiga tahap, sebelum apa
+pun tersimpan.
+
+Contoh §48 dijadikan test langsung:
+
+```
+Produksi 100 -> Tahap 1: good 98, ng 2
+             -> Tahap 2: input 98, good 95, ng 3
+             -> Tahap 3: input 95, good 90, ng 5
+```
+
+dan kebalikannya ditolak: `good 96` pada tahap yang hanya menerima 95.
+
+Satu keputusan yang disengaja: jumlah yang **kurang** dari input tetap sah. Sisa yang belum
+diperiksa memang mungkin ada, dan menolaknya akan memaksa operator mengarang angka. Sisa itu
+ditampilkan sebagai `unaccounted` pada rekap tahap, bukan disembunyikan.
+
+**Ketiga checkup yang ada lolos aturan baru** — tidak ada riwayat yang menjadi tidak dapat
+disunting.
+
+#### §50: NG akhirnya punya jumlah
+
+`ng_checkups` mencatat alasan NG tetapi **tidak punya kolom jumlah sama sekali**, dan juga tidak
+tahu NG-nya terjadi di tahap mana. §50 meminta satu tahap dapat mencatat beberapa alasan NG
+**beserta jumlahnya**; §93 ingin menganalisis NG per tahap, per mesin, per karyawan.
+
+Ditambahkan `qty`, `workflow_step_id`, dan `ng_reason_id`. Tabel `ng_reasons` yang baru menampung
+alasan yang dinamis dan dapat dilingkup per subcon (§50); isinya disalin dari `master_checkups`,
+yang dibiarkan utuh supaya layar dan riwayat yang membacanya tidak rusak (§146).
+
+#### Yang BELUM dikerjakan
+
+- **Penyimpanan per tahap belum dipindahkan.** Nilai tahap masih dibaca dan ditulis lewat kolom
+  lama (`legacy_slot`). Artinya subcon yang alurnya lebih dari tiga tahap, atau yang tahapnya tidak
+  punya `legacy_slot`, belum punya tempat menyimpan angkanya — service mencatat peringatan ketika
+  itu terjadi, alih-alih diam. Tabel `checkup_stages` adalah langkah berikutnya, dan itu memerlukan
+  migrasi data riwayat QC yang ada (§142: jangan merusak riwayat).
+- **§49 revisi QC belum ada.** Koreksi masih menimpa nilai lama. Versinya perlu tabel tersendiri.
+- **Layar QC belum mengikuti alur.** `Checkup` masih merender tiga tahap secara tetap; yang sudah
+  berubah adalah validasinya, bukan tampilannya.
+- **Penugasan tahap ke role/user** (§45 "allowed role/user/employee mapping") belum dibuat. Role
+  `admin_checkup2`/`admin_checkup3` masih menjadi penentu, dan itu masih menyandera §45 pada tiga
+  tahap.
+
+Bagian yang belum ini disengaja: memindahkan penyimpanan tahap tanpa memindahkan riwayatnya akan
+memutus data QC yang sudah ada, dan §99 melarang pendekatan seperti itu.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (141 tests, 306 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§24 On Hand/Reserved/Available/Incoming | **beres** |
+| §25/§112/§116 angkanya terlihat operator | **beres** |
+| **§48/§102 aritmetika QC** | **beres** |
+| **§45 alur QC per subcon** | **sebagian** — bentuknya sudah jadi data, penyimpanannya belum |
+| **§50 jumlah & tahap pada NG** | **sebagian** — kolomnya ada, layarnya belum |
+| §49 revisi QC | masih terbuka |
+| §13 float pada jalur konversi lama | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan 3 checkup yang ada tanpa merusaknya |
 | 11 | `document_references` | §64, §65 | referensi dokumen jamak & layar telusur |
 | 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
 | 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |

@@ -149,6 +149,22 @@ class Checkup extends BaseController
             'lot_compound' => $lot_compound,
         ];
         
+        // §48, §102: aritmetika tahap diperiksa SEBELUM apa pun tersimpan.
+        // Sebelum ini tidak ada satu pun pemeriksaan — good + ng boleh melebihi
+        // jumlah produksi, dan angkanya mengalir sampai ke stok FG.
+        try {
+            $qc = ServiceFactory::qualityControlService();
+            $qc->assertStageIsPossible(
+                checkup: ['total_production' => $this->request->getPost('total_production')],
+                subconId: $subconId !== null ? (int) $subconId : null,
+                sequence: 1,
+                good: $this->request->getPost('total_ok1') ?? 0,
+                ng: $this->request->getPost('total_ng1') ?? 0,
+            );
+        } catch (BusinessRuleException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
         $insertId = $this->checkupModel->insert($data);
 
         if ($insertId) {
@@ -207,6 +223,35 @@ class Checkup extends BaseController
         }
     }
     
+    /**
+     * Tolak tahap QC yang aritmetikanya mustahil (§48, §102).
+     *
+     * Mengembalikan response penolakan bila tidak sah, atau `null` bila boleh
+     * lanjut — sehingga pemanggilnya tetap terbaca sebagai satu penjaga.
+     */
+    private function rejectImpossibleStage(
+        object $checkup,
+        ?object $transaction,
+        int $sequence,
+        mixed $good,
+        mixed $ng,
+    ): ?\CodeIgniter\HTTP\RedirectResponse {
+        try {
+            ServiceFactory::qualityControlService()->assertStageIsPossible(
+                checkup: (array) $checkup,
+                subconId: $transaction?->subcon_id !== null ? (int) $transaction->subcon_id : null,
+                sequence: $sequence,
+                good: $good ?? 0,
+                ng: $ng ?? 0,
+            );
+        } catch (BusinessRuleException $e) {
+            // §107: sampaikan kegagalan bisnisnya, bukan galat teknisnya.
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return null;
+    }
+
     public function update($id)
     {   
         $data = [];
@@ -230,6 +275,14 @@ class Checkup extends BaseController
             if ($total_ok2 == null && $total_ng2 == null && $employee_id == null ) {
                 return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
             }
+
+            // §48: input tahap ini berasal dari good tahap sebelumnya, bukan
+            // dari angka yang diketik ulang — kalau tidak, rantainya dapat
+            // diputus tanpa ketahuan.
+            if ($denied = $this->rejectImpossibleStage($data_get, $data_transaction, 2, $total_ok2, $total_ng2)) {
+                return $denied;
+            }
+
             $data = array_merge($data, [
                 'total_ok2'    => $total_ok2,
                 'total_ng2'    => $total_ng2,
@@ -247,6 +300,14 @@ class Checkup extends BaseController
             if ($total_ok3 == null && $total_ng3 == null && $employee_id == null ) {
                 return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
             }
+
+            // §102: angka tahap ini LANGSUNG menjadi stok FG, jadi justru di
+            // sinilah pemeriksaannya paling menentukan — satu salah ketik
+            // menambah persediaan yang tidak pernah diproduksi.
+            if ($denied = $this->rejectImpossibleStage($data_get, $data_transaction, 3, $total_ok3, $total_ng3)) {
+                return $denied;
+            }
+
             $data = array_merge($data, [
                 'total_ok3'    => $total_ok3,
                 'total_ng3'    => $total_ng3,

@@ -60,6 +60,7 @@ use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
 use App\Services\InventoryAvailabilityService;
+use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
 use App\Services\PricingService;
@@ -400,6 +401,17 @@ final class ServiceFactory
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
             self::logger(),
         ));
+    }
+
+    /**
+     * Alur QC per subcon dan aritmetika tahapannya (§45, §48, §102).
+     */
+    public static function qualityControlService(): QualityControlService
+    {
+        return self::memo(
+            QualityControlService::class,
+            fn (): QualityControlService => new QualityControlService(self::logger()),
+        );
     }
 
     /**
