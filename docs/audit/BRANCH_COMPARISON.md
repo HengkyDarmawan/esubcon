@@ -1175,7 +1175,7 @@ yang dibiarkan utuh supaya layar dan riwayat yang membacanya tidak rusak (§146)
 Bagian yang belum ini disengaja: memindahkan penyimpanan tahap tanpa memindahkan riwayatnya akan
 memutus data QC yang sudah ada, dan §99 melarang pendekatan seperti itu.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 10
 
 ```
 php spark routes                   → 292 rute
@@ -1183,7 +1183,7 @@ vendor/bin/phpunit --no-coverage   → OK (141 tests, 306 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 10 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -1208,3 +1208,124 @@ php spark inventory:reconcile      → tidak ada selisih
 | 11 | `document_references` | §64, §65 | referensi dokumen jamak & layar telusur |
 | 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
 | 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
+
+### Port 11 — Rantai Referensi Dokumen (§63–§65, §92, §110) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-200000_CreateDocumentReferences.php` | baru |
+| `app/Enums/DocumentType.php` | baru |
+| `app/Services/DocumentReferenceService.php` | baru |
+| `app/Commands/DocumentTrace.php` | baru — `spark document:trace <type> <id>` |
+| `app/Views/transactions/_document_references.php` | baru — panel §92 |
+| `app/Services/AbstractTransactionService.php` | relasi dicatat saat PO material & surat jalan terbit |
+| `app/Controllers/Checkup.php`, `DeliveryProduct.php`, `Transaction.php` | idem, + panel |
+| `tests/database/DocumentReferenceServiceTest.php` | baru — 9 test |
+
+#### §64 bukan kekhawatiran teoretis — datanya sudah membuktikannya
+
+§64 melarang menggantungkan penelusuran pada satu kolom, karena satu dokumen dapat lahir dari
+beberapa dokumen hulu. Pada database kerja, larangan itu sudah dilanggar dengan akibat yang nyata:
+
+```
+DLVMT000004   transaction_id = NULL,  detailnya menunjuk 3 transaksi
+DLVFG00001    transaction_id = NULL,  detailnya menunjuk 4 transaksi
+```
+
+Ketika sumbernya lebih dari satu, kolom tunggal itu **dikosongkan**. Artinya justru pada dokumen
+yang paling perlu ditelusuri — surat jalan gabungan — referensi hulunya hilang sepenuhnya, dan
+layar maupun PDF tidak punya apa pun untuk ditampilkan (§92).
+
+Setelah backfill, `DLVMT000004` kembali menunjukkan ketiga schedule asalnya.
+
+#### Relasi diambil dari baris detail, bukan dari header
+
+Ini keputusan yang menentukan. Header-lah yang kehilangan informasinya; detailnya justru utuh.
+Backfill karena itu membaca `delivery_material_details.transaction_id` dan
+`delivery_product_details.transaction_id`, bukan kolom header — sehingga surat jalan gabungan
+mendapat seluruh hulunya.
+
+Untuk dokumen baru, relasinya dicatat **saat dokumennya terbit**, bukan disimpulkan belakangan dari
+kolom yang bisa saja dikosongkan lagi.
+
+#### Kode dokumen ikut disnapshot
+
+Nomor dokumen disimpan bersama relasinya (§90). Nomor itulah yang dibaca manusia (§110), dan
+menyimpannya membuat riwayat tetap terbaca sekalipun dokumen sumbernya kelak diganti nomornya.
+Saat dibaca, nomor terkini dipakai bila dokumennya masih ada; snapshot menjadi cadangannya.
+
+#### Penelusuran dua arah
+
+Pertanyaan operator bisa berupa *"dokumen ini berasal dari mana?"* maupun *"apa saja yang lahir dari
+dokumen ini?"*, jadi `trace()` menelusuri keduanya.
+
+```
+$ php spark document:trace transaction 2
+
+Schedule  6.002/PPIC/NEXA-001/VI/2026
+
+Berasal dari (hulu)
+  (tidak ada)
+
+Melahirkan (hilir)
+  ├─ Produksi / QC  20260618001
+  ├─ Surat Jalan FG  DLVFG00001
+  ├─ Surat Jalan Material  DLVMT000003
+  ├─ Surat Jalan Material  DLVMT000004
+  └─ PO Material  MO-20260618-0002
+```
+
+Penanda kunjungan bukan kehati-hatian berlebihan: rantai dokumen di sini memang bercabang lalu
+bertemu kembali (beberapa PO menuju satu surat jalan), sehingga tanpa itu satu dokumen akan muncul
+berkali-kali.
+
+#### Panel di layar menampilkan rujukan LANGSUNG saja
+
+§92 menutup pasalnya dengan catatan yang jelas: jangan menjejali dokumen dengan seluruh rantainya;
+rujukan langsung sudah cukup, sementara graf lengkapnya menjadi urusan layar telusur tersendiri.
+Panel di layar Material Order karena itu hanya menampilkan hulu dan hilir langsung, dengan nomor
+dokumen — bukan id internal (§110).
+
+#### Yang belum dikerjakan
+
+- **Nomor belum dapat diklik.** §110 menyebut "clickable where practical"; rutenya perlu dipetakan
+  per jenis dokumen lebih dulu.
+- **Layar telusur penuh (§65)** baru tersedia di CLI.
+- **PDF belum menampilkan rujukannya** (§92). Sumber datanya kini ada; menempelkannya ke tujuh
+  generator PDF adalah pekerjaan tersendiri.
+- **`material_receipts` dan retur** belum ikut dicatat relasinya saat terbit — keduanya menunggu
+  keputusan yang lebih dulu (retur di port 6b, layar penerimaan di port 7).
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (150 tests, 326 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §45 alur QC per subcon | **sebagian** — bentuknya data, penyimpanannya belum |
+| **§63–§65 rantai referensi dokumen** | **beres** |
+| §49 revisi QC | masih terbuka |
+| §66/§69 immutability & audit log | masih terbuka |
+| §13 float pada jalur konversi lama | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| 10b | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
+| 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh sama sekali |
+| 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
+| 14 | Rujukan dokumen pada PDF | §92 | sumber datanya sudah ada |

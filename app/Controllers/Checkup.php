@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Enums\InventoryMovementType;
+use App\Enums\DocumentType;
 use App\Exceptions\BusinessRuleException;
 use App\Support\ServiceFactory;
 use App\Models\CheckupModel;
@@ -168,6 +169,18 @@ class Checkup extends BaseController
         $insertId = $this->checkupModel->insert($data);
 
         if ($insertId) {
+            // §40, §63: produksi dijalankan atas sebuah schedule, dan relasinya
+            // dicatat saat itu juga.
+            if ($transactionId = (int) $this->request->getPost('transaction_id')) {
+                ServiceFactory::documentReferenceService()->link(
+                    sourceType: DocumentType::TRANSACTION,
+                    sourceId: $transactionId,
+                    targetType: DocumentType::CHECKUP,
+                    targetId: (int) $insertId,
+                    actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+                );
+            }
+
             foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
                 if ($master_checkup_id) {
                     $this->ngCheckupModel->insert([

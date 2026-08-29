@@ -256,6 +256,13 @@ class Transaction extends BaseController
             'planning'         => ServiceFactory::inventoryAvailabilityService()->planningForTransaction($id),
             'variances'        => ServiceFactory::materialReceiptService()->deliveryVariances($id),
             'outstanding'      => ServiceFactory::materialReceiptService()->outstandingByOrderLine($id),
+
+            // §63, §92: dokumen menampilkan rujukan langsungnya — hulu maupun
+            // hilir — dengan NOMOR dokumen, bukan id internal (§110).
+            'trace'            => ServiceFactory::documentReferenceService()->trace(
+                \App\Enums\DocumentType::TRANSACTION,
+                $id,
+            ),
         ]);
     }
 

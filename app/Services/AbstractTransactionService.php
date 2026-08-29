@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\DTO\ExcelImportPayload;
 use App\Enums\CancelFlag;
+use App\Enums\DocumentType;
 use App\Enums\ImportMode;
 use App\Enums\LogAction;
 use App\Enums\TransactionStatus;
@@ -232,6 +233,14 @@ abstract class AbstractTransactionService extends BaseService
                         if (!$deliveryId) {
                             log_message('error', 'Delivery material insert failed for transaction ' . $transactionId . ': ' . json_encode($deliveryMaterialModel->errors()));
                         } else {
+                            \App\Support\ServiceFactory::documentReferenceService()->link(
+                                sourceType: DocumentType::TRANSACTION,
+                                sourceId: $transactionId,
+                                targetType: DocumentType::DELIVERY_MATERIAL,
+                                targetId: (int) $deliveryId,
+                                actorId: $actorId,
+                            );
+
                             foreach ($materialOrders as $order) {
                                 if (db_bool($order['is_manual'] ?? null) || db_bool($order['is_others_material'] ?? null)) {
                                     continue;
@@ -294,6 +303,14 @@ abstract class AbstractTransactionService extends BaseService
                     if (!$deliveryId) {
                         log_message('error', 'Delivery material insert failed for transaction ' . $transactionId . ': ' . json_encode($deliveryMaterialModel->errors()));
                     } else {
+                        \App\Support\ServiceFactory::documentReferenceService()->link(
+                            sourceType: DocumentType::TRANSACTION,
+                            sourceId: $transactionId,
+                            targetType: DocumentType::DELIVERY_MATERIAL,
+                            targetId: (int) $deliveryId,
+                            actorId: $actorId,
+                        );
+
                         foreach ($materialOrders as $order) {
                             // Skip baris Others Material (manual) — material_id NULL dan tidak ikut stok.
                             if (db_bool($order['is_manual'] ?? null) || db_bool($order['is_others_material'] ?? null)) {
@@ -640,6 +657,17 @@ abstract class AbstractTransactionService extends BaseService
                     purchaseOrderId: $transactionId,
                     createdBy: $actorId,
                     orderDate: date('Y-m-d'),
+                );
+
+                // §63, §64: relasi dicatat saat dokumennya terbit, bukan
+                // disimpulkan belakangan dari kolom yang bisa saja dikosongkan
+                // ketika sumbernya lebih dari satu.
+                \App\Support\ServiceFactory::documentReferenceService()->link(
+                    sourceType: DocumentType::TRANSACTION,
+                    sourceId: $transactionId,
+                    targetType: DocumentType::MATERIAL_ORDER,
+                    targetId: $this->currentMaterialOrderId,
+                    actorId: $actorId,
                 );
             }
             $materialOrderId = $this->currentMaterialOrderId;

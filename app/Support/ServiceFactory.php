@@ -60,6 +60,7 @@ use App\Services\CompanyScopeService;
 use App\Services\DeliveryMaterialSjPdfService;
 use App\Services\DocumentCodeService;
 use App\Services\InventoryAvailabilityService;
+use App\Services\DocumentReferenceService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
@@ -401,6 +402,17 @@ final class ServiceFactory
         return self::memo(CompanyScopeService::class, fn (): CompanyScopeService => new CompanyScopeService(
             self::logger(),
         ));
+    }
+
+    /**
+     * Penelusuran dokumen ke hulu dan hilir (§63–§65).
+     */
+    public static function documentReferenceService(): DocumentReferenceService
+    {
+        return self::memo(
+            DocumentReferenceService::class,
+            fn (): DocumentReferenceService => new DocumentReferenceService(self::logger()),
+        );
     }
 
     /**

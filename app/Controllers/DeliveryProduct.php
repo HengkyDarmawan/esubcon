@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Enums\InventoryMovementType;
+use App\Enums\DocumentType;
 use App\Support\ServiceFactory;
 use App\Models\DeliveryProductModel;
 use App\Models\DeliveryProductDetailModel;
@@ -243,6 +244,19 @@ class DeliveryProduct extends BaseController
 
                 $deductMap[$mainProductId][$penjahitSubconId] =
                     ($deductMap[$mainProductId][$penjahitSubconId] ?? 0) + $qtyBase;
+
+                // §54, §64: satu kiriman FG boleh menggabung beberapa schedule,
+                // jadi relasinya dicatat PER BARIS — bukan dari kolom header,
+                // yang justru dikosongkan ketika sumbernya lebih dari satu.
+                if ($detailTxId > 0) {
+                    ServiceFactory::documentReferenceService()->link(
+                        sourceType: DocumentType::TRANSACTION,
+                        sourceId: (int) $detailTxId,
+                        targetType: DocumentType::DELIVERY_PRODUCT,
+                        targetId: (int) $deliveryId,
+                        actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+                    );
+                }
 
                 $this->deliveryProductDetailModel->insert([
                     'delivery_product_id' => $deliveryId,
