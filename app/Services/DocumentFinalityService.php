@@ -45,7 +45,10 @@ final class DocumentFinalityService
         'delivery_product'  => ['column' => 'status', 'final' => ['confirm']],
         // Status 3 = QC final selesai, dan FG-nya sudah masuk persediaan (§51).
         'checkup'           => ['column' => 'status', 'final' => ['3']],
-        'retur'             => ['column' => 'status', 'final' => ['confirmed']],
+        // Retur memakai kosakata yang sama dengan pengiriman: draft lalu
+        // confirm. Dua nama untuk satu keadaan membuat sebagian kode memeriksa
+        // yang satu dan sebagian yang lain — dan dokumen final lolos disunting.
+        'retur'             => ['column' => 'status', 'final' => ['confirm']],
     ];
 
     private readonly BaseConnection $db;

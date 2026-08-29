@@ -73,6 +73,9 @@ use App\Services\FgReceiptService;
 use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
 use App\Services\PricingService;
+use App\Services\ReturService;
+use App\Services\ReturSjPdfService;
+use App\Services\ReturGrPdfService;
 use App\Services\DeliveryProductPoGrPdfService;
 use App\Services\DeliveryProductSjPdfService;
 use App\Services\PoFgPdfService;
@@ -221,6 +224,28 @@ final class ServiceFactory
         return self::memo(DeliveryProductSjPdfService::class, fn (): DeliveryProductSjPdfService => new DeliveryProductSjPdfService(
             new \App\Models\DeliveryProductModel(),
             new Transactions(),
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    /**
+     * Surat jalan retur (§37, §67).
+     */
+    public static function returSjPdfService(): ReturSjPdfService
+    {
+        return self::memo(ReturSjPdfService::class, fn (): ReturSjPdfService => new ReturSjPdfService(
+            new SubconModel(),
+            self::logger(),
+        ));
+    }
+
+    /**
+     * Bukti terima barang retur / GR-PO (§37, §67).
+     */
+    public static function returGrPdfService(): ReturGrPdfService
+    {
+        return self::memo(ReturGrPdfService::class, fn (): ReturGrPdfService => new ReturGrPdfService(
             new SubconModel(),
             self::logger(),
         ));
@@ -505,6 +530,17 @@ final class ServiceFactory
         return self::memo(
             FgReceiptService::class,
             fn (): FgReceiptService => new FgReceiptService(self::logger()),
+        );
+    }
+
+    /**
+     * Retur dua arah, lintas transaksi (§34, §35, §37, §58, §64).
+     */
+    public static function returService(): ReturService
+    {
+        return self::memo(
+            ReturService::class,
+            fn (): ReturService => new ReturService(self::logger()),
         );
     }
 

@@ -681,15 +681,18 @@ $routes->group('retur', [
     'filter' => 'auth'
 ], function($routes) {
     $routes->post('', 'Retur::create', ['as' => 'retur.create', 'filter' => 'permission:retur.create']);
+    $routes->post('from-rejections', 'Retur::createFromRejections', ['as' => 'retur.from-rejections', 'filter' => 'permission:retur.create']);
     $routes->post('update/(:num)', 'Retur::update/$1', ['as' => 'retur.update', 'filter' => 'permission:retur.edit']);
     $routes->get('delete/(:num)', 'Retur::delete/$1', ['as' => 'retur.delete', 'filter' => 'permission:retur.delete']);
-    $routes->get('confirm/(:num)', 'Retur::confirm/$1', ['as' => 'retur.confirm', 'filter' => 'permission:retur.process']);
-    $routes->get('approve/(:num)', 'Retur::approve/$1', ['as' => 'retur.approve', 'filter' => 'permission:retur.approve']);
-    
+
+    // Konfirmasi menerima qty diterima per baris (§37), jadi ia POST — GET
+    // tidak dapat membawa isian, dan penerimaan yang mengubah stok memang bukan
+    // permintaan yang aman diulang oleh peramban.
+    $routes->post('confirm/(:num)', 'Retur::confirm/$1', ['as' => 'retur.confirm', 'filter' => 'permission:retur.process']);
+
     // API
-    $routes->get('getTransactionMaterials', 'Retur::getTransactionMaterials');
-    $routes->get('getDeliveryProducts', 'Retur::getDeliveryProducts');
-    $routes->get('getDeliveryMaterials', 'Retur::getDeliveryMaterials');
+    $routes->get('getQuarantined', 'Retur::getQuarantined');
+    $routes->get('getSubconStock', 'Retur::getSubconStock');
     $routes->get('getReturDetails', 'Retur::getReturDetails');
 });
 

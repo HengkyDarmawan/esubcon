@@ -251,16 +251,13 @@ final class DocumentCodeServiceTest extends CIUnitTestCase
      */
     private function returPayload(): array
     {
-        $db = db_connect();
-
-        $transaction = $db->table('transactions')->select('id')->limit(1)->get()->getFirstRow('array');
-        $this->assertNotNull($transaction, 'Fixture seeder harus menyediakan minimal satu transaksi.');
-
+        // Retur tidak lagi menyimpan transaksi asal di header: satu retur dapat
+        // memuat barang dari beberapa transaksi, jadi asalnya ada pada baris
+        // (§64). Yang tersisa di header adalah arah dan kedua pihaknya.
         return [
-            'transaction_id' => (int) $transaction['id'],
-            'date'           => date('Y-m-d'),
-            'retur_type'     => 'transaction',
-            'status'         => 'pending',
+            'date'      => date('Y-m-d'),
+            'direction' => \App\Enums\ReturDirection::MATERIAL_TO_IRC->value,
+            'status'    => 'draft',
         ];
     }
 

@@ -2,89 +2,63 @@
 
 namespace App\Controllers;
 
-use App\Models\UnitModel;
+use App\Enums\ReturDirection;
+use App\Enums\StockCondition;
+use App\Exceptions\BusinessRuleException;
 use App\Models\ReturModel;
 use App\Models\Transactions;
 use App\Models\MainProductModel;
 use App\Models\MainProductDetailModel;
 use App\Models\ReturDetailModel;
-use App\Models\SecondProductModel;
 use App\Controllers\BaseController;
-use App\Models\UnitConversionModel;
-use App\Models\DeliveryProductModel;
+use App\Support\ServiceFactory;
 
+/**
+ * Retur dua arah dan lintas transaksi
+ * (AUDIT_AND_REFACTOR.md §34, §35, §37, §58, §64, §66).
+ *
+ * Seluruh akibat pada stok ada di `ReturService`; controller ini hanya
+ * menerjemahkan permintaan HTTP. Alur lamanya mengubah stok langsung dari model,
+ * dengan `update()` bertabel salah dan `insert()` berkolom yang tidak ada.
+ *
+ * @see \App\Services\ReturService
+ */
 class Retur extends BaseController
 {
     protected $returModel;
     protected $returDetailModel;
     protected $transactionModel;
-    protected $deliveryProductModel;
-    protected $secondProductModel;
     protected $mainProductModel;
     protected $mainProductDetailModel;
-    protected $unitConversionModel;
-    protected $unitModel;
 
     public function __construct()
     {
         $this->returModel = new ReturModel();
         $this->returDetailModel = new ReturDetailModel();
         $this->transactionModel = new Transactions();
-        $this->deliveryProductModel = new DeliveryProductModel();
-        $this->secondProductModel = new SecondProductModel();
         $this->mainProductModel = new MainProductModel();
         $this->mainProductDetailModel = new MainProductDetailModel();
-        $this->unitConversionModel = new UnitConversionModel();
-        $this->unitModel = new UnitModel();
     }
 
-    
-
-    private function convertToBaseUnit($fromUnitId, $toUnitId, $quantity)
-    {
-        if ($fromUnitId == $toUnitId) {
-            return $quantity;
-        }
-
-        $conversion = $this->unitConversionModel
-            ->where('unit_id', $toUnitId)
-            ->where('unit_id2', $fromUnitId)
-            ->first();
-
-        if ($conversion) {
-            return $quantity * ($conversion['ratio'] / $conversion['ratio2']);
-        }
-
-        $conversion = $this->unitConversionModel
-            ->where('unit_id', $fromUnitId)
-            ->where('unit_id2', $toUnitId)
-            ->first();
-
-        if ($conversion) {
-            return $quantity * ($conversion['ratio2'] / $conversion['ratio']);
-        }
-
-        throw new \Exception("No conversion found between unit $fromUnitId and unit $toUnitId");
-    }
-
-
+    /**
+     * Terbitkan retur beserta surat jalannya.
+     *
+     * Barisnya dikirim sebagai JSON, masing-masing menyebut transaksi asalnya
+     * sendiri — itulah yang membuat satu retur dapat memuat barang dari
+     * beberapa transaksi (§64).
+     */
     public function create()
     {
         $validation = \Config\Services::validation();
 
         $rules = [
-            'date' => 'required|valid_date',
-            'retur_type' => 'required|in_list[transaction,delivery]',
-            'notes' => 'permit_empty|max_length[500]',
-            'details' => 'required'
+            'date'           => 'required|valid_date',
+            'direction'      => 'required|in_list[MATERIAL_TO_IRC,FG_TO_SUBCON]',
+            'from_subcon_id' => 'required|integer',
+            'to_subcon_id'   => 'required|integer',
+            'notes'          => 'permit_empty|max_length[500]',
+            'details'        => 'required',
         ];
-
-        $returType = $this->request->getPost('retur_type');
-        if ($returType === 'transaction') {
-            $rules['transaction_id'] = 'required|integer';
-        } else {
-            $rules['delivery_product_id'] = 'required|integer';
-        }
 
         if (!$this->validate($rules)) {
             return redirect()->back()
@@ -93,91 +67,66 @@ class Retur extends BaseController
                 ->with('error', 'Validation failed');
         }
 
-        $db = \Config\Database::connect();
-        $db->transStart();
+        $details = json_decode((string) $this->request->getPost('details'), true);
 
-        try {
-            $returData = [
-                'date' => $this->request->getPost('date'),
-                'retur_type' => $returType,
-                'notes' => $this->request->getPost('notes'),
-                'status' => 'pending',
-                'created_by' => session()->get('user_id')
-            ];
-
-            if ($returType === 'transaction') {
-                $returData['transaction_id'] = $this->request->getPost('transaction_id');
-            } else {
-                $returData['delivery_product_id'] = $this->request->getPost('delivery_product_id');
-            }
-
-            $returId = $this->returModel->insert($returData);
-
-            if (!$returId) {
-                throw new \Exception('Failed to create retur');
-            }
-
-            $details = json_decode($this->request->getPost('details'), true);
-
-            if (empty($details)) {
-                throw new \Exception('Details cannot be empty');
-            }
-
-            // dd($details);
-
-            foreach ($details as $detail) {
-                if ($detail['qty'] <= 0) {
-                    continue;
-                }
-
-                $detailData = [
-                    'retur_id' => $returId,
-                    'qty' => $detail['qty'],
-                    'reason' => $detail['reason'] ?? null
-                ];
-
-                if ($returType === 'transaction') {
-                    $detailData['material_id'] = $detail['material_id'];
-                } else {
-                    $delivery = $this->deliveryProductModel->find($this->request->getPost('delivery_product_id'));
-                    $subconId = $this->transactionModel->find($delivery['transaction_id'])['subcon_id'];
-                    $secondProduct = $this->secondProductModel->where('id', $detail['product_id'])->where('subcon_id', $subconId)->first();
-                    $originalProduct = $this->mainProductModel
-                    ->select("
-                        main_products.*,
-                        main_product_details.main_product_id,
-                        main_product_details.subcon_id,
-                        main_product_details.quantity,
-                    ")
-                    ->join('main_product_details', 'main_products.id = main_product_details.main_product_id','left')
-                    ->where('code', $secondProduct['code'])
-                    ->where('subcon_id', $subconId)
-                    ->first();
-                    $detailData['product_id'] = $originalProduct['id'];
-                    $detailData['qty'] = $this->convertToBaseUnit($secondProduct['unit_id'], $originalProduct['unit_id'], $detail['qty']);
-                    $detailData['unit_id'] = $secondProduct['unit_id'];
-                }
-
-                $status = $this->returDetailModel->insert($detailData);
-
-            }
-
-            $db->transComplete();
-
-            if ($db->transStatus() === false) {
-                return redirect()->back()
-                    ->with('error', 'Failed to create retur');
-            }
-
-            return redirect()->to(route_to('dashboard.retur'))
-                ->with('success', 'Retur created successfully');
-
-        } catch (\Exception $e) {
-            $db->transRollback();
-            log_message('error', $e);
+        if (empty($details) || !is_array($details)) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
+                ->with('error', 'Detail retur tidak boleh kosong');
+        }
+
+        try {
+            $returId = ServiceFactory::returService()->create(
+                direction: ReturDirection::from((string) $this->request->getPost('direction')),
+                fromSubconId: (int) $this->request->getPost('from_subcon_id'),
+                toSubconId: (int) $this->request->getPost('to_subcon_id'),
+                lines: $this->parseLines($details),
+                date: (string) $this->request->getPost('date'),
+                notes: $this->request->getPost('notes'),
+                actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            );
+
+            $this->writeSuratJalan($returId);
+
+            return redirect()->to(route_to('dashboard.retur'))
+                ->with('success', 'Retur berhasil dibuat');
+        } catch (BusinessRuleException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            log_message('error', '[Retur::create] ' . $e->getMessage());
+
+            return redirect()->back()->withInput()->with('error', 'Error: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Terbitkan retur FG dari keputusan atas barang karantina (§58).
+     *
+     * Barangnya sudah berada di karantina IRC sejak penerimaan; retur inilah
+     * yang benar-benar memindahkannya kembali ke subcon.
+     */
+    public function createFromRejections()
+    {
+        $ids = $this->request->getPost('rejection_ids');
+        $ids = is_array($ids) ? array_map('intval', $ids) : [];
+
+        try {
+            $returId = ServiceFactory::returService()->createFromRejections(
+                rejectionIds: $ids,
+                notes: $this->request->getPost('notes'),
+                actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            );
+
+            $this->writeSuratJalan($returId);
+
+            return redirect()->to(route_to('dashboard.retur'))
+                ->with('success', 'Retur barang jadi berhasil dibuat dari barang karantina');
+        } catch (BusinessRuleException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            log_message('error', '[Retur::createFromRejections] ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
         }
     }
 
@@ -186,21 +135,25 @@ class Retur extends BaseController
         $retur = $this->returModel->find($id);
 
         if (!$retur) {
-            return redirect()->back()
-                ->with('error', 'Retur not found');
+            return redirect()->back()->with('error', 'Retur tidak ditemukan');
         }
 
-        if ($retur['status'] === 'approved') {
-            return redirect()->back()
-                ->with('error', 'Cannot update approved retur');
+        try {
+            // §66: dokumen yang sudah dikonfirmasi tidak disunting; koreksinya
+            // lewat retur baru, agar kejadian aslinya tetap terbaca.
+            ServiceFactory::documentFinalityService()->assertEditable(
+                \App\Enums\DocumentType::RETUR,
+                (int) $id,
+            );
+        } catch (BusinessRuleException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
 
         $validation = \Config\Services::validation();
 
         $rules = [
-            'date' => 'required|valid_date',
+            'date'  => 'required|valid_date',
             'notes' => 'permit_empty|max_length[500]',
-            'details' => 'required'
         ];
 
         if (!$this->validate($rules)) {
@@ -210,66 +163,16 @@ class Retur extends BaseController
                 ->with('error', 'Validation failed');
         }
 
-        $db = \Config\Database::connect();
-        $db->transStart();
+        // Hanya keterangan dokumennya yang dapat berubah. Barisnya sudah
+        // menggerakkan stok saat retur terbit, jadi menyuntingnya di sini akan
+        // membuat ledger dan dokumen berbeda cerita.
+        $this->returModel->update($id, [
+            'date'  => $this->request->getPost('date'),
+            'notes' => $this->request->getPost('notes'),
+        ]);
 
-        try {
-            $returData = [
-                'date' => $this->request->getPost('date'),
-                'notes' => $this->request->getPost('notes')
-            ];
-
-            $this->returModel->update($id, $returData);
-
-            $this->returDetailModel->deleteByReturId($id);
-
-            $details = json_decode($this->request->getPost('details'), true);
-
-            if (empty($details)) {
-                throw new \Exception('Details cannot be empty');
-            }
-
-            foreach ($details as $detail) {
-                if ($detail['qty'] <= 0) {
-                    continue;
-                }
-
-                $detailData = [
-                    'retur_id' => $id,
-                    'qty' => $detail['qty'],
-                    'reason' => $detail['reason'] ?? null
-                ];
-
-                if ($retur['retur_type'] === 'transaction') {
-                    $detailData['material_id'] = $detail['material_id'];
-                } else {
-                    // $delivery = $this->deliveryProductModel->find($detail['delivery_product_id']);
-                    // $subconId = $this->transactionModel->find($delivery['transaction_id'])['subcon_id'];
-                    // $secondProduct = $this->secondProductModel->where('id', $detail['product_id'])->where('subcon_id', $subconId)->first();
-                    // $originalProduct = $this->productModel->where('code', $secondProduct['code'])->where('subcon_id', $subconId)->where('is_active', true)->first();
-                    $detailData['product_id'] = $detail['product_id'];
-                    // $detailData['qty'] = $this->convertToBaseUnit($secondProduct['unit_id'], $originalProduct['unit_id'], $detail['qty']);
-                }
-
-                $this->returDetailModel->insert($detailData);
-            }
-
-            $db->transComplete();
-
-            if ($db->transStatus() === false) {
-                return redirect()->back()
-                    ->with('error', 'Failed to update retur');
-            }
-
-            return redirect()->to(route_to('dashboard.retur'))
-                ->with('success', 'Retur updated successfully');
-
-        } catch (\Exception $e) {
-            $db->transRollback();
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
-        }
+        return redirect()->to(route_to('dashboard.retur'))
+            ->with('success', 'Retur berhasil diperbarui');
     }
 
     public function delete($id)
@@ -277,149 +180,131 @@ class Retur extends BaseController
         $retur = $this->returModel->find($id);
 
         if (!$retur) {
-            return redirect()->back()
-                ->with('error', 'Retur not found');
+            return redirect()->back()->with('error', 'Retur tidak ditemukan');
         }
 
-        if ($retur['status'] === 'approved') {
-            return redirect()->back()
-                ->with('error', 'Cannot delete approved retur');
+        try {
+            ServiceFactory::documentFinalityService()->assertDeletable(
+                \App\Enums\DocumentType::RETUR,
+                (int) $id,
+            );
+        } catch (BusinessRuleException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
 
         $db = \Config\Database::connect();
         $db->transStart();
 
         try {
-            $this->returDetailModel->deleteByReturId($id);
-            $this->returModel->delete($id);
+            // Retur draft sudah mengurangi stok pengirim, jadi menghapusnya
+            // harus mengembalikannya — kalau tidak, barangnya hilang justru
+            // karena dokumennya dibatalkan.
+            ServiceFactory::returService()->cancel(
+                (int) $id,
+                (int) (session()->get('user_id') ?? 0) ?: null,
+            );
 
             $db->transComplete();
 
             if ($db->transStatus() === false) {
-                return redirect()->back()
-                    ->with('error', 'Failed to delete retur');
+                return redirect()->back()->with('error', 'Gagal menghapus retur');
             }
 
             return redirect()->to(route_to('dashboard.retur'))
-                ->with('success', 'Retur deleted successfully');
-
-        } catch (\Exception $e) {
+                ->with('success', 'Retur dibatalkan dan stoknya dikembalikan');
+        } catch (\Throwable $e) {
             $db->transRollback();
-            return redirect()->back()
-                ->with('error', 'Error: ' . $e->getMessage());
+            log_message('error', '[Retur::delete] ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
         }
     }
 
+    /**
+     * Bukti terima (GR): stok penerima bertambah sebesar yang DITERIMA (§37).
+     */
     public function confirm($id)
     {
-        $result = $this->returModel->confirmRetur($id);
+        $receivedInput = $this->request->getPost('qty_received');
+        $received      = [];
 
-        if ($result['success']) {
+        if (is_array($receivedInput)) {
+            foreach ($receivedInput as $detailId => $qty) {
+                if ($qty !== '' && $qty !== null) {
+                    $received[(int) $detailId] = $qty;
+                }
+            }
+        }
+
+        try {
+            ServiceFactory::returService()->confirm(
+                returId: (int) $id,
+                received: $received,
+                actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            );
+
+            $this->writeGoodsReceipt((int) $id);
+
             return redirect()->to(route_to('dashboard.retur'))
-                ->with('success', $result['message']);
-        } else {
-            return redirect()->back()
-                ->with('error', $result['message']);
+                ->with('success', 'Retur berhasil dikonfirmasi');
+        } catch (BusinessRuleException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            log_message('error', '[Retur::confirm] ' . $e->getMessage());
+
+            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
         }
     }
-    
-    public function approve($id)
-    {
-        $result = $this->returModel->approveRetur($id);
 
-        if ($result['success']) {
-            return redirect()->to(route_to('dashboard.retur'))
-                ->with('success', $result['message']);
-        } else {
-            return redirect()->back()
-                ->with('error', $result['message']);
-        }
-    }
-
-    public function getTransactionMaterials()
+    /**
+     * Barang jadi yang menunggu keputusan karantina, sebagai calon baris retur.
+     */
+    public function getQuarantined()
     {
         $transactionId = $this->request->getGet('transaction_id');
 
-        if (!$transactionId) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Transaction ID is required'
-            ]);
-        }
-
-        try {
-            $transaction = $this->transactionModel->getWithDetails($transactionId);
-
-            if (!$transaction) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Transaction not found'
-                ]);
-            }
-
-            $materials = [];
-            foreach ($transaction['details'] as $detail) {
-                if (isset($detail['boms']) && is_array($detail['boms'])) {
-                    foreach ($detail['boms'] as $bom) {
-                        $materials[] = [
-                            'material_id' => $bom['material_id'],
-                            'material_code' => $bom['product_code'] . ' - ' . $bom['material_code'],
-                            'material_name' => $bom['material_name'],
-                            'unit_name' => $bom['unit_name'],
-                            'quantity' => $bom['materials_quantity']
-                        ];
-                    }
-                }
-            }
-
-            return $this->response->setJSON([
-                'success' => true,
-                'data' => [
-                    'transaction' => $transaction,
-                    'materials' => $materials
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ]);
-        }
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => ServiceFactory::fgReceiptService()->quarantined(
+                $transactionId === null ? null : (int) $transactionId,
+            ),
+        ]);
     }
 
-    public function getDeliveryProducts()
+    /**
+     * Stok satu subcon yang dapat diretur, per kondisi.
+     *
+     * Yang ditawarkan adalah SALDO NYATA per kondisi, bukan angka pesanan:
+     * meretur lebih banyak daripada yang benar-benar ada akan ditolak
+     * `InventoryService`, dan lebih baik hal itu terlihat sebelum disimpan.
+     */
+    public function getSubconStock()
     {
-        $deliveryId = $this->request->getGet('delivery_id');
+        $subconId  = (int) $this->request->getGet('subcon_id');
+        $condition = StockCondition::tryFrom((string) $this->request->getGet('condition'))
+            ?? StockCondition::GOOD;
 
-        if (!$deliveryId) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Delivery ID is required'
-            ]);
+        if ($subconId <= 0) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Subcon harus dipilih']);
         }
 
-        try {
-            $delivery = $this->deliveryProductModel->getWithDetails($deliveryId);
+        $column = $condition->column();
 
-            if (!$delivery) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Delivery not found'
-                ]);
-            }
+        $rows = db_connect()->table('main_product_details mpd')
+            ->select("mpd.main_product_id, mp.code, mp.name, mp.unit_id, u.name AS unit_name,
+                      mpd.{$column} AS qty")
+            ->join('main_products mp', 'mp.id = mpd.main_product_id')
+            ->join('units u', 'u.id = mp.unit_id', 'left')
+            ->where('mpd.subcon_id', $subconId)
+            ->where("mpd.{$column} >", 0)
+            ->orderBy('mp.code', 'ASC')
+            ->get()->getResultArray();
 
-            return $this->response->setJSON([
-                'success' => true,
-                'data' => $delivery
-            ]);
-
-        } catch (\Exception $e) {
-            return $this->response->setJSON([
-                'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
-            ]);
-        }
+        return $this->response->setJSON([
+            'success'   => true,
+            'condition' => $condition->value,
+            'data'      => $rows,
+        ]);
     }
 
     public function getReturDetails()
@@ -429,30 +314,74 @@ class Retur extends BaseController
         if (!$returId) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Retur ID is required'
+                'message' => 'Retur ID is required',
             ]);
         }
 
-        try {
-            $retur = $this->returModel->getWithDetails($returId);
+        $retur = $this->returModel->getWithDetails($returId);
 
-            if (!$retur) {
-                return $this->response->setJSON([
-                    'success' => false,
-                    'message' => 'Retur not found'
-                ]);
-            }
-
-            return $this->response->setJSON([
-                'success' => true,
-                'data' => $retur
-            ]);
-
-        } catch (\Exception $e) {
+        if (!$retur) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage()
+                'message' => 'Retur not found',
             ]);
+        }
+
+        return $this->response->setJSON(['success' => true, 'data' => $retur]);
+    }
+
+    // ---------------------------------------------------------------- privat
+
+    /**
+     * @param list<array<string, mixed>> $details
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function parseLines(array $details): array
+    {
+        $lines = [];
+
+        foreach ($details as $detail) {
+            if (!isset($detail['qty']) || (float) $detail['qty'] <= 0) {
+                continue;
+            }
+
+            $lines[] = [
+                'main_product_id' => (int) ($detail['main_product_id'] ?? 0),
+                'qty'             => $detail['qty'],
+                'transaction_id'  => isset($detail['transaction_id']) ? (int) $detail['transaction_id'] : null,
+                'unit_id'         => isset($detail['unit_id']) ? (int) $detail['unit_id'] : null,
+                'condition_out'   => StockCondition::tryFrom((string) ($detail['condition_out'] ?? '')) ?? StockCondition::GOOD,
+                'condition_in'    => StockCondition::tryFrom((string) ($detail['condition_in'] ?? '')) ?? StockCondition::GOOD,
+                'reason'          => $detail['reason'] ?? null,
+            ];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * PDF disimpan dan disidik-jari, bukan sekadar ditampilkan (§67).
+     *
+     * Kegagalannya tidak boleh membatalkan returnya: barangnya sudah berpindah,
+     * dan menggagalkan seluruh transaksi karena berkas akan membuat stok dan
+     * dokumen berbeda cerita.
+     */
+    private function writeSuratJalan(int $returId): void
+    {
+        try {
+            ServiceFactory::returSjPdfService()->saveToFile($returId);
+        } catch (\Throwable $e) {
+            log_message('warning', '[Retur] surat jalan PDF: ' . $e->getMessage());
+        }
+    }
+
+    private function writeGoodsReceipt(int $returId): void
+    {
+        try {
+            ServiceFactory::returGrPdfService()->saveToFile($returId);
+        } catch (\Throwable $e) {
+            log_message('warning', '[Retur] GR PDF: ' . $e->getMessage());
         }
     }
 }

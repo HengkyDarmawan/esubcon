@@ -38,8 +38,13 @@ class DocumentCodes extends BaseConfig
         // DLVFG00001 — surat jalan finished good (sengaja 5 digit, mengikuti data yang ada)
         'delivery_product' => ['prefix' => 'DLVFG', 'period' => null, 'padding' => 5, 'separator' => ''],
 
-        // RTR000001 — retur
+        // RTR000001 — retur material dari subcon ke IRC
         'retur' => ['prefix' => 'RTR', 'period' => null, 'padding' => 6, 'separator' => ''],
+
+        // RTRFG000001 — retur barang jadi dari IRC ke subcon. Bernomor terpisah
+        // karena kedua arah adalah dua jenis dokumen yang berbeda, dan
+        // menomorinya bersama membuat urutan salah satunya tampak melompat.
+        'retur_fg' => ['prefix' => 'RTRFG', 'period' => null, 'padding' => 6, 'separator' => ''],
 
         // PO-202608-0001
         'purchase_order' => ['prefix' => 'PO', 'period' => 'Ym', 'padding' => 4, 'separator' => '-'],

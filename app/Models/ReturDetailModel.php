@@ -14,10 +14,15 @@ class ReturDetailModel extends Model
     protected $protectFields    = true;
     protected $allowedFields    = [
         'retur_id',
-        'product_id',
-        'material_id',
+        'transaction_id',
+        'main_product_id',
+        'unit_id',
         'qty',
-        'reason'
+        'qty_received',
+        'condition_out',
+        'condition_in',
+        'reason',
+        'fg_rejection_id',
     ];
 
     protected bool $allowEmptyInserts = false;
@@ -70,8 +75,8 @@ class ReturDetailModel extends Model
             $returModel = new ReturModel();
             $retur = $returModel->find($returId);
 
-            if ($retur && $retur['status'] === 'approved') {
-                throw new \Exception('Tidak dapat mengubah detail. Retur sudah di-approve.');
+            if ($retur && $retur['status'] === 'confirm') {
+                throw new \Exception('Tidak dapat mengubah detail. Retur sudah dikonfirmasi.');
             }
         }
 

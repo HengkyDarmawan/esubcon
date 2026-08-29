@@ -379,13 +379,16 @@ class Dashboard extends BaseController
             ->where('created_at >=', $dateFrom)
             ->where('created_at <=', $dateTo)
             ->countAllResults();
+        // Retur memakai kosakata yang sama dengan pengiriman: draft lalu
+        // confirm. Nama lamanya ('confirmed'/'approved') menghitung dua keadaan
+        // yang tidak pernah ada, sehingga kedua angka ini selalu nol.
         $retur_confirm = $this->returModel
-            ->where('status', 'confirmed')
+            ->where('status', 'confirm')
             ->where('created_at >=', $dateFrom)
             ->where('created_at <=', $dateTo)
             ->countAllResults();
         $retur_approve = $this->returModel
-            ->where('status', 'approved')
+            ->where('status', 'draft')
             ->where('created_at >=', $dateFrom)
             ->where('created_at <=', $dateTo)
             ->countAllResults();
@@ -1769,7 +1772,7 @@ class Dashboard extends BaseController
     public function retur()
     {
         $filters = [
-            'retur_type' => $this->request->getGet('retur_type'),
+            'direction' => $this->request->getGet('direction'),
             'status' => $this->request->getGet('status'),
             'transaction_id' => $this->request->getGet('transaction_id'),
             'date_from' => $this->request->getGet('date_from'),

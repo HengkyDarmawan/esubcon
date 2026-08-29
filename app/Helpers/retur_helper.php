@@ -1,27 +1,46 @@
 <?php
 
+/**
+ * Bantuan tampilan untuk retur (AUDIT_AND_REFACTOR.md §34, §35, §37, §64).
+ *
+ * Empat fungsi lama dihapus karena membaca bentuk yang sudah tidak ada:
+ *
+ *   - `get_retur_type_badge()` dan bagian `retur_type` pada `get_retur_summary()`
+ *     memakai kolom `retur_type`, yang menyebut ASAL DOKUMEN, bukan arah barang.
+ *     Penggantinya `get_retur_direction_badge()`, yang menyebut arahnya.
+ *   - `validate_retur_stock()` membaca `ProductModel` dan membandingkan
+ *     `quantity` sendiri. Kecukupan stok kini dijaga `InventoryService` saat
+ *     mutasinya diposting — pemeriksaan kedua yang membaca tabel berbeda hanya
+ *     akan berbeda pendapat dengan yang menentukan.
+ *   - `generate_retur_invoice_html()` bercabang pada `retur_type` untuk memilih
+ *     `material_name` atau `product_name`; barisnya kini selalu punya
+ *     `product_name`.
+ *
+ * Keempatnya tidak dipanggil dari mana pun. Membiarkannya berarti meninggalkan
+ * kode yang tampak berlaku tetapi pasti gagal saat pertama kali dipakai.
+ */
+
 if (!function_exists('get_retur_status_badge')) {
     function get_retur_status_badge($status)
     {
         $badges = [
-            'pending' => '<span class="badge badge-warning">Pending</span>',
-            'approved' => '<span class="badge badge-success">Approved</span>',
-            'rejected' => '<span class="badge badge-danger">Rejected</span>'
+            'draft'   => '<span class="badge badge-warning">Draft</span>',
+            'confirm' => '<span class="badge badge-success">Dikonfirmasi</span>',
         ];
 
-        return $badges[$status] ?? '<span class="badge badge-secondary">Unknown</span>';
+        return $badges[$status] ?? '<span class="badge badge-secondary">Tidak diketahui</span>';
     }
 }
 
-if (!function_exists('get_retur_type_badge')) {
-    function get_retur_type_badge($type)
+if (!function_exists('get_retur_direction_badge')) {
+    function get_retur_direction_badge($direction)
     {
         $badges = [
-            'transaction' => '<span class="badge badge-info">Transaction</span>',
-            'delivery' => '<span class="badge badge-warning">Delivery</span>'
+            'MATERIAL_TO_IRC' => '<span class="badge badge-info">Material &rarr; IRC</span>',
+            'FG_TO_SUBCON'    => '<span class="badge badge-danger">Barang Jadi &rarr; Subcon</span>',
         ];
 
-        return $badges[$type] ?? '<span class="badge badge-secondary">Unknown</span>';
+        return $badges[$direction] ?? '<span class="badge badge-secondary">Tidak diketahui</span>';
     }
 }
 
@@ -50,21 +69,23 @@ if (!function_exists('format_retur_date')) {
 if (!function_exists('can_edit_retur')) {
     function can_edit_retur($retur)
     {
-        return $retur['status'] === 'pending' && user_permission('returs.edit');
+        // §66: yang sudah dikonfirmasi tidak disunting; koreksinya lewat retur
+        // baru, agar kejadian aslinya tetap terbaca.
+        return $retur['status'] === 'draft' && user_permission('retur.edit');
     }
 }
 
 if (!function_exists('can_delete_retur')) {
     function can_delete_retur($retur)
     {
-        return $retur['status'] === 'pending' && user_permission('returs.delete');
+        return $retur['status'] === 'draft' && user_permission('retur.delete');
     }
 }
 
-if (!function_exists('can_approve_retur')) {
-    function can_approve_retur($retur)
+if (!function_exists('can_confirm_retur')) {
+    function can_confirm_retur($retur)
     {
-        return $retur['status'] === 'pending' && user_permission('returs.approve');
+        return $retur['status'] === 'draft' && user_permission('retur.process');
     }
 }
 
@@ -72,14 +93,13 @@ if (!function_exists('get_retur_summary')) {
     function get_retur_summary()
     {
         $returModel = new \App\Models\ReturModel();
-        
+
         return [
-            'total' => $returModel->countAll(),
-            'pending' => $returModel->where('status', 'pending')->countAllResults(false),
-            'approved' => $returModel->where('status', 'approved')->countAllResults(false),
-            'rejected' => $returModel->where('status', 'rejected')->countAllResults(false),
-            'transaction_type' => $returModel->where('retur_type', 'transaction')->countAllResults(false),
-            'delivery_type' => $returModel->where('retur_type', 'delivery')->countAllResults(false)
+            'total'         => $returModel->countAll(),
+            'draft'         => $returModel->where('status', 'draft')->countAllResults(false),
+            'confirm'       => $returModel->where('status', 'confirm')->countAllResults(false),
+            'material'      => $returModel->where('direction', 'MATERIAL_TO_IRC')->countAllResults(false),
+            'finished_good' => $returModel->where('direction', 'FG_TO_SUBCON')->countAllResults(false),
         ];
     }
 }
@@ -95,84 +115,11 @@ if (!function_exists('calculate_retur_total_qty')) {
     }
 }
 
-if (!function_exists('validate_retur_stock')) {
-    function validate_retur_stock($retur)
-    {
-        if ($retur['retur_type'] === 'transaction') {
-            return ['valid' => true, 'message' => ''];
-        }
-
-        $productModel = new \App\Models\ProductModel();
-        
-        foreach ($retur['details'] as $detail) {
-            $product = $productModel->find($detail['product_id']);
-            
-            if (!$product || $product['quantity'] < $detail['qty']) {
-                return [
-                    'valid' => false,
-                    'message' => "Insufficient stock for product: " . ($product['name'] ?? 'Unknown')
-                ];
-            }
-        }
-
-        return ['valid' => true, 'message' => ''];
-    }
-}
-
-if (!function_exists('generate_retur_invoice_html')) {
-    function generate_retur_invoice_html($retur)
-    {
-        $html = '<div class="invoice-container">';
-        $html .= '<div class="invoice-header text-center mb-4">';
-        $html .= '<h2>RETUR INVOICE</h2>';
-        $html .= '<p class="text-muted">Code: ' . esc($retur['code']) . '</p>';
-        $html .= '</div>';
-        
-        $html .= '<div class="invoice-info row mb-4">';
-        $html .= '<div class="col-md-6">';
-        $html .= '<h6>Retur Information</h6>';
-        $html .= '<table class="table table-sm table-borderless">';
-        $html .= '<tr><td>Date</td><td>: ' . format_retur_date($retur['date']) . '</td></tr>';
-        $html .= '<tr><td>Type</td><td>: ' . get_retur_type_badge($retur['retur_type']) . '</td></tr>';
-        $html .= '<tr><td>Status</td><td>: ' . get_retur_status_badge($retur['status']) . '</td></tr>';
-        $html .= '</table>';
-        $html .= '</div>';
-        $html .= '</div>';
-        
-        $html .= '<div class="invoice-items">';
-        $html .= '<h6>Items</h6>';
-        $html .= '<table class="table table-bordered">';
-        $html .= '<thead><tr><th>#</th><th>Item</th><th>Quantity</th><th>Reason</th></tr></thead>';
-        $html .= '<tbody>';
-        
-        $counter = 1;
-        foreach ($retur['details'] as $detail) {
-            $itemName = $retur['retur_type'] === 'transaction' 
-                ? $detail['material_name'] 
-                : $detail['product_name'];
-            
-            $html .= '<tr>';
-            $html .= '<td>' . $counter++ . '</td>';
-            $html .= '<td>' . esc($itemName) . '</td>';
-            $html .= '<td>' . number_format($detail['qty'], 2) . ' ' . esc($detail['unit_name']) . '</td>';
-            $html .= '<td>' . esc($detail['reason'] ?? '-') . '</td>';
-            $html .= '</tr>';
-        }
-        
-        $html .= '</tbody>';
-        $html .= '</table>';
-        $html .= '</div>';
-        $html .= '</div>';
-        
-        return $html;
-    }
-}
-
 if (!function_exists('log_retur_activity')) {
     function log_retur_activity($returId, $action, $description = '')
     {
         $db = \Config\Database::connect();
-        
+
         $data = [
             'module' => 'retur',
             'module_id' => $returId,
@@ -182,7 +129,7 @@ if (!function_exists('log_retur_activity')) {
             'ip_address' => \CodeIgniter\HTTP\IncomingRequest::class,
             'created_at' => date('Y-m-d H:i:s')
         ];
-        
+
         try {
             $db->table('activity_logs')->insert($data);
         } catch (\Exception $e) {
