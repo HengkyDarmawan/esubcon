@@ -174,78 +174,25 @@
                                                     Edit
                                                 </button> 
                                                 <?php } ?>
-                                                <?php if ($value['status'] == 1 && user_permission('checkups.process2')): ?>
+                                                <?php
+                                                    /*
+                                                     * Satu tombol untuk semua tahap (§45).
+                                                     *
+                                                     * Sebelumnya ada dua tombol, masing-masing
+                                                     * terikat `status == 1` dan `status == 2`.
+                                                     * Pada alur empat tahap `status` berhenti di 3
+                                                     * sementara satu tahap masih tersisa, sehingga
+                                                     * tombolnya menghilang justru sebelum
+                                                     * pemeriksaan terakhir.
+                                                     *
+                                                     * Tahap mana yang berikutnya kini diturunkan
+                                                     * dari apa yang sudah tercatat, dan layarnya
+                                                     * sendiri yang menyatakan bila alurnya selesai.
+                                                     */
+                                                ?>
+                                                <?php if (user_permission('checkups.process') || user_permission('checkups.process2')): ?>
                                                     <button type="button" class="btn m-1 btn-primary btn-sm"
-                                                            onclick="processCheckup(
-                                                            '<?= $value['id'] ?>',
-                                                            '<?= $value['date_fix'] ?>',
-                                                            '<?= $value['date_use'] ?>',
-                                                            '<?= $value['employee_id'] ?>',
-                                                            '<?= $value['employee_id2'] ?>',
-                                                            '<?= $value['employee_id3'] ?>',
-                                                            '<?= $value['machine_id'] ?>',
-                                                            '<?= $value['transaction_id'] ?>',
-                                                            '<?= $value['product_id'] ?>',
-                                                            '<?= $value['total_production'] ?>',
-                                                            '<?= $value['total_ok1'] ?>',
-                                                            '<?= $value['total_ok2'] ?>',
-                                                            '<?= $value['total_ok3'] ?>',
-                                                            '<?= $value['total_ng1'] ?>',
-                                                            '<?= $value['total_ng2'] ?>',
-                                                            '<?= $value['total_ng3'] ?>',
-                                                            '<?= $value['note1'] ?>',
-                                                            '<?= $value['note2'] ?>',
-                                                            '<?= $value['note3'] ?>',
-                                                            '<?= $value['confirm1_by'] ?>',
-                                                            '<?= $value['confirm2_by'] ?>',
-                                                            '<?= $value['confirm3_by'] ?>',
-                                                            '<?= $value['confirm1_at'] ?>',
-                                                            '<?= $value['confirm2_at'] ?>',
-                                                            '<?= $value['confirm3_at'] ?>',
-                                                            '<?= $value['created_at'] ?>',
-                                                            '<?= $value['updated_at'] ?>',
-                                                            '<?= $value['status'] ?>',
-                                                            '<?= $value['lot_produksi'] ?>',
-                                                            '<?= $value['lot_compound'] ?>'
-                                                            )" 
-                                                            data-original-title="Process Data">
-                                                        Process
-                                                    </button>
-                                                <?php endif ?>
-                                                <?php if ($value['status'] == 2 && user_permission('checkups.process')): ?>
-                                                    <button type="button" class="btn m-1 btn-primary btn-sm" 
-                                                            onclick="processCheckup(
-                                                            '<?= $value['id'] ?>',
-                                                            '<?= $value['date_fix'] ?>',
-                                                            '<?= $value['date_use'] ?>',
-                                                            '<?= $value['employee_id'] ?>',
-                                                            '<?= $value['employee_id2'] ?>',
-                                                            '<?= $value['employee_id3'] ?>',
-                                                            '<?= $value['machine_id'] ?>',
-                                                            '<?= $value['transaction_id'] ?>',
-                                                            '<?= $value['product_id'] ?>',
-                                                            '<?= $value['total_production'] ?>',
-                                                            '<?= $value['total_ok1'] ?>',
-                                                            '<?= $value['total_ok2'] ?>',
-                                                            '<?= $value['total_ok3'] ?>',
-                                                            '<?= $value['total_ng1'] ?>',
-                                                            '<?= $value['total_ng2'] ?>',
-                                                            '<?= $value['total_ng3'] ?>',
-                                                            '<?= $value['note1'] ?>',
-                                                            '<?= $value['note2'] ?>',
-                                                            '<?= $value['note3'] ?>',
-                                                            '<?= $value['confirm1_by'] ?>',
-                                                            '<?= $value['confirm2_by'] ?>',
-                                                            '<?= $value['confirm3_by'] ?>',
-                                                            '<?= $value['confirm1_at'] ?>',
-                                                            '<?= $value['confirm2_at'] ?>',
-                                                            '<?= $value['confirm3_at'] ?>',
-                                                            '<?= $value['created_at'] ?>',
-                                                            '<?= $value['updated_at'] ?>',
-                                                            '<?= $value['status'] ?>',
-                                                            '<?= $value['lot_produksi'] ?>',
-                                                            '<?= $value['lot_compound'] ?>'
-                                                            )" 
+                                                            onclick="processCheckup('<?= $value['id'] ?>')"
                                                             data-original-title="Process Data">
                                                         Process
                                                     </button>
@@ -743,66 +690,79 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-sm-6 pb-1 group_status1" style="border-bottom: 2px solid black;">
+                    <!--
+                        Satu blok untuk SEMUA tahap (§45).
+
+                        Sebelumnya ada tiga blok tetap — `group_status1..3` —
+                        masing-masing dengan nama kolom sendiri. Alur dengan
+                        tahap keempat karena itu tidak punya jalan masuk sama
+                        sekali: §45 baru berlaku selama alurnya tetap muat di
+                        tiga kolom.
+
+                        Isinya sekarang datang dari server lewat
+                        `checkup/stage-info`, sehingga layar mengikuti alur milik
+                        subcon itu, berapa pun jumlah tahapnya.
+                    -->
+                    <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
+                        <input type="hidden" id="stage_sequence" name="sequence">
+
                         <div class="form-group">
-                            <label for="total_ok1">Total OK 1</label>
-                            <input type="number" class="form-control" id="total_ok1" name="total_ok1">
+                            <label>Tahap</label>
+                            <input type="text" class="form-control" id="stage_name" readonly>
                         </div>
                         <div class="form-group">
-                            <label for="total_ng1">Total NG 1</label>
-                            <input type="number" class="form-control" id="total_ng1" name="total_ng1">
+                            <!-- §48: input tahap ini adalah good tahap sebelumnya,
+                                 bukan angka yang diketik ulang — kalau tidak,
+                                 rantainya dapat diputus tanpa ketahuan. -->
+                            <label>Masuk ke tahap ini</label>
+                            <input type="number" class="form-control" id="stage_input" readonly>
                         </div>
                         <div class="form-group">
-                            <label for="note1">Catatan 1</label>
-                            <textarea class="form-control" id="note1" name="note1"></textarea>
+                            <label for="good">Total OK</label>
+                            <input type="number" class="form-control" id="good" name="good">
                         </div>
-                        <div class="form-group d-none">
-                            <label for="total_ok1">Confirm 1 By</label>
-                            <input type="text" class="form-control" id="confirm1_by" name="confirm1_by" value="<?= session()->get('user_id') ?>">
+                        <div class="form-group">
+                            <label for="ng">Total NG</label>
+                            <input type="number" class="form-control" id="ng" name="ng" readonly>
                         </div>
-                        <div class="form-group d-none">
-                            <label for="confirm1_at">Confirm 1 At</label>
-                            <input type="date" class="form-control" id="confirm1_at" name="confirm1_at" value="<?= date("Y-m-d") ?>">
+                        <div class="form-group">
+                            <label for="note">Catatan</label>
+                            <textarea class="form-control" id="note" name="note"></textarea>
+                        </div>
+
+                        <!-- §49: koreksi wajib beralasan. Baris ini hanya muncul
+                             ketika tahapnya memang sudah pernah dicatat — tanpa
+                             alasan, koreksi tidak dapat dibedakan dari salah
+                             ketik yang kedua. -->
+                        <div class="form-group d-none" id="revision_group">
+                            <label for="revision_reason" class="text-danger">
+                                Alasan koreksi <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control" id="revision_reason" name="revision_reason">
+                            <small class="form-text text-muted">
+                                Tahap ini sudah pernah dicatat. Nilai lamanya tidak ditimpa &mdash;
+                                ia tersimpan sebagai revisi sebelumnya dan tetap dapat diaudit.
+                            </small>
                         </div>
                     </div>
-                    <div class="col-sm-6 pb-1 group_status2" style="border-bottom: 2px solid black;">
-                        <div class="form-group">
-                            <label for="total_ok2">Total OK 2</label>
-                            <input type="number" class="form-control" id="total_ok2" name="total_ok2">
-                        </div>
-                        <div class="form-group">
-                            <label for="total_ng2">Total NG 2</label>
-                            <input type="number" class="form-control" id="total_ng2" name="total_ng2" readonly>
-                        </div>
-                        <div class="form-group">
-                            <label for="note2">Catatan 2</label>
-                            <textarea class="form-control" id="note2" name="note2"></textarea>
-                        </div>
-                        <input type="hidden" id="confirm2_by" name="confirm2_by" value="<?= session()->get('user_id') ?>">
-                        <div class="form-group d-none">
-                            <label for="confirm2_at">Confirm 2 At</label>
-                            <input type="date" class="form-control" id="confirm2_at" name="confirm2_at"value="<?= date("Y-m-d") ?>">
-                        </div>
+
+                    <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
+                        <label>Riwayat Tahap</label>
+                        <table class="table table-sm table-bordered" id="stageSummary">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Tahap</th>
+                                    <th class="text-right">Masuk</th>
+                                    <th class="text-right">OK</th>
+                                    <th class="text-right">NG</th>
+                                    <th>Rev</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
                     </div>
-                    <div class="col-sm-6 pb-1 group_status3" style="border-bottom: 2px solid black;">
-                        <div class="form-group">
-                            <label for="total_ok3">Total OK 3</label>
-                            <input type="number" class="form-control" id="total_ok3" name="total_ok3">
-                        </div>
-                        <div class="form-group">
-                            <label for="total_ng3">Total NG 3</label>
-                            <input type="number" class="form-control" id="total_ng3" name="total_ng3" readonly>
-                        </div>
-                        <div class="form-group">
-                            <label for="note3">Catatan 3</label>
-                            <textarea class="form-control" id="note3" name="note3"></textarea>
-                        </div>
-                        <input type="hidden" id="confirm3_by" name="confirm3_by" value="<?= session()->get('user_id') ?>">
-                        <div class="form-group d-none">
-                            <label for="confirm3_at">Confirm 3 At</label>
-                            <input type="date" class="form-control" id="confirm3_at" name="confirm3_at"value="<?= date("Y-m-d") ?>">
-                        </div>
-                    </div>
+
                     <div class="col-sm-12" style="border-bottom: 2px solid black;">
                         <div class="form-group d-flex justify-content-end p-0 mt-2">
                             <button class="btn btn-primary btn-add-row" type="button">
@@ -935,14 +895,14 @@ $('#addCheckupModal #total_production, #addCheckupModal #total_ok1').keyup(funct
     $('#addCheckupModal #total_ng1').val(val_ng)
 });
 
-$('#processCheckupModal #total_ok2').keyup(function(){
-    val_ng = $('#processCheckupModal #note_ok1').val() - $('#processCheckupModal #total_ok2').val()
-    $('#processCheckupModal #total_ng2').val(val_ng)
-});
+// NG diturunkan dari input tahapnya (§48): apa yang masuk dikurangi yang lolos.
+// Sebelumnya angka ini diambil dari kolom slot sebelumnya, sehingga tahap
+// keempat — yang tidak punya slot — selalu menghitung dari nol.
+$('#processCheckupModal #good').on('keyup change', function () {
+    var input = parseFloat($('#processCheckupModal #stage_input').val() || 0);
+    var good  = parseFloat($(this).val() || 0);
 
-$('#processCheckupModal #total_ok3').keyup(function(){
-    val_ng = $('#processCheckupModal #note_ok2').val() - $('#processCheckupModal #total_ok3').val()
-    $('#processCheckupModal #total_ng3').val(val_ng)
+    $('#processCheckupModal #ng').val(isNaN(input - good) ? '' : (input - good));
 });
 
 function detailCheckup(id, date_fix, date_use, employee_id, employee_id2, employee_id3, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status, lot_produksi, lot_compound) {
@@ -1055,50 +1015,98 @@ function editCheckup(id, date_fix, date_use, employee_id, employee_id2, employee
     $('#editCheckupModal').modal('show');
 }
 
-function processCheckup(id, date_fix, date_use, employee_id, employee_id2, employee_id3, machine_id, transaction_id, product_id, total_production, total_ok1, total_ok2, total_ok3, total_ng1, total_ng2, total_ng3, note1, note2, note3, confirm1_by, confirm2_by, confirm3_by, confirm1_at, confirm2_at, confirm3_at, created_at, updated_at, status, lot_produksi, lot_compound) {
+// Layar proses diisi dari server, bukan dari deretan argumen per kolom.
+//
+// Bentuk lamanya menerima tiga puluh argumen — total_ok1..3, note1..3,
+// confirm1..3 — dan memilih blok mana yang ditampilkan dari `status`. Alur
+// dengan tahap keempat tidak dapat dinyatakan sama sekali dengan cara itu.
+function processCheckup(id) {
+    var body = $('#stageSummary tbody').empty();
 
-    $('#processCheckupModal #date_fix').val(date_fix);
-    $('#processCheckupModal #date_use').val(date_use);
-    $('#processCheckupModal #lot_produksi').val(lot_produksi);
-    $('#processCheckupModal #lot_compound').val(lot_compound);
-    $('#processCheckupModal #machine_id').val(machine_id).selectpicker('refresh');
-    $('#processCheckupModal #product_id').val(product_id).selectpicker('refresh');
-    $('#processCheckupModal #transaction_id').val(transaction_id).selectpicker('refresh');
+    $('#processCheckupForm').attr('action', '<?= base_url('checkup/confirm-stage') ?>/' + id);
+    $('#processCheckupModal #good, #processCheckupModal #ng, #processCheckupModal #note').val('');
+    $('#processCheckupModal #revision_reason').val('');
+    $('#processCheckupModal #revision_group').addClass('d-none');
     $('#processCheckupModal #employee_id').val('').selectpicker('refresh');
-    $('#processCheckupModal #total_production').val(total_production);
-    $('#processCheckupModal #note_ok1').val(total_ok1);
-    $('#processCheckupModal #note_ok2').val(total_ok2);
-    $('#processCheckupModal #created_at').val(created_at);
-    $('#processCheckupModal #updated_at').val(updated_at);
-    $('#processCheckupModal #status').val(status);
 
-    $(".group_status1").addClass('d-none')
-    $(".group_status2").addClass('d-none')
-    $(".group_status3").addClass('d-none')
+    $.get('<?= base_url('checkup/stage-info') ?>/' + id, function (res) {
+        if (!res.success) {
+            $('.status_process').html('<div class="alert alert-danger m-0">' + res.message + '</div>');
+            $('#processCheckupModal').modal('show');
+            return;
+        }
 
-    if (status == 1) {
-        $('.status_process').html(`<div class="alert alert-info m-0">Proses Finishing</div>`);
-        $(".group_status2").removeClass('d-none')
-    }else if (status == 2) {
-        $(".group_status3").removeClass('d-none')
-        $('.status_process').html(`<div class="alert alert-info m-0">Proses Checking</div>`);
-    }else if (status == 3) {
-        $('.status_process').html(`<div class="alert alert-info m-0">Save Data</div>`);
-    }
+        (res.summary || []).forEach(function (row) {
+            body.append(
+                '<tr>' +
+                '<td>' + row.sequence + '</td>' +
+                '<td>' + $('<div>').text(row.stage_name).html() + (row.is_final ? ' <b>(akhir)</b>' : '') + '</td>' +
+                '<td class="text-right">' + (row.input === null ? '-' : row.input) + '</td>' +
+                '<td class="text-right">' + (row.good === null ? '-' : row.good) + '</td>' +
+                '<td class="text-right">' + (row.ng === null ? '-' : row.ng) + '</td>' +
+                // §49: revisi ke berapa yang sedang berlaku. Nilai lamanya tidak
+                // hilang — ia tetap tersimpan dan tetap dapat diaudit.
+                '<td>' + (row.revision === null ? '-' : row.revision) + '</td>' +
+                '</tr>'
+            );
+        });
 
-    $('.table-process-ng tbody').html(`
-        <tr>
-            <td>Master NG</td>
-            <td>Note</td>
-            <td>Opsi</td>
-        </tr>
-    `)
-    $('.table-process-ng tbody').append($(".checkup_process_details-"+id).html())
+        if (res.next === null) {
+            $('.status_process').html('<div class="alert alert-success m-0">Seluruh tahap QC sudah dicatat.</div>');
+            $('#processCheckupModal #stage_sequence').val('');
+            $('#processCheckupModal #stage_name').val('-');
+            $('#processCheckupModal #stage_input').val('');
+        } else {
+            $('.status_process').html(
+                '<div class="alert alert-info m-0">' +
+                $('<div>').text(res.next.stage_name).html() +
+                (res.next.is_final ? ' &mdash; tahap akhir, hasilnya masuk persediaan FG' : '') +
+                '</div>'
+            );
+            $('#processCheckupModal #stage_sequence').val(res.next.sequence);
+            $('#processCheckupModal #stage_name').val(res.next.stage_name);
+            $('#processCheckupModal #stage_input').val(res.next.input);
+        }
 
-    $('.table-process-ng').find('.master_checkup_id').addClass('selectpicker').selectpicker();
-    $('#processCheckupForm').attr('action', '<?= route('checkups.update', 0) ?>/' + id);
-    
-    $('#processCheckupModal').modal('show');
+        $('.table-process-ng tbody').html(
+            '<tr><td>Master NG</td><td>Note</td><td>Opsi</td></tr>'
+        );
+        $('.table-process-ng tbody').append($('.checkup_process_details-' + id).html());
+        $('.table-process-ng').find('.master_checkup_id').addClass('selectpicker').selectpicker();
+
+        $('#processCheckupModal').modal('show');
+    });
+}
+
+/**
+ * Mencatat ulang tahap yang sudah ada adalah KOREKSI, dan §49 menuntut
+ * alasannya. Kolomnya dibuka begitu operator memilih tahap yang sudah tercatat.
+ */
+function reviseStage(id, sequence) {
+    processCheckup(id);
+
+    window.setTimeout(function () {
+        $('#processCheckupModal #stage_sequence').val(sequence);
+        $('#processCheckupModal #revision_group').removeClass('d-none');
+        $('#processCheckupModal #revision_reason').attr('required', 'required');
+
+        $.get('<?= base_url('checkup/stage-info') ?>/' + id, function (res) {
+            if (!res.success) {
+                return;
+            }
+
+            var row = (res.summary || []).filter(function (r) {
+                return r.sequence === sequence;
+            })[0];
+
+            if (row) {
+                $('#processCheckupModal #stage_name').val(row.stage_name);
+                $('#processCheckupModal #stage_input').val(row.input);
+                $('#processCheckupModal #good').val(row.good);
+                $('#processCheckupModal #ng').val(row.ng);
+            }
+        });
+    }, 300);
 }
 
 function deleteCheckup(id) {

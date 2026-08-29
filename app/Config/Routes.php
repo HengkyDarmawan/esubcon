@@ -665,7 +665,11 @@ $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', '
 $routes->group('checkup', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Checkup::create', ['as' => 'checkups.create', 'filter' => 'permission:checkups.create']);
     $routes->post('update/(:num)', 'Checkup::update/$1', ['as' => 'checkups.update']);
-    $routes->post('process/(:num)', 'Checkup::process/$1', ['as' => 'checkups.process']);
+
+    // Satu jalan untuk semua tahap QC, berapa pun jumlah tahap pada alurnya
+    // (§45). Rute `process` lama menunjuk method yang tidak pernah ada.
+    $routes->post('confirm-stage/(:num)', 'Checkup::confirmStage/$1', ['as' => 'checkups.confirm-stage']);
+    $routes->get('stage-info/(:num)', 'Checkup::stageInfo/$1', ['as' => 'checkups.stage-info']);
     $routes->get('delete/(:num)', 'Checkup::delete/$1', ['as' => 'checkups.delete', 'filter' => 'permission:checkups.delete']);
 });
 

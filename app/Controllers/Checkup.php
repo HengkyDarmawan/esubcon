@@ -181,17 +181,36 @@ class Checkup extends BaseController
                 );
             }
 
-            // §45, §49: tahap pertama ikut tercatat di `checkup_stages`,
-            // bersamaan dengan kolom lama (dual-write, §96).
-            $this->alsoRecordStage(
-                (object) ['id' => (int) $insertId],
-                $txRow,
-                1,
-                $this->request->getPost('total_ok1'),
-                $this->request->getPost('total_ng1'),
-                $this->request->getPost('employee_id'),
-                $this->request->getPost('note1'),
-            );
+            // Tahap pertama dicatat lewat jalan yang sama dengan tahap
+            // lainnya, dan kegagalannya TIDAK ditelan.
+            //
+            // Sebelumnya pencatatan ke `checkup_stages` hanya pendamping kolom
+            // lama, jadi kegagalannya cukup dicatat di log. Sekarang layar
+            // membaca dari sana — sebuah kegagalan yang ditelan berarti tahap
+            // yang sudah dikerjakan menghilang dari layar, dan operator akan
+            // memasukkannya untuk kedua kalinya.
+            try {
+                ServiceFactory::checkupStageService()->confirm(
+                    checkupId: (int) $insertId,
+                    sequence: 1,
+                    good: $this->request->getPost('total_ok1') ?? 0,
+                    ng: $this->request->getPost('total_ng1') ?? 0,
+                    employeeId: (int) $this->request->getPost('employee_id') ?: null,
+                    note: $this->request->getPost('note1') ?: null,
+                    actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+                );
+            } catch (BusinessRuleException $e) {
+                // Checkup-nya sudah tersimpan; yang gagal adalah tahapnya.
+                // Menghapus checkup di sini akan menghilangkan produksi yang
+                // memang terjadi, jadi yang dikatakan adalah keadaan
+                // sebenarnya: catat ulang tahapnya lewat tombol Process.
+                log_message('error', '[QC] Tahap 1 gagal dicatat: ' . $e->getMessage());
+
+                return redirect()->to('/dashboard/checkups')->with(
+                    'error',
+                    'Checkup tersimpan, tetapi tahap pertamanya belum tercatat: ' . $e->getMessage(),
+                );
+            }
 
             foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
                 if ($master_checkup_id) {
@@ -266,49 +285,105 @@ class Checkup extends BaseController
     }
     
     /**
-     * Tulis hasil tahap ke `checkup_stages` di samping kolom lama (§45, §49, §96).
+     * Konfirmasi satu tahap QC — tahap ke berapa pun (§45, §48, §49, §51).
      *
-     * **Dual-write yang disengaja.** Kolom lama tetap ditulis karena layar,
-     * PDF, dan laporan masih membacanya (§146); `checkup_stages` ditulis
-     * bersamaan karena hanya di sanalah revisi dapat disimpan tanpa menimpa
-     * nilai sebelumnya (§49), dan hanya di sanalah alur berlebih dari tiga
-     * tahap punya tempat (§45).
+     * Menggantikan dua cabang `status == 1` dan `status == 2` di `update()`.
+     * Keduanya memakai nama kolom sendiri (`total_ok2`, `total_ok3`), sehingga
+     * alur dengan tahap keempat tidak punya jalan masuk sama sekali, dan FG
+     * diposting pada tahap 3 tanpa memeriksa apakah tahap itu memang yang
+     * terakhir.
      *
-     * §96 menyebut pola ini sebagai langkah yang memang diharapkan: struktur
-     * baru diisi lebih dulu, pembacaannya menyusul setelah terbukti.
-     *
-     * Kegagalan menulis di sini TIDAK menggagalkan pencatatan QC — kolom lama
-     * sudah tersimpan, dan menggagalkan seluruh proses karena catatan pendamping
-     * akan mendorong orang menghindarinya. Kegagalannya dicatat agar terlihat.
+     * Seluruh akibatnya ada di `CheckupStageService` (§2.2); di sini hanya
+     * penerjemahan permintaan HTTP.
      */
-    private function alsoRecordStage(
-        object $checkup,
-        ?object $transaction,
-        int $sequence,
-        mixed $good,
-        mixed $ng,
-        mixed $employeeId = null,
-        ?string $note = null,
-    ): void {
+    public function confirmStage($id)
+    {
+        $sequence = (int) $this->request->getPost('sequence');
+        $good     = $this->request->getPost('good');
+        $ng       = $this->request->getPost('ng');
+
+        if ($sequence <= 0 || ($good === null && $ng === null)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
+        }
+
         try {
-            ServiceFactory::qualityControlService()->recordStage(
-                checkupId: (int) $checkup->id,
-                subconId: $transaction?->subcon_id !== null ? (int) $transaction->subcon_id : null,
+            $result = ServiceFactory::checkupStageService()->confirm(
+                checkupId: (int) $id,
                 sequence: $sequence,
                 good: $good ?? 0,
                 ng: $ng ?? 0,
-                employeeId: $employeeId === null || $employeeId === '' ? null : (int) $employeeId,
-                note: $note,
-                // Pencatatan pertama tidak memerlukan alasan; bila tahap ini
-                // sudah pernah tercatat, ini koreksi dan §49 menuntut alasannya.
-                revisionReason: ServiceFactory::qualityControlService()
-                    ->currentStage((int) $checkup->id, $sequence) !== null
-                        ? 'Diperbarui lewat layar checkup.'
-                        : null,
+                employeeId: (int) $this->request->getPost('employee_id') ?: null,
+                note: $this->request->getPost('note') ?: null,
+                revisionReason: $this->request->getPost('revision_reason') ?: null,
                 actorId: (int) (session()->get('user_id') ?? 0) ?: null,
             );
+        } catch (BusinessRuleException $e) {
+            // §107: sampaikan kegagalan bisnisnya apa adanya — mis. good
+            // melebihi input, tahap dilompati, atau koreksi tanpa alasan.
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            log_message('error', '[QC] Gagal mencatat tahap ke checkup_stages: ' . $e->getMessage());
+            log_message('error', '[QC] confirmStage: ' . $e->getMessage());
+
+            return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup');
+        }
+
+        $this->replaceNgRows((int) $id);
+
+        addLogHistory(session()->get('user_id'), 'UPDATE', 'checkups');
+
+        return redirect()->to('/dashboard/checkups')->with(
+            'success',
+            $result['is_final']
+                ? 'Tahap akhir tercatat; hasil produksi masuk persediaan FG.'
+                : 'Tahap QC berhasil dicatat.',
+        );
+    }
+
+    /**
+     * Keadaan tahap satu checkup, untuk mengisi layar prosesnya.
+     *
+     * Dikirim dari server, bukan disusun di peramban, supaya layar mengikuti
+     * alur milik subcon itu — berapa pun jumlah tahapnya.
+     */
+    public function stageInfo($id)
+    {
+        try {
+            $stages = ServiceFactory::checkupStageService();
+            $next   = $stages->nextStageFor((int) $id);
+
+            return $this->response->setJSON([
+                'success' => true,
+                'next'    => $next === null ? null : [
+                    'sequence'   => $next['sequence'],
+                    'stage_name' => $next['stage_name'],
+                    'is_final'   => $next['is_final'],
+                    'input'      => $stages->inputForStage((int) $id, (int) $next['sequence']),
+                ],
+                'summary' => $stages->summaryFor((int) $id),
+            ]);
+        } catch (\Throwable $e) {
+            return $this->response->setJSON(['success' => false, 'message' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Tulis ulang daftar NG milik satu checkup.
+     *
+     * Dipisah karena ketiga jalur lama menyalin blok yang sama persis.
+     */
+    private function replaceNgRows(int $checkupId): void
+    {
+        $this->ngCheckupModel->where('checkup_id', $checkupId)->delete();
+
+        foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $masterCheckupId) {
+            if ($masterCheckupId) {
+                $this->ngCheckupModel->insert([
+                    'checkup_id'        => $checkupId,
+                    'master_checkup_id' => $masterCheckupId,
+                    'note'              => $this->request->getPost('note_ng')[$i] ?? null,
+                ]);
+            }
         }
     }
 
@@ -347,170 +422,33 @@ class Checkup extends BaseController
     }
 
     /**
-     * Tolak tahap QC yang aritmetikanya mustahil (§48, §102).
+     * Sunting kepala checkup — tanggal, mesin, operator, jumlah produksi.
      *
-     * Mengembalikan response penolakan bila tidak sah, atau `null` bila boleh
-     * lanjut — sehingga pemanggilnya tetap terbaca sebagai satu penjaga.
+     * Konfirmasi tahap TIDAK lagi ditangani di sini. Sebelumnya ia berupa dua
+     * cabang `status == 1` dan `status == 2`, masing-masing dengan nama kolom
+     * sendiri — dan itulah yang mengunci alur QC pada tiga tahap serta membuat
+     * FG diposting pada tahap 3 tanpa memeriksa apakah tahap itu memang yang
+     * terakhir. Lihat `confirmStage()`.
      */
-    private function rejectImpossibleStage(
-        object $checkup,
-        ?object $transaction,
-        int $sequence,
-        mixed $good,
-        mixed $ng,
-    ): ?\CodeIgniter\HTTP\RedirectResponse {
-        try {
-            ServiceFactory::qualityControlService()->assertStageIsPossible(
-                checkup: (array) $checkup,
-                subconId: $transaction?->subcon_id !== null ? (int) $transaction->subcon_id : null,
-                sequence: $sequence,
-                good: $good ?? 0,
-                ng: $ng ?? 0,
-            );
-        } catch (BusinessRuleException $e) {
-            // §107: sampaikan kegagalan bisnisnya, bukan galat teknisnya.
-            return redirect()->back()->withInput()->with('error', $e->getMessage());
-        }
-
-        return null;
-    }
-
     public function update($id)
-    {   
-        $data = [];
-        $data_get = $this->checkupModel->where('id', $id)->get()->getFirstRow();
-        $data_transaction = $this->transactionModel->where('id', $data_get->transaction_id)->get()->getFirstRow();
+    {
+        $data = [
+            'date_use'         => $this->request->getPost('date_use'),
+            'employee_id'      => $this->request->getPost('employee_id'),
+            'machine_id'       => $this->request->getPost('machine_id'),
+            'transaction_id'   => $this->request->getPost('transaction_id'),
+            'product_id'       => $this->request->getPost('product_id'),
+            'total_production' => $this->request->getPost('total_production'),
+        ];
 
-        if($this->request->getPost('status') == null){
-            $data = array_merge($data, [
-                'date_use' => $this->request->getPost('date_use'),
-                'employee_id' => $this->request->getPost('employee_id'),
-                'machine_id' => $this->request->getPost('machine_id'),
-                'transaction_id' => $this->request->getPost('transaction_id'),
-                'product_id' => $this->request->getPost('product_id'),
-                'total_production' => $this->request->getPost('total_production'),
-            ]);
-        }elseif ($this->request->getPost('status') == 1) {
-            $confirmAt2 = $this->request->getPost('confirm2_at');
-            $total_ok2 = $this->request->getPost('total_ok2');
-            $total_ng2 = $this->request->getPost('total_ng2');
-            $employee_id = $this->request->getPost('employee_id');
-            if ($total_ok2 == null && $total_ng2 == null && $employee_id == null ) {
-                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
-            }
-
-            // §48: input tahap ini berasal dari good tahap sebelumnya, bukan
-            // dari angka yang diketik ulang — kalau tidak, rantainya dapat
-            // diputus tanpa ketahuan.
-            if ($denied = $this->rejectImpossibleStage($data_get, $data_transaction, 2, $total_ok2, $total_ng2)) {
-                return $denied;
-            }
-
-            $this->alsoRecordStage(
-                $data_get, $data_transaction, 2, $total_ok2, $total_ng2,
-                $employee_id, $this->request->getPost('note2'),
-            );
-
-            $data = array_merge($data, [
-                'total_ok2'    => $total_ok2,
-                'total_ng2'    => $total_ng2,
-                'employee_id2' => $employee_id,
-                'note2'        => $this->request->getPost('note2'),
-                'confirm2_by'  => $this->request->getPost('confirm2_by') ?: null,
-                'confirm2_at'  => $confirmAt2 ? $confirmAt2 . date(' H:i:s') : null,
-                'status'       => 2,
-            ]);
-        }elseif ($this->request->getPost('status') == 2) {
-            $confirmAt3 = $this->request->getPost('confirm3_at');
-            $total_ok3 = $this->request->getPost('total_ok3');
-            $total_ng3 = $this->request->getPost('total_ng3');
-            $employee_id = $this->request->getPost('employee_id');
-            if ($total_ok3 == null && $total_ng3 == null && $employee_id == null ) {
-                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan proses checkup, lengkapi data terlebih dahulu');
-            }
-
-            // §102: angka tahap ini LANGSUNG menjadi stok FG, jadi justru di
-            // sinilah pemeriksaannya paling menentukan — satu salah ketik
-            // menambah persediaan yang tidak pernah diproduksi.
-            if ($denied = $this->rejectImpossibleStage($data_get, $data_transaction, 3, $total_ok3, $total_ng3)) {
-                return $denied;
-            }
-
-            $this->alsoRecordStage(
-                $data_get, $data_transaction, 3, $total_ok3, $total_ng3,
-                $employee_id, $this->request->getPost('note3'),
-            );
-
-            $data = array_merge($data, [
-                'total_ok3'    => $total_ok3,
-                'total_ng3'    => $total_ng3,
-                'employee_id3' => $employee_id,
-                'note3'        => $this->request->getPost('note3'),
-                'confirm3_by'  => $this->request->getPost('confirm3_by') ?: null,
-                'confirm3_at'  => $confirmAt3 ? $confirmAt3 . date(' H:i:s') : null,
-                'status'       => 3,
-            ]);
-
-            // Finishing (Check 3): update checkup dan stok FG harus atomic.
-            // Checkup update DULU, baru stok FG — supaya kalau checkup gagal, stok tidak ikut berubah.
-            $db = \Config\Database::connect();
-            $db->transStart();
-
-            $this->checkupModel->update($id, $data);
-
-            $productDetailRow = $this->mainProductDetailModel
-                ->where('id', $data_get->product_id)
-                ->get()->getFirstRow();
-            if ($productDetailRow) {
-                // §51: jumlah good dari QC final langsung menjadi persediaan FG subcon.
-                $finalGood = (int) $this->request->getPost('total_ok3');
-                if ($finalGood > 0) {
-                    ServiceFactory::inventoryService()->postForDetail(
-                        mainProductDetailId: (int) $productDetailRow->id,
-                        type: InventoryMovementType::FG_PRODUCTION,
-                        baseQty: $finalGood,
-                        documentType: 'checkup',
-                        documentId: (int) $id,
-                        actorId: (int) (session()->get('user_id') ?? 0) ?: null,
-                    );
-                }
-            }
-
-            $this->ngCheckupModel->where('checkup_id', $id)->delete();
-            foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
-                if ($master_checkup_id) {
-                    $this->ngCheckupModel->insert([
-                        'checkup_id' => $id,
-                        'master_checkup_id' => $master_checkup_id,
-                        'note' => $this->request->getPost('note_ng')[$i],
-                    ]);
-                }
-            }
-
-            if (! $db->transComplete()) {
-                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan data finishing checkup');
-            }
-
-            addLogHistory(session()->get('user_id'), 'UPDATE', 'checkups');
-            return redirect()->to('/dashboard/checkups')->with('success', 'Product updated successfully!');
-        }
-
-        if ($this->checkupModel->update($id, $data)) {
-            $this->ngCheckupModel->where('checkup_id', $id)->delete();
-            foreach (($this->request->getPost('master_checkup_id') ?? []) as $i => $master_checkup_id) {
-                if ($master_checkup_id) {
-                    $this->ngCheckupModel->insert([
-                        'checkup_id' => $id,
-                        'master_checkup_id' => $master_checkup_id,
-                        'note' => $this->request->getPost('note_ng')[$i],
-                    ]);
-                }
-            }
-            addLogHistory(session()->get('user_id'), 'UPDATE', 'checkups');
-            return redirect()->to('/dashboard/checkups')->with('success', 'Product updated successfully!');
-        } else {
+        if (! $this->checkupModel->update($id, $data)) {
             return redirect()->back()->withInput()->with('error', 'Failed to update product!');
         }
+
+        $this->replaceNgRows((int) $id);
+        addLogHistory(session()->get('user_id'), 'UPDATE', 'checkups');
+
+        return redirect()->to('/dashboard/checkups')->with('success', 'Product updated successfully!');
     }
     
     private function bomQtyToStockUnit(float $qty, ?int $bomUnitId, ?int $stockUnitId): float

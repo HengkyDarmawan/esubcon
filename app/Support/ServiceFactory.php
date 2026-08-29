@@ -73,6 +73,7 @@ use App\Services\FgReceiptService;
 use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
 use App\Services\PricingService;
+use App\Services\CheckupStageService;
 use App\Services\ReturService;
 use App\Services\ReturSjPdfService;
 use App\Services\ReturGrPdfService;
@@ -530,6 +531,17 @@ final class ServiceFactory
         return self::memo(
             FgReceiptService::class,
             fn (): FgReceiptService => new FgReceiptService(self::logger()),
+        );
+    }
+
+    /**
+     * Konfirmasi tahap QC, apa pun jumlah tahap pada alurnya (§45, §49, §51).
+     */
+    public static function checkupStageService(): CheckupStageService
+    {
+        return self::memo(
+            CheckupStageService::class,
+            fn (): CheckupStageService => new CheckupStageService(self::logger()),
         );
     }
 
