@@ -95,6 +95,8 @@ foreach ($transaction['details'] as $detail) {
 ?>
 <?php endforeach ?>
 
+    <?= $this->include('transactions/_material_planning') ?>
+
     <div class="row">
         <div class="col-md-12">
             <div class="card">

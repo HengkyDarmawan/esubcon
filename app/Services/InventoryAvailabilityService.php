@@ -11,15 +11,18 @@ use Psr\Log\LoggerInterface;
  * Memisahkan On Hand, Reserved, Available, Incoming, dan Projected
  * (AUDIT_AND_REFACTOR.md §22, §23, §24, §30, §112).
  *
- * §22 melarang mencampur konsep-konsep ini, dan sistem saat ini mencampurnya
- * pada titik yang paling mahal: `StockAllocationService::computeShortage()`
- * memperlakukan `main_product_details.quantity` — yaitu **On Hand** — sebagai
- * "available". Padahal reservasi memang dicatat (`stock_reservations`), hanya
- * saja tidak pernah dikurangkan dari angka yang dipakai untuk memutuskan berapa
- * yang perlu dipesan.
+ * §22 melarang mencampur konsep-konsep ini. Perencanaan PO sebenarnya SUDAH
+ * mengurangkan reservasi — di `AbstractTransactionService`, lewat
+ * `sumActiveBySubcon()` — jadi yang hilang bukan perhitungannya.
  *
- * Akibatnya satu kilogram fisik yang sama dapat dijanjikan ke dua transaksi
- * sekaligus, dan kekurangannya baru ketahuan saat produksi berjalan.
+ * Yang hilang adalah kemampuan MENYATAKAN angkanya: pengurangan itu terjadi di
+ * dalam satu method dan hasilnya tidak pernah muncul ke mana pun, sehingga
+ * tidak ada layar maupun laporan yang dapat membedakan kelimanya.
+ *
+ * Dan satu di antaranya memang tidak pernah dihitung sama sekali: **Incoming**
+ * (§24). Tanpa Incoming, §23 (kekurangan fisik vs proyeksi) dan §112 (jangan
+ * bilang "stok cukup" bila yang membuatnya cukup hanya barang dalam perjalanan)
+ * tidak dapat dinyatakan sama sekali.
  *
  * Lima angka yang dibedakan §22–§24:
  *
@@ -204,6 +207,90 @@ final class InventoryAvailabilityService
                 $this->snapshot((int) $row['id']),
             );
         }, $rows);
+    }
+
+    /**
+     * Baris perencanaan material untuk satu transaksi — bahan layar §112.
+     *
+     * §112 menuntut ketujuh angka ini dapat dibedakan di layar, dan memberi satu
+     * larangan yang tegas:
+     *
+     *   > Jangan beri tahu pengguna "STOK CUKUP" bila yang membuatnya cukup hanya
+     *   > barang yang masih dalam perjalanan.
+     *
+     * Karena itu `status` di bawah membedakan CUKUP dari CUKUP_SETELAH_KIRIMAN.
+     * Keduanya berarti "tidak perlu memesan lagi", tetapi hanya yang pertama
+     * berarti "boleh mulai produksi sekarang" (§79).
+     *
+     * `quantity_needed` berada dalam satuan stok, sama dengan On Hand, sehingga
+     * keduanya sebanding — lihat catatan di `AbstractTransactionService`.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function planningForTransaction(int $transactionId): array
+    {
+        $rows = $this->db->table('material_order_details mod2')
+            ->select('mod2.id,
+                      mod2.material_id,
+                      mod2.quantity_needed,
+                      mod2.quantity_ordered,
+                      mod2.unit1,
+                      mp.code       AS material_code,
+                      mp.name       AS material_name,
+                      u.name        AS unit_name')
+            ->join('material_orders mo', 'mo.id = mod2.material_order_id')
+            ->join('main_product_details mpd', 'mpd.id = mod2.material_id', 'left')
+            ->join('main_products mp', 'mp.id = mpd.main_product_id', 'left')
+            ->join('units u', 'u.id = mp.unit_id', 'left')
+            ->where('mo.purchase_order_id', $transactionId)
+            ->where('mod2.is_manual', false)
+            ->orderBy('mp.code', 'ASC')
+            ->get()->getResultArray();
+
+        return array_map(function (array $row) use ($transactionId): array {
+            $detailId = (int) $row['material_id'];
+
+            // Reservasi transaksi ini sendiri bukan penghalang bagi dirinya
+            // sendiri — yang ingin diketahui adalah "berapa yang tersisa untuk
+            // saya", bukan "berapa yang tersisa setelah saya mengambil bagian".
+            $snapshot = $this->snapshot($detailId, $transactionId);
+            $shortage = $this->shortage($detailId, $row['quantity_needed'], $transactionId);
+
+            return array_merge($snapshot, [
+                'material_order_detail_id' => (int) $row['id'],
+                'material_code'            => $row['material_code'],
+                'material_name'            => $row['material_name'],
+                'unit_name'                => $row['unit_name'],
+                'requirement'              => $shortage['requirement'],
+                'quantity_ordered'         => $this->normalize($row['quantity_ordered']),
+                'physical_shortage'        => $shortage['physical_shortage'],
+                'projected_shortage'       => $shortage['projected_shortage'],
+                'status'                   => $this->planningStatus($shortage),
+            ]);
+        }, $rows);
+    }
+
+    /**
+     * Label yang boleh ditampilkan ke pengguna (§112).
+     *
+     * Dibuat sebagai tiga keadaan, bukan dua, justru karena §112 melarang
+     * menyamakan "cukup" dengan "cukup setelah kiriman tiba".
+     *
+     * @param array{requirement:string, physical_shortage:string, projected_shortage:string|null} $shortage
+     */
+    private function planningStatus(array $shortage): string
+    {
+        if (bccomp($shortage['physical_shortage'], '0', self::SCALE) <= 0) {
+            return 'CUKUP';
+        }
+
+        if ($shortage['projected_shortage'] === null) {
+            return 'BELUM_DAPAT_DIPASTIKAN';
+        }
+
+        return bccomp($shortage['projected_shortage'], '0', self::SCALE) <= 0
+            ? 'CUKUP_SETELAH_KIRIMAN'
+            : 'KURANG';
     }
 
     // ---------------------------------------------------------------- privat

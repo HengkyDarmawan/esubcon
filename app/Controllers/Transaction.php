@@ -249,6 +249,13 @@ class Transaction extends BaseController
             'materialOrders'   => ServiceFactory::materialOrderRepository()->findOrdersByTransaction($id),
             'units'            => ServiceFactory::unitRepository()->allNewestFirst(),
             'unitConversions'  => ServiceFactory::unitConversionRepository()->allNewestFirst(),
+
+            // §112: ketujuh angka perencanaan harus dapat dibedakan di layar.
+            // §25, §116: selisih kirim-terima dan sisa kewajiban harus terlihat
+            // oleh IRC, bukan hanya tersimpan.
+            'planning'         => ServiceFactory::inventoryAvailabilityService()->planningForTransaction($id),
+            'variances'        => ServiceFactory::materialReceiptService()->deliveryVariances($id),
+            'outstanding'      => ServiceFactory::materialReceiptService()->outstandingByOrderLine($id),
         ]);
     }
 

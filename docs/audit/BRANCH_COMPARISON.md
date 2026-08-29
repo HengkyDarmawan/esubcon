@@ -941,7 +941,7 @@ Available tetap dapat dihitung dalam keadaan itu, dan tetap ditampilkan.
   `sumActiveBySubcon()` sendiri alih-alih lewat service ini. Perilakunya sama; menyatukannya adalah
   pembersihan tersendiri yang tidak mengubah hasil.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 8
 
 ```
 php spark routes                   → 292 rute
@@ -949,7 +949,7 @@ vendor/bin/phpunit --no-coverage   → OK (114 tests, 248 assertions)
 php spark inventory:reconcile      → tidak ada selisih
 ```
 
-| Temuan | Status di `port-foundation` |
+| Temuan | Status setelah Port 8 |
 |---|---|
 | H-01, C-03, C-04 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
@@ -970,3 +970,112 @@ php spark inventory:reconcile      → tidak ada selisih
 | 10 | QC configurable per subcon | §45 | jalur B masih dua stage hardcoded |
 | 11 | `document_references` | §64 | referensi dokumen jamak |
 | 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
+
+### Port 9 — Layar Perencanaan, Selisih & Sisa Kewajiban (§25, §112, §116) · selesai
+
+Port 7 dan 8 menghasilkan angka yang §25 dan §112 minta **ditampilkan**, tetapi keduanya baru dapat
+dilihat lewat perintah CLI. Bagi operator IRC, angka yang hanya ada di terminal sama saja dengan
+tidak ada.
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Views/transactions/_material_planning.php` | baru — tiga panel |
+| `app/Views/transactions/material.php` | + satu baris `include` |
+| `app/Controllers/Transaction.php` | `material()` mengirim `planning`, `variances`, `outstanding` |
+| `app/Services/InventoryAvailabilityService.php` | + `planningForTransaction()`, `planningStatus()` |
+| `tests/database/MaterialPlanningViewTest.php` | baru — 10 test |
+
+Tanpa migration dan tanpa rute baru: panelnya menempel pada layar Material Order yang sudah ada,
+sehingga penjagaan kepemilikan dari port 3 (`denyUnlessOwnsTransaction`) tetap berlaku apa adanya
+(§5).
+
+#### Tiga status, bukan dua
+
+§112 memberi larangan yang sangat spesifik:
+
+> Jangan beri tahu pengguna "STOK CUKUP" bila yang membuatnya cukup hanya barang yang masih dalam
+> perjalanan.
+
+Karena itu statusnya dibedakan menjadi tiga:
+
+| Status | Artinya |
+|---|---|
+| **Cukup** | boleh mulai produksi sekarang |
+| **Cukup setelah kiriman tiba** | tidak perlu memesan lagi, tetapi **belum** boleh mulai (§79) |
+| **Kurang** | perlu memesan |
+| *Belum dapat dipastikan* | Incoming tidak dapat dihitung — bukan klaim aman |
+
+Dua yang pertama sama-sama berarti "tidak perlu memesan lagi", dan justru itu yang membuatnya mudah
+disamakan. Yang membedakan adalah apakah barangnya sudah ada di tangan.
+
+#### Larangan §112 dijaga oleh test yang merender layarnya
+
+Aturan itu tidak dapat dijaga oleh test service saja, karena yang dilanggar adalah **apa yang muncul
+di layar**. `MaterialPlanningViewTest` merender panelnya sungguhan dan memeriksa teks yang keluar:
+
+```php
+$this->assertStringContainsString('Cukup setelah kiriman tiba', $html);
+$this->assertStringNotContainsString('>Cukup</span>', $html);
+```
+
+Skenarionya: kebutuhan 100, On Hand 40, Incoming 60. Kekurangan fisiknya tetap 60 dan ditampilkan
+apa adanya; yang nol hanyalah kekurangan proyeksinya.
+
+#### Yang ditampilkan
+
+**Perencanaan Material** — sebelas kolom: Material, Kebutuhan, On Hand, Reserved, Available,
+Incoming, Projected, Kurang (fisik), Kurang (proyeksi), Satuan, Status. Available dicetak tebal
+karena itulah angka yang menentukan boleh-tidaknya produksi dimulai.
+
+**Selisih Penerimaan** — per surat jalan: dikirim, diterima, selisih. Baris yang kurang diberi
+latar peringatan.
+
+**Sisa Kewajiban Material** — per baris PO: disetujui, diterima, sisa, status turunan. Dengan
+catatan tetap bahwa nilai komersial PO tidak ikut turun (§27).
+
+Ketiganya memakai tanda `?` untuk angka yang belum dapat dihitung, dengan `title` yang menjelaskan
+sebabnya — bukan nol, yang akan terbaca sebagai "tidak ada masalah" (§149).
+
+#### Reservasi transaksi itu sendiri dikecualikan
+
+`planningForTransaction()` memanggil `snapshot()` dengan `excludeTransactionId` diisi transaksi yang
+sedang dibuka. Yang ingin diketahui operator adalah *"berapa yang tersisa untuk saya"*, bukan
+*"berapa yang tersisa setelah saya mengambil bagian"* — tanpa pengecualian ini, transaksi akan
+tampak menghalangi dirinya sendiri dan selalu terlihat kurang.
+
+#### Batas pengujian yang perlu diketahui
+
+Panelnya diuji dengan **dirender sungguhan** beserta datanya, dan rutenya diuji tidak fatal
+(`HTTP 302` ke login, bukan `500`). Tetapi saya **belum menelusurinya lewat sesi login sungguhan** —
+tampilan visualnya (lebar tabel, perilaku responsif) belum saya lihat langsung.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 292 rute
+vendor/bin/phpunit --no-coverage   → OK (124 tests, 277 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-01 harga tanpa konversi satuan | **beres** — menunggu satuan diisi pada 12 pricelist |
+| C-02 selisih & outstanding penerimaan | **beres** |
+| C-06 angka dashboard dikarang `rand()` | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§24 On Hand/Reserved/Available/Incoming | **beres** |
+| §23 kekurangan fisik vs proyeksi | **beres** |
+| **§25/§112/§116 angkanya terlihat operator** | **beres** |
+| §13 float pada jalur konversi lama | masih terbuka |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
+| 10 | QC configurable per subcon | §45–§50 | jalur B masih dua stage hardcoded |
+| 11 | `document_references` | §64, §65 | referensi dokumen jamak & layar telusur |
+| 12 | Audit log & immutability dokumen final | §66, §69 | belum tersentuh |
+| 13 | Riwayat persediaan di layar Main Product | §61, §111 | `InventoryService::history()` sudah siap |
