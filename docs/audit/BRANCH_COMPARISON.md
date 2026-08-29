@@ -2771,19 +2771,144 @@ menghindarinya. Kegagalannya dicatat ke log.
   berikutnya setelah dual-write terbukti berjalan pada data sungguhan.
 - **Jumlah pengeluaran masih dari BOM.** Konfirmasi operator menunggu layar §117.
 
+### Port 25 — Retur Dua Arah & Kondisi Stok (§22, §34, §35, §37, §57, §58, §64, §67, §111) · selesai
+
+Retur adalah modul terakhir di rantai §150 yang belum pernah dikerjakan. Cakupannya melebar karena
+satu temuan yang muncul saat menyiapkannya.
+
+#### Temuan: ada stok yang benar-benar hilang dari ledger
+
+```
+subcon  FG_SHIPMENT      −10
+IRC     FG_RECEIPT_IRC    +8
+         selisih kirim-terima = 0 → tidak ada REVERSAL
+                         ─────
+                          −2   ← ada di gudang, tidak ada di ledger
+```
+
+Barang yang ditolak hanya tercatat sebagai baris `fg_rejections` — sebuah **fakta**, tetapi tanpa
+**saldo**. Ini akibat langsung dari port 15: pemisahan diterima-baik/ditolak sudah benar menurut
+§57, tetapi yang ditolak lalu tidak diberi tempat.
+
+Lubang kedua: `FgRejectionDisposition::returnsToSubcon()` ada di enum tetapi **tidak pernah
+dipanggil** — barang yang diputuskan kembali ke subcon tidak pernah benar-benar berpindah.
+
+#### Kondisi stok disimpan sebagai kolom, bukan baris
+
+Ada **7 query yang menjoin `main_product_details` lewat (produk, subcon)**, termasuk perhitungan
+kebutuhan BOM di `Transactions.php:184` dan `:324`. Kalau kondisi dijadikan baris terpisah, join itu
+mendadak cocok ke banyak baris dan kebutuhan material terhitung **berlipat, diam-diam**.
+
+Sebagai kolom, `quantity` mempertahankan artinya persis seperti sekarang:
+
+```
+main_product_details
+  quantity              ← BAIK      (kolom lama, arti tidak berubah)
+  quantity_quarantine   ← KARANTINA (baru)
+  quantity_damaged      ← RUSAK     (baru)
+  quantity_rework       ← PERBAIKAN (baru)
+
+inventory_movements + stock_condition (bawaan GOOD)
+```
+
+Sehingga ketujuh query itu **tidak perlu disentuh**, dan Available/BOM/perencanaan/pemenuhan tetap
+benar. Terbukti: `material:outstanding` menghasilkan angka yang sama persis sebelum dan sesudah.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Enums/StockCondition.php` | baru — BAIK, KARANTINA, RUSAK, PERBAIKAN |
+| `app/Enums/ReturDirection.php` | baru — MATERIAL_TO_IRC, FG_TO_SUBCON |
+| `2026-08-29-310000_AddStockConditions.php` | baru |
+| `2026-08-30-100000_RestructureReturs.php` | baru |
+| `app/Services/InventoryService.php` | + kondisi pada `post()`, `balances()`, `transfer()`; `reconcile()` per kondisi |
+| `app/Services/ReturService.php` | baru |
+| `app/Services/ReturSjPdfService.php`, `ReturGrPdfService.php` | baru |
+| `app/Services/FgReceiptService.php` | posting kedua sisi, disposisi menggerakkan stok, `awaitingReturn()` |
+| `app/Controllers/DeliveryProduct.php` | qty tolak diposting ke karantina |
+| `app/Controllers/Retur.php`, `app/Models/ReturModel.php` | disusun ulang di atas service |
+| `app/Controllers/PdfController.php` | PDF retur dari berkas tersimpan |
+| `app/Views/dashboards/retur.php` | disusun ulang, lintas transaksi |
+| `app/Views/dashboards/main_product_detail.php` | kolom rincian kondisi (§111) |
+| `app/Views/fg_rejections/_awaiting_return.php` | baru |
+| `app/Views/pdf/sj_retur.php`, `po_gr_retur.php` | disusun ulang, arah-agnostik |
+| `app/Commands/MigrateTests.php` | baru |
+| 4 berkas test | baru — 37 test |
+
+#### Ledger kini seimbang
+
+```
+subcon  FG_SHIPMENT      −10  BAIK
+IRC     FG_RECEIPT_IRC    +8  BAIK
+IRC     FG_RECEIPT_IRC    +2  KARANTINA   ← menutup kebocorannya
+                        ─────
+                           0
+
+retur:  IRC    RETUR_OUT  −2  KARANTINA
+        subcon RETUR_IN   +2  BAIK
+                        ─────
+                           0  tetap seimbang
+```
+
+#### Retur sebagai dokumen dua arah dan lintas transaksi
+
+Bentuk lamanya tidak dapat menampung kejadian yang sebenarnya: `returs.transaction_id` dan
+`delivery_product_id` masing-masing **tunggal**, dan `retur_details` tidak punya `transaction_id`
+sama sekali. §64 menyebut persis keadaan ini — kolom tunggal akhirnya dikosongkan begitu sumbernya
+lebih dari satu. Kedua tabel **kosong (0 baris)**, jadi ditata ulang tanpa memindahkan data siapa
+pun; migration-nya menolak berjalan bila ternyata ada isinya.
+
+Pengurangan dan penambahan sengaja **tidak** terjadi pada saat yang sama:
+
+```
+terbit (surat jalan)  → stok PENGIRIM berkurang, barangnya di jalan
+konfirmasi (GR)       → stok PENERIMA bertambah sebesar yang DITERIMA (§37)
+                        selisihnya dikembalikan ke pengirim (REVERSAL)
+```
+
+Retur material ke IRC sengaja tidak simetris: stok subcon berkurang, IRC **tidak** bertambah
+(§34/§35). Bukti terimanya tetap terbit.
+
+#### Dua kekeliruan `ReturModel::confirmRetur()` — hilang bersama methodnya
+
+1. Barisnya dicari lewat `main_product_details.id`, lalu hasilnya ditulis dengan
+   `$mainProductModel->update($detail['product_id'], …)` — id baris **stok** dipakai memperbarui
+   tabel **produk**. Yang berubah adalah produk lain yang kebetulan ber-id sama.
+2. Cabang `else`-nya menyisipkan `subcon_id` dan `is_active` ke `main_products`, yang tidak punya
+   kedua kolom itu — jalur itu tidak pernah dapat berhasil.
+
+Inilah dua kekeliruan yang membuat port 6 dilewati. Keduanya kini tidak ada lagi: stok hanya berubah
+lewat `InventoryService`.
+
+#### Temuan sampingan: `php spark migrate -g tests` berbahaya
+
+`service('migrations')` memakai koneksi group **default**; `-g` hanya mengganti nama group untuk
+penyaringan riwayat. Riwayat dibaca dari database **kerja**, disaring ke group `tests`, hasilnya
+kosong — lalu **seluruh** migration dijalankan dari `InitialSchema` **terhadap database kerja**. Yang
+menyelamatkan keadaan hanyalah kegagalan di migration pertama. Penggantinya `spark migrate:tests`,
+yang membuat runner-nya sendiri dengan koneksi group `tests`.
+
+#### Yang belum berubah, dan itu disengaja
+
+- **`materials.quantity`** (stok global tanpa pemilik) masih di luar ledger.
+- **Kondisi belum dipakai jalur material.** Penerimaan material masih seluruhnya BAIK; §37 sudah
+  memisahkan qty diterima, tetapi belum ada layar yang menyatakan sebagian di antaranya cacat.
+
 ### Ringkasan sejauh ini
 
 ```
-php spark routes                   → 300 rute
-vendor/bin/phpunit --no-coverage   → OK (288 tests, 611 assertions)
-php spark inventory:reconcile      → tidak ada selisih
+php spark routes                   → 299 rute
+vendor/bin/phpunit --no-coverage   → OK (334 tests, 708 assertions)
+php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
+php spark material:outstanding     → tidak berubah (regresi utama port 25)
 ```
 
 | Temuan | Status di `port-foundation` |
 |---|---|
 | H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
 | §8–§11 dimensi & satuan dasar | **beres** |
-| C-08 stok tanpa ledger | **sebagian** — retur tersisa |
+| C-08 stok tanpa ledger | **beres** — kecuali `materials.quantity` |
 | §22–§25, §112 perencanaan & selisih terlihat | **beres** |
 | §48/§102 aritmetika QC | **beres** |
 | §63–§65 rantai referensi dokumen | **beres** |
@@ -2795,12 +2920,15 @@ php spark inventory:reconcile      → tidak ada selisih
 | §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
 | §67/§124 sidik jari & immutability PDF | **beres** |
 | **§45/§49 alur & revisi QC** | **beres** — pembacaan masih dari kolom lama |
+| **§22/§58/§111 kondisi stok** | **beres** |
+| **§34/§35/§37/§64 retur dua arah lintas transaksi** | **beres** |
 
 ### Yang tersisa
 
 | Pekerjaan | Butuh |
 |---|---|
-| **Retur ke ledger** | keputusan pemilik proyek atas dua kekeliruan di `ReturModel` |
 | **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
+| `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
+| Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
 | Pembacaan QC dari `checkup_stages` | setelah dual-write terbukti pada data sungguhan |
 | Layar: §117 konfirmasi pengeluaran, revisi QC, riwayat audit, telusur dokumen penuh | — |
