@@ -2457,7 +2457,7 @@ yang jelas (§141) — dan hak yang harus diberikan manual cenderung tidak perna
 Scope perusahaan tetap ditegakkan di server (§5): `quarantined()` menyaring per transaksi, jadi
 penyaringan per perusahaan dilakukan di controller — bukan disembunyikan di layar.
 
-### Ringkasan sejauh ini
+### Ringkasan setelah Port 21
 
 ```
 php spark routes                   → 300 rute
@@ -2487,6 +2487,96 @@ php spark inventory:reconcile      → tidak ada selisih
 | # | Port | Menutup | Catatan |
 |---|---|---|---|
 | 22 | Hash & immutability PDF | §67 | belum tersentuh sama sekali |
+| 23 | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
+| 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
+| — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |
+
+### Port 22 — Sidik Jari & Immutability PDF (§67, §124) · selesai
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Database/Migrations/2026-08-29-290000_CreateDocumentPdfs.php` | baru |
+| `app/Services/DocumentPdfService.php` | baru |
+| `app/Commands/DocumentsVerifyHash.php` | baru — `spark documents:verify-hash` |
+| 7 berkas `*PdfService.php` | mencatat sidik jari saat PDF terbit |
+| `tests/database/DocumentPdfServiceTest.php` | baru — 9 test |
+
+#### "Tidak ditimpa" bukan hal yang sama dengan "tidak berubah"
+
+Sebagian §67 sudah terpenuhi sebelum port ini: ketujuh generator PDF menolak menimpa berkas yang
+sudah ada — *"Generate once, never overwrite."* Jadi PDF tidak berubah hanya karena diunduh ulang.
+
+Tetapi itu hanya mencegah **aplikasi** menimpanya. Berkas di disk dapat diganti dari luar, dan tanpa
+sidik jari tidak ada satu pun cara mengetahuinya. Pada dokumen yang dipakai untuk settlement
+(§27, §82), PDF yang diam-diam diganti akan terlihat sah — dan satu-satunya pembandingnya adalah
+ingatan orang.
+
+Dua hal yang juga belum ada: catatan **kapan** PDF diterbitkan dan **oleh siapa**, serta revisinya
+(§67 menyebut "document revision/version" secara khusus).
+
+#### Append-only, supaya perubahannya dapat ditelusuri
+
+`document_pdfs` tidak pernah menimpa barisnya. Penerbitan ulang dengan isi berbeda menjadi **revisi
+baru**, sehingga sidik jari yang lama tetap ada — itulah yang membuat perubahannya dapat
+**ditelusuri**, bukan sekadar terdeteksi.
+
+Sebaliknya, menerbitkan ulang PDF yang **identik** tidak menghasilkan revisi: isinya sama, jadi
+tidak ada yang berubah untuk dicatat.
+
+#### Tiga keadaan, bukan dua
+
+Verifikasi membedakan `OK`, `MODIFIED`, dan `MISSING`. Berkas yang hilang bukan hal yang sama dengan
+berkas yang berubah — penanganannya berbeda, jadi keadaannya juga dibedakan.
+
+Test terpenting justru yang **mengubah berkasnya**, lalu memastikan perubahannya tertangkap. Sidik
+jari yang tidak pernah diuji terhadap perubahan sungguhan hanya memberi rasa aman.
+
+#### Kegagalan mencatat tidak menggagalkan penerbitan
+
+PDF yang sudah benar lebih berharga daripada catatannya. Kegagalan pencatatan dicatat ke log, dan
+`documents:verify-hash` akan menampilkan apa yang belum tercatat.
+
+#### `documents:verify-hash` — disebut §124 secara harfiah
+
+Perintahnya menolak menyarankan penerbitan ulang sebagai jalan keluar bagi PDF yang berubah:
+menerbitkan ulang **menghapus bukti** bahwa perubahannya pernah terjadi. Yang disarankan adalah
+menelusuri sebabnya lebih dulu.
+
+#### Catatan: jalur disimpan relatif terhadap `FCPATH`
+
+Catatan menyimpan jalur relatif, bukan absolut — supaya tetap berlaku bila aplikasi dipindah
+direktori. Verifikasi menyusunnya kembali dari `FCPATH`.
+
+### Ringkasan sejauh ini
+
+```
+php spark routes                   → 300 rute
+vendor/bin/phpunit --no-coverage   → OK (269 tests, 569 assertions)
+php spark inventory:reconcile      → tidak ada selisih
+php spark documents:verify-hash    → belum ada PDF tercatat (belum ada yang diterbitkan)
+```
+
+| Temuan | Status di `port-foundation` |
+|---|---|
+| H-01, C-03, C-04, C-01, C-02, C-06 | **beres** |
+| §8–§11 dimensi & satuan dasar | **beres** |
+| C-08 stok tanpa ledger | **sebagian** — retur & `materials` tersisa |
+| §22–§25, §112 perencanaan & selisih terlihat | **beres** |
+| §48/§102 aritmetika QC | **beres** |
+| §63–§65 rantai referensi dokumen | **beres** |
+| §66/§69 immutability & jejak audit | **sebagian** |
+| §28–§33, §113, §114 Material Request & MOQ | **beres** |
+| §42–§44, §117 issue/return & konsumsi | **beres** |
+| §56–§58, §120, §121 accept/reject & disposisi | **beres** |
+| §15/§16/§68 versi BOM & snapshot | **beres** |
+| §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
+| **§67/§124 sidik jari & immutability PDF** | **beres** |
+| §45 alur QC per subcon | **sebagian** |
+
+### Berikutnya
+
+| # | Port | Menutup | Catatan |
+|---|---|---|---|
 | 23 | `checkup_stages` + migrasi riwayat QC | sisa §45, §49 | harus memindahkan riwayat tanpa merusaknya |
 | 6b | Retur + `materials.quantity` ke ledger | sisa C-08 | butuh keputusan pemilik proyek |
 | — | **Role PRINCIPAL** | §4, §114 | butuh keputusan pemilik proyek |

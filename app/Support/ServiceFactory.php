@@ -63,6 +63,7 @@ use App\Services\InventoryAvailabilityService;
 use App\Services\AuditService;
 use App\Services\BomRevisionService;
 use App\Services\DocumentReferenceService;
+use App\Services\DocumentPdfService;
 use App\Services\DocumentFinalityService;
 use App\Services\ScheduleLifecycleService;
 use App\Services\QualityControlService;
@@ -438,6 +439,17 @@ final class ServiceFactory
         return self::memo(
             DocumentFinalityService::class,
             fn (): DocumentFinalityService => new DocumentFinalityService(self::logger()),
+        );
+    }
+
+    /**
+     * Sidik jari PDF final (§67, §124).
+     */
+    public static function documentPdfService(): DocumentPdfService
+    {
+        return self::memo(
+            DocumentPdfService::class,
+            fn (): DocumentPdfService => new DocumentPdfService(self::logger()),
         );
     }
 

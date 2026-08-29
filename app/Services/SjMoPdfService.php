@@ -52,6 +52,26 @@ final class SjMoPdfService
         if (file_put_contents($path, $bytes) === false) {
             throw new \RuntimeException('Failed to write PDF: ' . $path);
         }
+
+        // §67: catat sidik jari SHA-256 begitu PDF terbit, supaya
+        // perubahan berkas kelak dapat dideteksi. "Tidak ditimpa oleh
+        // aplikasi" bukan hal yang sama dengan "tidak berubah": berkas
+        // di disk dapat diganti dari luar.
+        //
+        // Kegagalan mencatat TIDAK menggagalkan penerbitan — PDF yang
+        // sudah benar lebih berharga daripada catatannya, dan
+        // `documents:verify-hash` akan menampilkan yang belum tercatat.
+        try {
+            \App\Support\ServiceFactory::documentPdfService()->record(
+                type: \App\Enums\DocumentType::TRANSACTION,
+                documentId: $transactionId,
+                pdfKind: 'sj_mo',
+                filePath: $path,
+            );
+        } catch (\Throwable $e) {
+            $this->logger->error('[PDF] Gagal mencatat sidik jari sj_mo: ' . $e->getMessage());
+        }
+
         return $path;
     }
 
