@@ -3291,11 +3291,75 @@ Ketiganya ketahuan hanya karena testnya menuntut data **benar-benar ada**, bukan
 nilai balik. Sebuah test yang hanya memastikan `revise()` mengembalikan angka akan lulus pada
 ketiganya.
 
+### Port 31 — Layar Jejak Audit (§69) & Telusur Dokumen (§65) · selesai
+
+Keduanya sudah **tercatat lengkap** sejak port 12 dan 13:
+
+| Sudah ada | Yang tidak ada |
+|---|---|
+| `audit_logs` — before/after, alasan, pelaku, IP | pembacanya |
+| `document_references` + `trace()` yang sudah jadi | layarnya |
+
+`historyFor()` menuntut nomor dokumennya **diketahui lebih dulu**, dan `trace()` hanya dipanggil
+dari satu layar schedule serta satu perintah CLI. Pertanyaan yang paling sering diajukan karena itu
+tidak dapat dijawab sama sekali:
+
+```
+"siapa yang mengubah harga bulan lalu?"
+"persetujuan apa saja yang diberikan pekan ini?"
+"dokumen ini berasal dari mana?"
+```
+
+Jejak yang tersimpan tetapi tidak dapat ditelusuri hanya memberi rasa aman — dan §69 mencantumkan
+daftar perubahan yang wajib diaudit justru supaya daftar itu dapat dibaca kembali.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/AuditService.php` | + `search()`, `find()`, `filterOptions()` |
+| `app/Controllers/AuditLog.php` | baru |
+| `app/Views/audit_logs/*` | baru — daftar, rincian, telusur, pohon rantai |
+| `2026-08-30-600000_AddAuditLogMenu.php` | baru — menu & hak akses (`view` saja) |
+| `tests/database/AuditLogViewTest.php` | baru — 11 test |
+
+#### Tiga hal yang dijaga di `search()`
+
+- **Jumlahnya dihitung dari builder yang SAMA**, sebelum limit dipasang — kalau tidak, halaman kedua
+  menjanjikan sesuatu yang tidak ada.
+- **"Sampai tanggal X" memuat seluruh hari itu.** Tanpa jamnya, kejadian pada tanggal tersebut
+  terpotong seluruhnya, dan yang mencari menyimpulkan tidak ada apa-apa.
+- **Pilihan penyaring diambil dari data**, bukan daftar tetap (§149). Menawarkan aksi yang tidak
+  pernah ada membuat orang mengira jejaknya kosong padahal ia sedang menyaring sesuatu yang mustahil.
+
+#### Layarnya
+
+Yang ditampilkan lebih dulu adalah **nama kolom yang berubah**, bukan potret lengkapnya. Urutan
+sebaliknya menuntut pembacanya membandingkan dua dokumen JSON sebelum sampai ke inti — dan
+kebanyakan berhenti sebelum itu. `changed_fields` disimpan terpisah sejak port 12 justru untuk ini.
+
+Telusur dokumen sebagai **pohon berjenjang**, bukan daftar datar: rantainya memang bercabang lalu
+bertemu kembali (§65), dan kedalamannya yang menunjukkan mana lahir dari mana. Tiap nomor dapat
+diklik untuk menelusuri dari sana (§65, §110). Terpisah dari panel rujukan langsung di dokumen
+(§92), yang sengaja dangkal supaya dokumennya tidak tenggelam oleh seluruh rantainya.
+
+#### Hanya untuk sisi pemberi kerja
+
+`audit_logs.subcon_id` **jarang terisi** — sebagian besar pemanggil `record()` tidak menyebutkannya.
+Menyaring per perusahaan karena itu akan menyembunyikan hampir seluruh jejaknya dari subcon
+sekaligus membocorkan sisanya. §4 menempatkan "audit visibility" pada SUPER_ADMIN; §5 menuntut gagal
+tertutup.
+
+Gerbangnya diperiksa di controller, bukan hanya lewat izin menu: satu izin yang terlanjur diberikan
+akan membuka semuanya sekaligus. Izinnya sendiri sengaja hanya `view` — jejak audit tidak boleh
+disunting maupun dihapus (§66, §73), dan menyediakan `edit`/`delete` berarti membuka pintu yang
+seharusnya tidak ada.
+
 ### Ringkasan sejauh ini
 
 ```
-php spark routes                   → 310 rute
-vendor/bin/phpunit --no-coverage   → OK (431 tests, 928 assertions)
+php spark routes                   → 313 rute
+vendor/bin/phpunit --no-coverage   → OK (442 tests, 952 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
 ```
@@ -3310,7 +3374,8 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 | **§52/§53 overproduksi & FG bebas** | **beres** |
 | §48/§102 aritmetika QC | **beres** |
 | §63–§65 rantai referensi dokumen | **beres** |
-| §66/§69 immutability & jejak audit | **sebagian** |
+| §66/§69 immutability & jejak audit | **beres** — termasuk layar telusurnya |
+| **§65 telusur rantai dokumen** | **beres** |
 | **§3/§4/§114 kedudukan pemberi & penerima kerja** | **beres** |
 | §28–§33, §113, §114 Material Request & MOQ | **beres** |
 | **§42–§44, §117 issue/return & konsumsi** | **beres** |
@@ -3328,5 +3393,4 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 |---|---|
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
 | Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
-| Layar: riwayat audit (§69), telusur dokumen penuh (§65) | — |
 | Peta 26 kasus §101 ke test yang ada | — |
