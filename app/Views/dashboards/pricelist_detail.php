@@ -166,6 +166,7 @@
                     </button>
                 </div>
                 <form action="<?= route('pricelists.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body row">
                         <div class="col-sm-6">
                             <div class="form-group">
@@ -272,6 +273,7 @@
                     </button>
                 </div>
                 <form id="editPricelistForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body row">
                         <div class="col-sm-6">
                             <div class="form-group">
@@ -511,6 +513,7 @@
                     </button>
                 </div>
                 <form action="<?= route('pricelists.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="alert alert-info">
                             <strong>Instructions:</strong>

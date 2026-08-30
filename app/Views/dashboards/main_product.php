@@ -240,6 +240,7 @@
                     </button>
                 </div>
                 <form action="<?= base_url('main_product') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="category">Category</label>
@@ -301,6 +302,7 @@
                     </button>
                 </div>
                 <form id="editProductForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_category">Category</label>
@@ -411,6 +413,7 @@
                     </button>
                 </div>
                 <form action="<?= route('main_product.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="text-center mb-3">
                             <a href="<?= route('main_product.template') ?>" class="btn btn-success btn-border btn-round mr-2 w-100">

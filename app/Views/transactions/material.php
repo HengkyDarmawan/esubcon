@@ -109,6 +109,7 @@ foreach ($transaction['details'] as $detail) {
 
                             <?php if ($shortage_total == 99 && $materialOrders == null && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('dashboard.transactions.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <?= csrf_field() ?>
                                     <button type="submit" class="btn btn-sm btn-info" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Generate PO Material
                                     </button>
@@ -117,6 +118,7 @@ foreach ($transaction['details'] as $detail) {
 
                             <?php if ($shortage_total == 99 && $materialOrders != null && ($transaction['status_sj'] == 0) && user_permission('transactions.approve')): ?>
                                 <form action="<?= route('transactions.material_save', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <?= csrf_field() ?>
                                     <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Create material order for this purchase order?')">
                                         <i class="fa fa-plus"></i> Save PO Material
                                     </button>
@@ -125,10 +127,11 @@ foreach ($transaction['details'] as $detail) {
                             
                             <?php if ($shortage_total == 99 && ($transaction['status_sj'] == 1)): ?>
                                 <!-- <a href="<?= route("dashboard.transactions.download_sj", $transaction['id']) ?>" target="_blank" class="btn btn-sm btn-danger text-white"><i class="fa fa-download"></i> Download SJ</a> -->
-                                <a href="<?= base_url('files/po_material/po_material_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
 
                                 <?php if (user_permission('transactions.create')): ?>
                                 <form action="<?= route('transactions.material_approve', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <?= csrf_field() ?>
                                     <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Konfirmasi order material yang sudah disesuaikan minimum order IRC?')">
                                         <i class="fa fa-check"></i> Konfirmasi Order Material (Sesuai Min. Order IRC)
                                     </button>
@@ -137,7 +140,7 @@ foreach ($transaction['details'] as $detail) {
                             <?php endif ?>
                             
                             <?php if ($transaction['status_sj'] == 3): ?>
-                                <a href="<?= base_url('files/po_material/po_material_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
                                 <span class="badge badge-success">PO Material Terkirim</span>
                             <?php endif ?>
                         </div>
@@ -252,6 +255,7 @@ foreach ($transaction['details'] as $detail) {
                 </button>
             </div>
             <form id="editMaterialForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="edit_quantity_ordered">Quantity Order</label>

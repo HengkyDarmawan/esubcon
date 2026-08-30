@@ -24,12 +24,7 @@ final class DeliveryProductPoGrPdfService
 
     public function pathFor(int $deliveryId): string
     {
-        return FCPATH . self::REL_DIR . 'delivery_product_po_gr_' . $deliveryId . '.pdf';
-    }
-
-    public function publicUrlFor(int $deliveryId): string
-    {
-        return base_url(self::REL_DIR . 'delivery_product_po_gr_' . $deliveryId . '.pdf');
+        return config('DocumentStorage')->pathFor(self::REL_DIR, 'delivery_product_po_gr_' . $deliveryId . '.pdf');
     }
 
     public function fileExists(int $deliveryId): bool

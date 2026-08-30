@@ -24,12 +24,7 @@ final class PoMaterialPdfService
 
     public function pathFor(int $transactionId): string
     {
-        return FCPATH . self::REL_DIR . 'po_material_' . $transactionId . '.pdf';
-    }
-
-    public function publicUrlFor(int $transactionId): string
-    {
-        return base_url(self::REL_DIR . 'po_material_' . $transactionId . '.pdf');
+        return config('DocumentStorage')->pathFor(self::REL_DIR, 'po_material_' . $transactionId . '.pdf');
     }
 
     public function fileExists(int $transactionId): bool

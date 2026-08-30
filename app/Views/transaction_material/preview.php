@@ -82,6 +82,7 @@ foreach ($globalStock as $key => $val) {
 ?>
 
 <form action="<?= base_url('transaction_material/create') ?>" method="post">
+    <?= csrf_field() ?>
 <input type="hidden" name="transaction_id" value="<?= $transaction['id'] ?>">
 <?php foreach ($transaction['details'] as $index => $detail): ?>
     <div class="modal-header bg-primary text-white">

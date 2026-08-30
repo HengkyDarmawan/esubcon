@@ -12,7 +12,7 @@
                 <a href="<?= route('dashboard.transaction_service') ?>" class="btn btn-white btn-border btn-round mr-2">
                     <i class="fa fa-arrow-left"></i> Kembali
                 </a>
-                <a href="<?= base_url('files/po_service/po_service_' . $transaction['id'] . '.pdf') ?>"
+                <a href="<?= route_to('dashboard.transactions.download_po_service', $transaction['id']) ?>"
                    target="_blank" class="btn btn-primary btn-border btn-round">
                     <i class="fa fa-download"></i> Download PDF
                 </a>

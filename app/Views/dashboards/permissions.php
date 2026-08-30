@@ -137,6 +137,7 @@
                 </button>
             </div>
             <form id="permissionForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="row mb-3">
                         <div class="col-md-12">

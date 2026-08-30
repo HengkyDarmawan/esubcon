@@ -93,7 +93,7 @@ final class DocumentPdfService
             'document_id'   => $documentId,
             'document_code' => $this->documentCode($type, $documentId),
             'pdf_kind'      => $pdfKind,
-            // Disimpan relatif terhadap FCPATH agar catatan tetap berlaku
+            // Disimpan relatif terhadap akar penyimpanan agar catatan tetap berlaku
             // meski aplikasi dipindah direktori.
             'file_path'     => $this->relativePath($filePath),
             'file_size'     => filesize($filePath) ?: null,
@@ -183,9 +183,13 @@ final class DocumentPdfService
      */
     private function verifyRow(array $row): array
     {
-        $path = FCPATH . ltrim((string) $row['file_path'], '/\\');
+        // Dicari di akar penyimpanan sekarang, lalu di akar lama. Dokumen yang
+        // terbit sebelum port 34 tercatat dengan jalur relatif yang sama tetapi
+        // berada di bawah `public/` — catatannya tetap harus dapat diperiksa
+        // (§89: jangan menganggap data lama sudah punya referensi yang baru).
+        $path = config('DocumentStorage')->locate((string) $row['file_path']);
 
-        if (! is_file($path)) {
+        if ($path === null) {
             // Berkas yang hilang bukan hal yang sama dengan berkas yang
             // berubah — keduanya dibedakan supaya penanganannya juga berbeda.
             return [
@@ -220,12 +224,7 @@ final class DocumentPdfService
 
     private function relativePath(string $absolutePath): string
     {
-        $normalised = str_replace('\\', '/', $absolutePath);
-        $root       = str_replace('\\', '/', FCPATH);
-
-        return str_starts_with($normalised, $root)
-            ? substr($normalised, strlen($root))
-            : $normalised;
+        return config('DocumentStorage')->relativePath($absolutePath);
     }
 
     private function documentCode(DocumentType $type, int $documentId): ?string

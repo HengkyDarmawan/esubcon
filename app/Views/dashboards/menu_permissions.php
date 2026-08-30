@@ -156,6 +156,7 @@
                 </button>
             </div>
             <form action="<?= route('menu.permission.create', $menu['id']) ?>" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="menu_info">Menu</label>
@@ -193,6 +194,7 @@
                 </button>
             </div>
             <form id="editPermissionForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="edit_menu_info">Menu</label>

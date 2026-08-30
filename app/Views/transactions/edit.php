@@ -51,6 +51,7 @@
     <?php endif; ?>
 
     <form action="<?= route('transactions.update', $transaction['id']) ?>" method="post">
+        <?= csrf_field() ?>
         <div class="row mt--2">
             <div class="col-md-12">
                 <div class="card">

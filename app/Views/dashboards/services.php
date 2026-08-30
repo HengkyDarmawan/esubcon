@@ -130,6 +130,7 @@
                 </button>
             </div>
             <form action="<?= route('services.create') ?>" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="code">Code</label>
@@ -172,6 +173,7 @@
                 </button>
             </div>
             <form id="editServiceForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="edit_code">Code</label>

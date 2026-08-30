@@ -76,7 +76,18 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
+
+            // Port 34 (§74). Sebelum ini filternya dikomentari, sehingga 25
+            // `csrf_field()` yang sudah terpasang di view tidak pernah
+            // diperiksa — token yang tidak pernah diverifikasi sama saja
+            // dengan tidak ada token. Seluruh rute POST dapat dipalsukan.
+            //
+            // `Security::verify()` hanya menjaga POST/PUT/PATCH/DELETE; rute
+            // GET tidak tersentuh. Ke-125 form POST di aplikasi ini sudah
+            // memuat tokennya, termasuk satu-satunya POST lewat AJAX
+            // (`dashboards/menu_category_manage.php`).
+            'csrf',
+
             // 'invalidchars',
         ],
         'after' => [

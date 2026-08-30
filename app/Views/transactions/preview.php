@@ -234,6 +234,7 @@
                             <i class="fa fa-times"></i> Cancel
                         </a>
                         <form action="<?= route_to('transactions.save') ?>" method="post" class="d-inline">
+                            <?= csrf_field() ?>
                             <input type="hidden" name="action" value="save_draft">
                             <button type="submit" class="btn btn-info btn-lg"
                                     onclick="return confirm('Simpan transaksi ini? Pastikan semua data sudah benar.')">

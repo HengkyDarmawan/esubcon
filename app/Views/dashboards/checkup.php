@@ -297,6 +297,7 @@
                 </button>
             </div>
             <form action="<?= route('checkups.create') ?>" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body row">
                     <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
                         <div class="form-group">
@@ -437,6 +438,7 @@
                 </button>
             </div>
             <form id="editCheckupForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                         <div class="form-group">
                             <label for="date_use">Date</label>
@@ -667,6 +669,7 @@
                 </button>
             </div>
             <form id="processCheckupForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body row">
                     <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
                         <div class="form-group">

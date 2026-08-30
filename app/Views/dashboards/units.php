@@ -161,6 +161,7 @@
                     </button>
                 </div>
                 <form action="<?= route('units.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="name">Unit Name</label>
@@ -188,6 +189,7 @@
                     </button>
                 </div>
                 <form id="editUnitForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_name">Unit Name</label>

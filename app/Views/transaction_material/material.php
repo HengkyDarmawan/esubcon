@@ -189,6 +189,7 @@ $shortage_total = $needs_material ? 99 : 0;
 
                             <?php if ($shortage_total == 99 && user_permission('transaction_material.approve') && $transaction['status_sj'] == 0): ?>
                                 <form action="<?= route('dashboard.transaction_material.createMaterialOrder', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <?= csrf_field() ?>
                                     <?php $hasGenerated = !empty($transaction['generate_po_material_subcon_at']); ?>
                                     <button type="submit" class="btn btn-sm <?= $hasGenerated ? 'btn-warning' : 'btn-info' ?>"
                                         onclick="return confirm('<?= $hasGenerated ? 'Hitung ulang PO Material? Data lama akan diganti.' : 'Generate PO Material untuk transaksi ini?' ?>')">
@@ -200,6 +201,7 @@ $shortage_total = $needs_material ? 99 : 0;
 
                             <?php if ($shortage_total == 99 && !empty($transaction['generate_po_material_subcon_at']) && ($transaction['status_sj'] == 0) && user_permission('transaction_material.approve')): ?>
                                 <form action="<?= route('transaction_material.material_save', $transaction['id']) ?>" method="post" class="d-inline">
+                                    <?= csrf_field() ?>
                                     <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Simpan &amp; selesaikan PO Material untuk transaksi ini?')">
                                         <i class="fa fa-check"></i> Save PO Material
                                     </button>
@@ -207,7 +209,7 @@ $shortage_total = $needs_material ? 99 : 0;
                             <?php endif ?>
                             
                             <?php if ($transaction['status_sj'] == 3): ?>
-                                <a href="<?= base_url('files/po_material/po_material_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
+                                <a href="<?= route_to('dashboard.transactions.download_po_material', $transaction['id']) ?>" target="_blank" class="btn btn-sm m-1 btn-info"><i class="fa fa-download"></i> PDF PO Material</a>
                                 <span class="badge badge-success">PO Material Terkirim</span>
                             <?php endif ?>
                         </div>
@@ -278,7 +280,8 @@ $shortage_total = $needs_material ? 99 : 0;
                                                    onclick="if(confirm('Hapus baris Others Material ini?')){document.getElementById('delOthers<?= $materialOrder['mod_id'] ?>').submit();} return false;">
                                                     <i class="fa fa-trash"></i>
                                                 </a>
-                                                <form id="delOthers<?= $materialOrder['mod_id'] ?>" action="<?= route('transaction_material.deleteOthersLine', $materialOrder['mod_id']) ?>" method="post" class="d-none"></form>
+                                                <form id="delOthers<?= $materialOrder['mod_id'] ?>" action="<?= route('transaction_material.deleteOthersLine', $materialOrder['mod_id']) ?>" method="post" class="d-none">
+                                                    <?= csrf_field() ?></form>
                                             <?php endif ?>
                                         <?php endif ?>
                                         <?php if (! db_bool($materialOrder['is_manual'] ?? null) && $transaction['status_sj'] == 0 && (user_permission('transaction_material.approve') || user_permission('transaction_material.create') || user_permission('transaction_material.material'))): ?>
@@ -320,6 +323,7 @@ $shortage_total = $needs_material ? 99 : 0;
                 </button>
             </div>
             <form action="<?= route('transaction_material.addOthersLine', $transaction['id']) ?>" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="alert alert-info py-2">
                         <small>Baris Others Material tampil di dokumen &amp; PO Material dan <strong>ikut mengurangi stok</strong> (via reservasi) saat <strong>Generate PO Material</strong>, sesuai quantity yang diinput.</small>
@@ -376,6 +380,7 @@ $shortage_total = $needs_material ? 99 : 0;
                 </button>
             </div>
             <form id="editMaterialForm" method="post">
+                <?= csrf_field() ?>
                 <div class="modal-body">
                     <div class="form-group">
                         <label for="edit_quantity_ordered">Quantity Order</label>

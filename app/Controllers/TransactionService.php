@@ -276,11 +276,14 @@ class TransactionService extends BaseController
 
         // Generate PDF
         try {
-            $dir = FCPATH . 'files/po_service/';
+            // §109: di luar webroot. Satu-satunya jalan menuju berkas ini
+            // adalah rute `pdf/po_service/{id}`, yang memeriksa kepemilikan
+            // subcon lebih dulu.
+            $path = config('DocumentStorage')->pathFor('files/po_service/', 'po_service_' . $transactionId . '.pdf');
+            $dir  = dirname($path);
             if (! is_dir($dir)) {
                 mkdir($dir, 0775, true);
             }
-            $path = $dir . 'po_service_' . $transactionId . '.pdf';
             if (! is_file($path)) {
                 $irc  = (new SubconModel())->getMain();
                 $html = view('pdf/po_service', [

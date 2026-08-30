@@ -204,7 +204,7 @@
                                                 </a>
                                             <?php endif ?>
                                             <?php if (!$isDeleted): ?>
-                                                <a href="<?= base_url('files/po_fg/po_fg_' . $transaction['id'] . '.pdf') ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a>
+                                                <a href="<?= route_to('dashboard.transactions.download_po_fg', $transaction['id']) ?>" target="_blank" class="btn m-1 btn-primary btn-sm"><i class="fa fa-download"></i> PDF PO</a>
                                             <?php endif ?>
                                             <?php if ($isDeleted && user_permission('transactions.delete')): ?>
                                                 <!-- <a href="<?= route_to('transactions.restore', $transaction['id']) ?>"
@@ -251,6 +251,7 @@
                     </button>
                 </div>
                 <form action="<?= route('transactions.import') ?>" method="post" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="excel_file">Excel File</label>
@@ -337,6 +338,7 @@
     </div>
 
 <form id="updateStatusForm" method="post" style="display: none;">
+    <?= csrf_field() ?>
     <input type="hidden" id="statusInput" name="status">
 </form>
 <?= $this->endSection() ?>

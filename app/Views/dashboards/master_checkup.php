@@ -116,6 +116,7 @@
                     </button>
                 </div>
                 <form action="<?= route('master_checkups.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="name">Name</label>
@@ -143,6 +144,7 @@
                     </button>
                 </div>
                 <form id="editSubconForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="name">Name</label>

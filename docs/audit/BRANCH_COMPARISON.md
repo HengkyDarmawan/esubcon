@@ -3508,3 +3508,142 @@ php spark documents:verify-hash    → belum ada PDF tercatat di database kerja
 | Pekerjaan | Butuh |
 |---|---|
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
+
+Tabel di atas mencatat sisa **dari pekerjaan yang direncanakan**. Ia tidak menjawab pertanyaan
+yang lebih luas: dari 151 pasal `AUDIT_AND_REFACTOR.md`, mana yang tidak pernah masuk rencana
+sama sekali? Pemeriksaan itu dikerjakan terpisah — hasilnya di
+[`COVERAGE_AUDIT.md`](COVERAGE_AUDIT.md).
+
+Ringkasnya: 33 port menutup banyak hal dengan benar, tetapi engine-engine pusat yang dibangun
+sebagian besar **belum diikuti perpindahan modul lama ke atasnya**. Yang paling mendesak dari
+sana — dan tidak terlihat dari catatan port mana pun — adalah PDF yang tersimpan di webroot
+publik sehingga dapat diunduh tanpa login, filter CSRF yang mati, dan jendela balapan pada
+penerimaan material.
+
+### Port 34 — Menutup Kebocoran ke Luar (§5, §74, §105, §109, §124) · selesai
+
+Tiga temuan `COVERAGE_AUDIT.md` yang sama-sama berarti data keluar dari aplikasi tanpa ada yang
+memeriksa. Dikerjakan lebih dulu bukan karena paling besar, melainkan karena ketiganya **dapat
+dipakai dari luar tanpa akun sama sekali**.
+
+#### Penjagaan yang benar, di pintu yang bukan satu-satunya
+
+Kedelapan aksi `PdfController` memeriksa kepemilikan subcon dengan benar. Pemeriksaan itu tidak
+pernah ada gunanya:
+
+```
+PdfController::poFg(123)  →  denyUnlessOwnsDocument()  →  ditolak bila bukan miliknya
+GET /files/po_fg/po_fg_123.pdf                         →  disajikan web server, langsung
+```
+
+Berkasnya ditulis ke `FCPATH` — yaitu `public/` — dengan nama yang dapat ditebak dari id. Dan
+view menautkannya **langsung ke berkas statis itu**, bukan ke rute yang dijaga
+(`transactions/index.php:207` dan sembilan tautan lain). Siapa pun, tanpa login, dapat mengunduh
+PO perusahaan lain lengkap dengan harganya.
+
+Ini juga alasan mengapa port 2 (C-03, "rute PDF ke dalam group `auth`") tidak pernah benar-benar
+menutup apa yang dikiranya ditutup: yang dijaga adalah rutenya, sementara yang dibaca orang
+adalah berkasnya.
+
+§109 meminta otorisasi diperiksa sebelum dokumen dialirkan. Itu **mustahil** untuk berkas statis —
+web server menyajikannya tanpa pernah memanggil aplikasi. Jadi yang dipindah adalah berkasnya,
+bukan penjagaannya.
+
+#### Satu tempat yang menjawab "di mana dokumen disimpan"
+
+`Config\DocumentStorage` mengikuti pola `Config\DocumentCodes` (§105): akarnya
+`writable/documents/`, di luar webroot. Sembilan service PDF membaca dari sana.
+
+`publicUrlFor()` **dihapus** dari kesembilannya. Ia punya nol pemanggil — satu-satunya gunanya
+adalah menghasilkan tautan yang melewati penjagaan, dan membiarkannya berarti menyimpan undangan
+untuk mengulang kekeliruan yang sama.
+
+Jalur relatif yang tercatat di `document_pdfs` **tidak berubah** (`files/po_fg/po_fg_1.pdf`) —
+yang berpindah hanya akarnya. `locate()` mencari di akar baru lalu akar lama, sehingga sidik jari
+dokumen yang terbit sebelum port ini tetap dapat diperiksa (§67, §89, §146).
+
+#### PO jasa: dokumen tanpa rute sama sekali
+
+`transaction_service` menerbitkan PDF-nya langsung di controller, ke webroot, dan **tidak punya
+rute terjaga untuk dibaca** — view-nya menunjuk lurus ke berkas. Tidak ada satu titik pun tempat
+kepemilikannya dapat diperiksa. Ditambahkan `PdfController::poService()` beserta rutenya.
+
+Bila berkasnya tidak ada ia mengatakan begitu, bukan menerbitkan ulang: PDF-nya dibuat dari data
+impor yang saat itu masih di session, jadi merendernya dari titik ini berarti menebak isinya (§149).
+
+#### CSRF: token yang tidak pernah diperiksa
+
+25 `csrf_field()` sudah terpasang di view. Filternya dikomentari di `Config/Filters.php:76-80`,
+jadi tidak satu pun pernah diverifikasi — dan token yang tidak diverifikasi sama saja dengan tidak
+ada token. Seluruh rute POST dapat dipalsukan.
+
+Menyalakan filternya saja akan mematahkan aplikasi, karena sebagian besar form belum bertoken.
+Jumlahnya mula-mula terbaca 43; ternyata **125**. Selisihnya bukan kesalahan hitung melainkan
+kesalahan cara membaca:
+
+```php
+<form action="<?= route('x') ?>" method="POST">
+//                              ^ `?>` menutup tag terlalu awal bagi pemindai naif,
+//                                sehingga method="POST" tidak pernah terlihat
+```
+
+Setelah blok PHP dinetralkan lebih dulu, ketemu 125 form POST — 100 di antaranya tanpa token.
+Semuanya disisipi, ditambah satu-satunya POST lewat AJAX di aplikasi ini
+(`menu_category_manage.php`; 15 pemanggilan `$.ajax` lain semuanya GET).
+
+`tokenRandomize` dinyalakan (§74, BREACH). `Security::verify()` hanya menjaga
+POST/PUT/PATCH/DELETE, jadi 192 rute GET tidak tersentuh; seluruh 121 rute yang mengubah data
+kini terjaga.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Config/DocumentStorage.php` | baru — akar penyimpanan, di luar webroot |
+| `app/Services/*PdfService.php` (9) | `pathFor()` lewat config; `publicUrlFor()` dihapus |
+| `app/Services/DocumentPdfService.php` | jalur dicari di akar baru lalu akar lama |
+| `app/Controllers/PdfController.php` | + `poService()` + pemilik `transaction_services` |
+| `app/Controllers/TransactionService.php` | PO jasa ditulis di luar webroot |
+| `app/Controllers/DeliveryMaterial.php` | pembersihan PDF ikut akar lama |
+| `app/Views/**` (10 tautan) | tautan berkas → `route_to()` yang dijaga |
+| `app/Views/**` (100 form) | + `csrf_field()` |
+| `app/Config/Filters.php`, `Security.php` | filter `csrf` menyala; `tokenRandomize` |
+| `app/Commands/DocumentsRelocate.php` | baru — `documents:relocate` (§124) |
+| `public/files/.htaccess` | lapis kedua: tolak `.pdf` |
+| `tests/unit/DocumentStorageTest.php` | baru — 5 test |
+| `tests/unit/DocumentExposureTest.php` | baru — 3 test |
+
+#### Testnya menjaga kebiasaan, bukan fungsi
+
+Kedua lubang ini bukan soal satu fungsi yang salah menghitung, melainkan soal **cara menulis kode**
+yang bila terulang sekali saja di satu view membuka kembali seluruhnya. Karena itu yang diperiksa
+adalah seluruh berkas view sekaligus: tidak ada `base_url('files/…')`, dan tidak ada
+`<form method="post">` tanpa token.
+
+Kelimanya diuji dengan cara dirusak lebih dulu — akar dikembalikan ke webroot, filter dimatikan,
+satu token dibuang, satu tautan langsung ditambahkan — dan kelimanya gagal seperti seharusnya.
+Penjaga yang tidak pernah terbukti dapat gagal tidak menjaga apa pun.
+
+#### Yang TIDAK dikerjakan, dan alasannya
+
+`CI_ENVIRONMENT = development` **dibiarkan** di `.env`. Berkas itu tidak masuk git dan hanya berlaku
+di mesin ini; mengubahnya di sini tidak menyentuh produksi sama sekali, dan justru mematikan
+tampilan galat yang dipakai saat mengembangkan. Ini syarat **deploy**, bukan perubahan kode —
+lihat daftarnya di bawah.
+
+#### Langkah deploy
+
+Dua hal tidak dapat dikerjakan dari repositori dan harus dijalankan di server:
+
+```
+1. .env  →  CI_ENVIRONMENT = production
+            (display_errors mati; CSRF redirect menyala sendiri lewat ENVIRONMENT)
+
+2. php spark documents:relocate --dry-run     # lihat rencananya
+   php spark documents:relocate               # angkat PDF lama keluar dari webroot
+```
+
+Langkah 2 penting: `.htaccess` menolak `.pdf` di Apache, tetapi tidak berarti apa-apa di nginx.
+Yang benar-benar menutup adalah berkasnya tidak lagi berada di sana. Perintah itu menolak menimpa
+berkas yang sudah ada di tujuan dan tidak menghapus asalnya diam-diam — dua berkas bernama sama
+belum tentu isinya sama (§66).

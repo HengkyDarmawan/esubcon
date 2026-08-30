@@ -23,8 +23,14 @@ class Security extends BaseConfig
      * --------------------------------------------------------------------------
      *
      * Randomize the CSRF Token for added security.
+     *
+     * Port 34 (§74): dinyalakan. Token yang nilainya tetap di sepanjang
+     * respons dapat dipulihkan lewat serangan kompresi (BREACH); token yang
+     * diacak per render tidak. `csrf_field()` dan `csrf_hash()` sudah
+     * menghasilkan bentuk teracaknya, dan `Security::verify()` membalikkannya
+     * sendiri — tidak ada yang perlu menyesuaikan diri.
      */
-    public bool $tokenRandomize = false;
+    public bool $tokenRandomize = true;
 
     /**
      * --------------------------------------------------------------------------

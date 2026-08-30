@@ -310,7 +310,11 @@ function saveOrder() {
         url: '<?= route('menucategories.manage') ?>',
         method: 'POST',
         data: {
-            orderData: JSON.stringify(orderData)
+            orderData: JSON.stringify(orderData),
+            // Satu-satunya POST lewat AJAX di aplikasi ini. Token dikirim
+            // sebagai field biasa, sama seperti yang dilakukan csrf_field()
+            // pada form (§74).
+            '<?= csrf_token() ?>': '<?= csrf_hash() ?>'
         },
         headers: {
             'X-Requested-With': 'XMLHttpRequest'

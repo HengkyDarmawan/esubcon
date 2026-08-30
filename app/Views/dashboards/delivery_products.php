@@ -148,14 +148,14 @@
                                                 <i class="fa fa-eye"></i>
                                             </button>
                                             <button type="button" class="btn btn-link btn-primary btn-lg"
-                                                    onclick="window.open('<?= base_url('files/delivery_product_sj/delivery_product_sj_' . $delivery['id'] . '.pdf') ?>')"
+                                                    onclick="window.open('<?= route_to('dashboard.transactions.delivery-sj', $delivery['id']) ?>')"
                                                     data-toggle="tooltip" title="SJ Delivery">
                                                 <i class="fa fa-file-invoice"></i>
                                             </button>
 
                                             <?php if ($delivery['status'] === 'confirm' && user_permission('deliveryproducts.process')): ?>
                                                 <button type="button" class="btn btn-link btn-primary btn-lg"
-                                                        onclick="window.open('<?= base_url('files/delivery_product_po_gr/delivery_product_po_gr_' . $delivery['id'] . '.pdf') ?>')"
+                                                        onclick="window.open('<?= route_to('dashboard.transactions.delivery-po-gr', $delivery['id']) ?>')"
                                                         data-toggle="tooltip" title="PO GR Delivery">
                                                     <i class="fas fa-file-download"></i>
                                                 </button>
@@ -208,6 +208,7 @@
                     </button>
                 </div>
                 <form id="addDeliveryForm" action="<?= route('deliveryproducts.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-8">
@@ -332,6 +333,7 @@
                     </button>
                 </div>
                 <form id="editDeliveryForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-6">
@@ -452,6 +454,7 @@
                     </button>
                 </div>
                 <form id="confirmDeliveryForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="alert alert-warning">
                             <strong>Warning:</strong> Please verify the quantity received for each product. This action will update stock and cannot be undone!

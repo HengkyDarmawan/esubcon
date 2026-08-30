@@ -214,6 +214,7 @@
 </div>
 
 <form id="updateStatusForm" method="post" style="display: none;">
+    <?= csrf_field() ?>
     <input type="hidden" id="statusInput" name="status">
 </form>
 

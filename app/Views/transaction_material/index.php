@@ -245,6 +245,7 @@
                     </button>
                 </div>
                 <form action="<?= route('transaction_material.import') ?>" method="post" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="excel_file">Excel File</label>
@@ -320,6 +321,7 @@
                     </button>
                 </div>
                 <form action="<?= base_url('transaction_material/preview') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="transaction_id">Schedule / Vendor</label>
@@ -344,6 +346,7 @@
 <?php endif; ?>
 
 <form id="updateStatusForm" method="post" style="display: none;">
+    <?= csrf_field() ?>
     <input type="hidden" id="statusInput" name="status">
 </form>
 <?= $this->endSection() ?>

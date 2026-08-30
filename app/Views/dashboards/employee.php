@@ -122,6 +122,7 @@
                     </button>
                 </div>
                 <form action="<?= route('employees.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="code">Code</label>
@@ -161,6 +162,7 @@
                     </button>
                 </div>
                 <form id="editSubconForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="code">Code</label>

@@ -149,6 +149,7 @@
                     </button>
                 </div>
                 <form action="<?= route('roles.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="name">Role Name</label>
@@ -176,6 +177,7 @@
                     </button>
                 </div>
                 <form id="editRoleForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_name">Role Name</label>

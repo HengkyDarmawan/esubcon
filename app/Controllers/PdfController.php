@@ -51,6 +51,18 @@ class PdfController extends BaseController
         return isset($row['subcon_id']) ? (int) $row['subcon_id'] : null;
     }
 
+    /** Subcon pemilik sebuah transaksi jasa. */
+    private function subconOfTransactionService(int|string $id): ?int
+    {
+        $row = db_connect()->table('transaction_services')
+            ->select('subcon_id')
+            ->where('id', $id)
+            ->get()
+            ->getFirstRow('array');
+
+        return isset($row['subcon_id']) ? (int) $row['subcon_id'] : null;
+    }
+
     /** Subcon pemilik sebuah pengiriman, lewat schedule induknya. */
     private function subconOfDelivery(int|string $deliveryId): ?int
     {
@@ -464,6 +476,31 @@ class PdfController extends BaseController
         return $this->streamPdf(
             \App\Support\ServiceFactory::returGrPdfService()->saveToFile((int) $id),
         );
+    }
+
+    /**
+     * PO jasa (§5, §109).
+     *
+     * Berbeda dari dokumen lain di controller ini, PDF-nya diterbitkan saat
+     * transaksi disimpan — dari data impor yang saat itu masih di session —
+     * bukan dirender ulang di sini. Karena itu bila berkasnya tidak ada, ia
+     * memang tidak dapat dibuat lagi dari titik ini, dan yang dikatakan adalah
+     * keadaan sebenarnya alih-alih menerbitkan dokumen yang isinya ditebak.
+     */
+    public function poService($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransactionService($id))) {
+            return $denied;
+        }
+
+        $path = config('DocumentStorage')->pathFor('files/po_service/', 'po_service_' . (int) $id . '.pdf');
+
+        if (! is_file($path)) {
+            return redirect()->route('dashboard.transaction_service')
+                ->with('error', 'PDF PO Service belum pernah diterbitkan untuk transaksi ini.');
+        }
+
+        return $this->streamPdf($path);
     }
 
     /**

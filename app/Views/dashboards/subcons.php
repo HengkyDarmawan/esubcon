@@ -192,6 +192,7 @@
                     </button>
                 </div>
                 <form action="<?= route('subcons.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-12">
@@ -281,6 +282,7 @@
                     </button>
                 </div>
                 <form id="editSubconForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-12">

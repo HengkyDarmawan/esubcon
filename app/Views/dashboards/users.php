@@ -163,6 +163,7 @@
                     </button>
                 </div>
                 <form action="<?= route('users.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="username">Username</label>
@@ -215,6 +216,7 @@
                     </button>
                 </div>
                 <form id="editUserForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_username">Username</label>

@@ -203,6 +203,7 @@
                     </button>
                 </div>
                 <form action="<?= base_url('main_bom_detail') ?>" method="post">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="main_bom_id" value="<?= current_url(true)->getSegment(3) ?>">
                     <div class="modal-body">
                         <div class="form-group">
@@ -264,6 +265,7 @@
                     </button>
                 </div>
                 <form id="editProductForm" method="post">
+                    <?= csrf_field() ?>
                     <input type="hidden" name="main_bom_id" value="<?= current_url(true)->getSegment(3) ?>">
                     <div class="modal-body">
                         <div class="form-group">
@@ -348,6 +350,7 @@
                     </button>
                 </div>
                 <form action="<?= route('mainbom.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="alert alert-info">
                             <strong>Instructions:</strong>

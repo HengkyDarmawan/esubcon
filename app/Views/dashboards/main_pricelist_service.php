@@ -202,6 +202,7 @@
                     </button>
                 </div>
                 <form action="<?= base_url('main_pricelist_service') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="form-group col-sm-6">
@@ -321,6 +322,7 @@
                     </button>
                 </div>
                 <form id="editProductForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_subcon_id">Subcon</label>
@@ -391,6 +393,7 @@
                     </button>
                 </div>
                 <form action="<?= route('main_pricelist_service.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="text-center mb-3">
                             <a href="<?= route('main_pricelist_service.template') ?>" class="btn btn-success btn-border btn-round mr-2 w-100">
@@ -431,6 +434,7 @@
                     </button>
                 </div>
                 <form action="<?= route('main_pricelist_service_detail.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="text-center mb-3">
                             <a href="<?= route('main_pricelist_service_detail.template') ?>" class="btn btn-success btn-border btn-round mr-2 w-100">

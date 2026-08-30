@@ -130,6 +130,7 @@
                     </button>
                 </div>
                 <form action="<?= route('units.conversions.create', $unit['id']) ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-6">
@@ -192,6 +193,7 @@
                     </button>
                 </div>
                 <form id="editConversionForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="row">
                             <div class="col-md-6">

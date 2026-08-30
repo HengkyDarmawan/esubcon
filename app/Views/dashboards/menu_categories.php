@@ -127,6 +127,7 @@
                     </button>
                 </div>
                 <form action="<?= route('menucategories.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="name">Category Name</label>
@@ -154,6 +155,7 @@
                     </button>
                 </div>
                 <form id="editMenuCategoryForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_name">Category Name</label>

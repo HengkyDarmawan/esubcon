@@ -60,6 +60,10 @@ writable/session/*
 writable/uploads/*
 !writable/uploads/index.html
 
+# Dokumen bisnis (PDF). Port 34: dipindah ke luar webroot (§5, §74, §109).
+writable/documents/*
+!writable/documents/index.html
+
 writable/debugbar/*
 !writable/debugbar/index.html
 

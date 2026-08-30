@@ -34,12 +34,7 @@ final class ReturGrPdfService
 
     public function pathFor(int $returId): string
     {
-        return FCPATH . self::REL_DIR . 'retur_gr_' . $returId . '.pdf';
-    }
-
-    public function publicUrlFor(int $returId): string
-    {
-        return base_url(self::REL_DIR . 'retur_gr_' . $returId . '.pdf');
+        return config('DocumentStorage')->pathFor(self::REL_DIR, 'retur_gr_' . $returId . '.pdf');
     }
 
     public function fileExists(int $returId): bool

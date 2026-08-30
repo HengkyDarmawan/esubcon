@@ -509,12 +509,15 @@ class DeliveryMaterial extends BaseController
                 return redirect()->back()->with('error', 'Failed to delete delivery material');
             }
 
-            // Hapus file PDF statis agar tidak jadi orphan setelah delivery dihapus
+            // Hapus berkas PDF agar tidak jadi orphan setelah delivery dihapus.
+            // `locate()` mencari di akar penyimpanan sekarang DAN di akar lama,
+            // supaya berkas yang terbit sebelum port 34 ikut terangkat.
+            $storage = config('DocumentStorage');
             foreach ([
-                FCPATH . 'files/delivery_material_sj/delivery_material_sj_' . $id . '.pdf',
-                FCPATH . 'files/delivery_material_po_gr/delivery_material_po_gr_' . $id . '.pdf',
-            ] as $pdfPath) {
-                if (is_file($pdfPath)) {
+                'files/delivery_material_sj/delivery_material_sj_' . $id . '.pdf',
+                'files/delivery_material_po_gr/delivery_material_po_gr_' . $id . '.pdf',
+            ] as $relative) {
+                if (($pdfPath = $storage->locate($relative)) !== null) {
                     @unlink($pdfPath);
                 }
             }

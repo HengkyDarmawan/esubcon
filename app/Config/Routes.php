@@ -802,6 +802,11 @@ $routes->get('pdf/delivery/po-gr/(:num)', 'PdfController::deliveryPoGr/$1', ['as
 $routes->get('pdf/retur/sj/(:any)/(:num)', 'PdfController::returSj/$1/$2', ['as' => 'dashboard.transactions.retur-sj', 'filter' => 'auth']);
 $routes->get('pdf/retur/po-gr/(:num)', 'PdfController::returPoGr/$1', ['as' => 'dashboard.transactions.retur-po-gr', 'filter' => 'auth']);
 
+// PO jasa. Sebelum port 34 dokumen ini sama sekali tidak punya rute: view
+// menautkan langsung ke berkasnya di `public/`, sehingga tidak ada satu titik
+// pun tempat kepemilikannya dapat diperiksa (§5, §109).
+$routes->get('pdf/po_service/(:num)', 'PdfController::poService/$1', ['as' => 'dashboard.transactions.download_po_service', 'filter' => 'auth']);
+
 // ── Akuntansi: Jurnal Umum ────────────────────────────────────────────────────
 $routes->get('jurnal-umum', 'JurnalUmum::index', [
     'as'     => 'dashboard.jurnal_umum',

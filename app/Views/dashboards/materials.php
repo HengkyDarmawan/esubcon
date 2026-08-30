@@ -172,6 +172,7 @@
                     </button>
                 </div>
                 <form action="<?= route('materials.create') ?>" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="code">Code</label>
@@ -223,6 +224,7 @@
                     </button>
                 </div>
                 <form id="editMaterialForm" method="post">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="edit_code">Code</label>
@@ -297,6 +299,7 @@
                     </button>
                 </div>
                 <form action="<?= route('materials.import') ?>" method="post" enctype="multipart/form-data" id="importMaterialForm">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="alert alert-info">
                             <strong>Instructions:</strong>

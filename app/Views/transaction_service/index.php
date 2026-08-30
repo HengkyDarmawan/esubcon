@@ -106,7 +106,7 @@
                                                 </a>
                                             <?php endif ?>
                                             <?php if (! $isDeleted): ?>
-                                                <a href="<?= base_url('files/po_service/po_service_' . $trx['id'] . '.pdf') ?>"
+                                                <a href="<?= route_to('dashboard.transactions.download_po_service', $trx['id']) ?>"
                                                    target="_blank" class="btn m-1 btn-primary btn-sm">
                                                     <i class="fa fa-download"></i> PDF
                                                 </a>
@@ -157,6 +157,7 @@
                     </button>
                 </div>
                 <form action="<?= route('transaction_service.import') ?>" method="post" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
                     <div class="modal-body">
                         <div class="form-group">
                             <label for="excel_file">File Excel</label>
