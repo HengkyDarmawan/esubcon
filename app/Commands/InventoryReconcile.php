@@ -38,6 +38,7 @@ final class InventoryReconcile extends BaseCommand
 
         if ($differences === []) {
             CLI::write('Saldo stok cocok dengan ledger pada setiap kondisi. Tidak ada selisih.', 'green');
+            $this->reportOffLedger();
 
             return;
         }
@@ -58,5 +59,45 @@ final class InventoryReconcile extends BaseCommand
         CLI::write(sprintf('%d baris stok tidak cocok dengan ledger.', count($differences)), 'red');
         CLI::write('Artinya ada stok yang berubah tanpa melewati InventoryService — telusuri jalurnya,', 'white');
         CLI::write('jangan menyamakan angkanya secara manual (§144).', 'white');
+
+        $this->reportOffLedger();
+    }
+
+    /**
+     * Laporkan stok yang memang hidup di luar ledger (§87).
+     *
+     * Ini BUKAN selisih — tidak ada yang bisa dibandingkan, karena barisnya
+     * tidak punya mutasi sama sekali. Yang dilaporkan adalah keadaannya:
+     * sebanyak ini stok ada tanpa jejak, dan `reconcile()` tidak akan pernah
+     * menemukannya karena memang bukan itu yang ia periksa.
+     *
+     * Ditampilkan supaya angkanya terlihat, bukan supaya dibereskan diam-diam:
+     * memindahkannya ke ledger menuntut keputusan siapa pemilik stok global
+     * (§88 melarang memigrasikan saldo sebelum sumber kebenarannya ditetapkan).
+     */
+    private function reportOffLedger(): void
+    {
+        $rows = ServiceFactory::inventoryService()->offLedgerStock();
+
+        if ($rows === []) {
+            return;
+        }
+
+        CLI::newLine();
+        CLI::write('Stok di luar buku besar (§87) — tidak terperiksa oleh rekonsiliasi:', 'yellow');
+
+        CLI::table(
+            array_map(static fn (array $r): array => [
+                $r['material_id'],
+                $r['code'],
+                $r['name'],
+                rtrim(rtrim($r['quantity'], '0'), '.'),
+            ], $rows),
+            ['ID', 'Kode', 'Material', 'Saldo'],
+        );
+
+        CLI::write(sprintf('%d material menyimpan saldo tanpa satu pun mutasi.', count($rows)), 'yellow');
+        CLI::write('`materials.quantity` masih diubah langsung, di luar InventoryService. Memindahkannya', 'white');
+        CLI::write('ke ledger perlu keputusan siapa pemilik stok global — stok ini tidak bersubcon (§88).', 'white');
     }
 }

@@ -311,7 +311,7 @@ class DeliveryProduct extends BaseController
             log_message('error', '[DeliveryProduct::create] ' . $e->getMessage());
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
+                ->with('error', $this->friendlyError($e, 'DeliveryProduct::create', 'Surat jalan barang jadi gagal disimpan. Periksa kembali isian qty dan satuannya.'));
         }
     }
 
@@ -469,7 +469,7 @@ class DeliveryProduct extends BaseController
             log_message('error', '[DeliveryProduct::update] ' . $e->getMessage());
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
+                ->with('error', $this->friendlyError($e, 'DeliveryProduct::update', 'Surat jalan barang jadi gagal diperbarui. Periksa kembali isian qty dan satuannya.'));
         }
     }
 
@@ -535,7 +535,7 @@ class DeliveryProduct extends BaseController
 
         } catch (\Throwable $e) {
             $db->transRollback();
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'DeliveryProduct::delete', 'Surat jalan barang jadi gagal dihapus.'));
         }
     }
 
@@ -739,7 +739,7 @@ class DeliveryProduct extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', '[DeliveryProduct::updateStatus] ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'DeliveryProduct::updateStatus', 'Penerimaan barang jadi gagal dikonfirmasi. Periksa kembali qty diterima dan hasil penilaiannya.'));
         }
     }
 
@@ -840,7 +840,7 @@ class DeliveryProduct extends BaseController
             return $this->response->setJSON(['success' => true, 'data' => $result]);
 
         } catch (\Exception $e) {
-            return $this->response->setJSON(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+            return $this->response->setJSON(['success' => false, 'message' => $this->friendlyError($e, 'DeliveryProduct::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.')]);
         }
     }
 
@@ -898,7 +898,7 @@ class DeliveryProduct extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryProduct::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }
@@ -936,7 +936,7 @@ class DeliveryProduct extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryProduct::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }
@@ -995,7 +995,7 @@ class DeliveryProduct extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryProduct::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }

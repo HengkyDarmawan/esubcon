@@ -359,6 +359,46 @@ final class InventoryService
     }
 
     /**
+     * Stok yang hidup DI LUAR buku besar (§59, §87, §88).
+     *
+     * `reconcile()` membandingkan saldo dengan ledger, dan itu hanya bermakna
+     * untuk stok yang memang diledger. `materials.quantity` tidak: ia satu-satunya
+     * saldo yang masih diubah langsung — `TransactionService::adjustStock()` →
+     * `MaterialRepository::adjustStock()` — tanpa mutasi apa pun.
+     *
+     * Selama ini ia juga **tidak terperiksa**: `reconcile()` hanya melihat
+     * `main_product_details`, sehingga tabel yang paling perlu diawasi justru
+     * yang paling luput. Selisihnya tidak akan pernah muncul, karena tidak ada
+     * yang membandingkannya dengan apa pun.
+     *
+     * Method ini tidak menyatakan "salah" — ia menyatakan **"sebanyak ini stok
+     * ada tanpa jejak"**. Memindahkannya ke ledger butuh keputusan siapa
+     * pemiliknya (stok global tanpa subcon; sisa port 6), dan §88 melarang
+     * memigrasikan saldo sebelum sumber kebenarannya ditetapkan.
+     *
+     * @return list<array{material_id:int, code:string, name:string, quantity:string}>
+     */
+    public function offLedgerStock(): array
+    {
+        if (! $this->db->tableExists('materials')) {
+            return [];
+        }
+
+        $rows = $this->db->table('materials')
+            ->select('id, code, name, quantity')
+            ->where('quantity <>', 0)
+            ->orderBy('code', 'ASC')
+            ->get()->getResultArray();
+
+        return array_map(fn (array $row): array => [
+            'material_id' => (int) $row['id'],
+            'code'        => (string) $row['code'],
+            'name'        => (string) $row['name'],
+            'quantity'    => $this->normalize($row['quantity']),
+        ], $rows);
+    }
+
+    /**
      * Pindahkan stok antar kondisi pada baris yang sama (§58).
      *
      * Dipakai ketika nasib barang karantina diputuskan: dibuang menjadi RUSAK,

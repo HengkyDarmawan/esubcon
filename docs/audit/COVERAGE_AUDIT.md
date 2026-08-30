@@ -93,7 +93,7 @@ login sama sekali**. Ini §5 + §74 + §109 sekaligus, dan ia meniadakan hasil p
 
 ---
 
-## 5. KRITIS — merusak data  ·  **sebagian ditutup port 35**
+## 5. KRITIS — merusak data  ·  **ditutup penuh (port 35–38, 40)**
 
 > **Ditutup port 35:** penerimaan ganda, dan nomor dokumen kembar pada `transactions`,
 > `delivery_materials`, `delivery_products` (+ `transaction_services`).
@@ -111,8 +111,13 @@ login sama sekali**. Ini §5 + §74 + §109 sekaligus, dan ia meniadakan hasil p
 > sehingga menghapus schedule ikut **melenyapkan surat jalan final** dan menyisakan mutasi
 > persediaan yang menunjuk ke dokumen yang hilang.
 >
-> **Masih terbuka** di tabel di bawah: nomor lot `MAX+1`, identitas pemeriksa dari POST,
-> `subcon_id` dari sel Excel, kolom kepemilikan NULL, dan pembagian dengan nol.
+> **Ditutup port 37:** `subcon_id` dari sel Excel.
+> **Ditutup port 38:** nomor lot `MAX+1`, identitas pemeriksa dari POST.
+> **Ditutup port 40:** kolom kepemilikan NULL (`SET NOT NULL` pada empat tabel warisan —
+> nol baris yatim saat dipasang), dan pembagian dengan nol di
+> `transaction_material/view.php`.
+>
+> Seluruh tabel di bawah kini **tertutup**.
 
 | Temuan | Pasal | Bukti |
 |---|---|---|
@@ -200,11 +205,11 @@ Terkonfirmasi kosong lewat pemindaian seluruh `app/`:
 | §102 invarian | **2 dari 8 di level DB** | #2 & #3 CHECK sungguhan; #1, #4, #5, #6, #7 hanya di service; **#8 penerimaan ganda tidak terlindungi di kedua level** |
 | §105 | **sebagian** | 17 enum + `Config\DocumentCodes` ada, tapi adopsinya Services 54 / Controllers 12 / **Models 0 / Views 0**. ~37 literal status tersisa, termasuk perbandingan status numerik di JavaScript `dashboards/checkup.php:947-951` |
 | §106 | **sebagian** | `$appTimezone = 'Asia/Jakarta'` benar, tapi **nol** `timestamptz`; sebagian baris ditulis jam PHP (89 pemanggilan `date()`), sebagian jam server DB (`DEFAULT CURRENT_TIMESTAMP`, trigger, `NOW()`). `Dashboard.php:240-345` memotong hari dengan `EXTRACT()` |
-| §107 | **sebagian** | Pola `BusinessRuleException` benar (30 tempat), tapi 16 penangkap `\Throwable` di `DeliveryMaterial.php` & `DeliveryProduct.php` menampilkan pesan galat PostgreSQL mentah — contoh tandingan yang §107 tulis harfiah. Nol `catch (DatabaseException)` di seluruh kode |
+| §107 | **beres** (port 40) | 20 situs `'Error: ' . getMessage()` diganti `BaseController::friendlyError()`: `BusinessRuleException` diteruskan apa adanya (memang ditulis untuk dibaca manusia), sisanya pesan bisnis + detail teknis ke log. Termasuk 9 endpoint JSON yang membocorkan nama tabel & constraint lewat saluran lain |
 | §74 XSS & unggahan | **belum** | 1.127 echo tanpa `esc()` di 107 view; `CSPEnabled = false`; unggahan hanya memeriksa MIME kiriman klien (`ExcelImportService.php:56-66`) |
 | §141 | **beres** (port 37) | `PERMISSION_MATRIX.md` diturunkan dari rute & data sungguhan. Keputusan atas QC dicatat: perbedaannya ada pada tahap yang boleh dijalankan (§45 + izin `checkups.process`/`process2`), bukan pada cakupan data — dan QC dapat berdiri di kedua pihak, yang ditentukan `subcons.main`. Selisih antara aturan dan data demo dicatat di §7 dokumen itu |
 | §124 | **sebagian** | Ada `inventory:reconcile`, `documents:verify-hash`, `documents:relocate` (port 34), `references:validate` (port 36); belum ada `schedule:recalculate-projection`, `audit:check-integrity` |
-| §87 | **sebagian** | `InventoryReconcile` hanya memeriksa `main_product_details` — **tidak menyentuh `materials.quantity`**, satu-satunya tabel yang diakui belum masuk ledger. Tabel yang paling perlu diperiksa justru tak terperiksa |
+| §87 | **sebagian** (port 40) | `inventory:reconcile` kini melaporkan stok di luar ledger — 11 material menyimpan saldo tanpa satu pun mutasi, kini terlihat. Memindahkannya ke ledger masih menunggu keputusan siapa pemilik stok global (§88 melarang migrasi saldo sebelum sumber kebenarannya ditetapkan) |
 | §75, §76 impor | **sebagian** | Preview, validasi seluruh berkas sebelum commit, deteksi kode ganda, commit transaksional, status DRAFT — semuanya ada dan benar. Yang tidak ada: validasi struktur header (kolom dibaca posisional; berkas dengan kolom bergeser terbaca diam-diam), dan pengikatan company (lihat §5 di atas) |
 | §94, §126, §151 | **belum, di branch ini** | `PROJECT_AUDIT_REPORT.md` & `TARGET_REFACTOR_PLAN.md` hanya ada di branch `redesign-code`; `BRANCH_COMPARISON.md:4-5` menautkannya sebagai dokumen pendamping — tautan mati di sini. Dan §7 catatan itu sendiri menyatakan sebagian isinya sudah tak berlaku untuk jalur B |
 | §104 | **beres** (port 38) | 3.310 baris kode mati dihapus: `*.legacy.bak` (2.500) + `pricelist_detail.php` yang tak dijangkau apa pun (810) |

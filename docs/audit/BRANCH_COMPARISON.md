@@ -3944,6 +3944,84 @@ data yang sedang dipakai adalah keputusan pemilik proyek, bukan efek samping seb
 
 Tidak ada langkah deploy tambahan; tidak ada migration.
 
+### Port 40 — Sisa Murah & Koreksi (§2.2, §5, §85, §87, §107) · selesai
+
+Lima hal kecil yang risikonya nyata. Dikerjakan setelah port 39 sebagai penutup daftar
+"Port 34–39", sekaligus memperbaiki dokumen yang mulai berbohong tentang keadaannya sendiri.
+
+#### Pembagian dengan nol — fatal, dan tinggal satu tempat
+
+`transaction_material/view.php:305` menginisialisasi `$ratio = 0` lalu membaginya di `:316`.
+Material tanpa baris konversi → `DivisionByZeroError`, fatal di PHP 8, halaman mati.
+
+View kembarannya `transactions/preview.php:367` **sudah benar** (`$ratio = 1`, `!empty()`).
+Jadi ini ketidakkonsistenan yang tertinggal, bukan keputusan — disamakan dengan yang benar.
+
+#### `SET NOT NULL`: jendelanya sedang terbuka
+
+Port 37 memasang 41 penjaga kepemilikan, dan seluruhnya bertumpu pada satu hal: `subcon_id`
+benar-benar terisi. Baris tanpa pemilik lolos dari `whereIn('subcon_id', $allowed)` — bukan
+karena penjaganya salah, melainkan karena tidak ada nilai yang dapat dibandingkan. Ia menjadi
+baris yang **tidak terlihat oleh siapa pun**, termasuk pemiliknya sendiri.
+
+Empat tabel warisan masih membolehkannya NULL. Tabel yang lahir sejak port 13 tidak.
+
+Dikerjakan sekarang karena **nol baris yang NULL hari ini** — migration lolos tanpa backfill dan
+tanpa keputusan apa pun. Satu baris yatim saja sudah cukup menjadikannya pekerjaan penelusuran
+manual, dan jendela itu menyempit seiring data bertambah.
+
+Bila ternyata sudah ada, migration **berhenti dan menyebutkan jumlahnya** (§144): menebak pemilik
+sebuah schedule berarti menyerahkan kewajiban produksi kepada perusahaan yang belum tentu benar.
+
+**Constraint itu langsung menemukan sesuatu:** 41 test gagal karena tiga fixture menyisipkan
+`materials` tanpa pemilik. Fixture-nya diperbaiki — data uji kini berbentuk sama dengan data
+sungguhan, dan itu memang seharusnya.
+
+#### Galat mentah ke pengguna (§107)
+
+20 situs `'Error: ' . $e->getMessage()` menampilkan pesan PostgreSQL apa adanya —
+`duplicate key value violates…` sampai ke layar operator, sekaligus membocorkan nama tabel dan
+constraint kepada siapa pun yang memicunya. §107 menulis contoh tandingannya harfiah.
+
+`BaseController::friendlyError()` membedakan dua jenis kegagalan menurut asalnya:
+`BusinessRuleException` **memang ditulis untuk dibaca manusia**, jadi diteruskan apa adanya;
+sisanya kegagalan teknis, detailnya ke log, penggunanya menerima kalimat bisnis.
+
+Audit menghitung 12; ternyata 20 — **9 di antaranya endpoint JSON**, yang membocorkan hal yang
+sama lewat saluran yang tidak terlihat di layar.
+
+#### Stok di luar ledger kini terlihat (§87)
+
+`reconcile()` hanya membandingkan `main_product_details`. `materials.quantity` — satu-satunya
+saldo yang masih diubah langsung — tidak pernah terperiksa: tabel yang paling perlu diawasi
+justru yang paling luput, karena tidak ada yang membandingkannya dengan apa pun.
+
+`inventory:reconcile` kini melaporkannya sebagai **keadaan**, bukan selisih: *"sebanyak ini stok
+ada tanpa jejak"*. Hasilnya pada data kerja: **11 material menyimpan saldo tanpa satu pun mutasi**.
+
+Memindahkannya ke ledger tetap menunggu keputusan siapa pemilik stok global — §88 melarang
+memigrasikan saldo sebelum sumber kebenarannya ditetapkan. Yang berubah: angkanya sekarang
+terlihat.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `2026-08-30-840000_RequireOwnerOnScopedTables.php` | baru — `SET NOT NULL` + penolakan berlaporan |
+| `app/Views/transaction_material/view.php` | `$ratio = 1`, `!empty()` |
+| `app/Controllers/BaseController.php` | + `friendlyError()` |
+| `DeliveryMaterial`, `DeliveryProduct`, `Retur` | 20 situs galat mentah |
+| `app/Services/InventoryService.php` | + `offLedgerStock()` |
+| `app/Commands/InventoryReconcile.php` | + laporan stok di luar ledger |
+| 3 berkas test | fixture kini menyebut pemiliknya |
+| `tests/database/OwnerRequiredTest.php` | baru — 5 test |
+
+Diuji dengan dirusak lebih dulu: `NOT NULL` dijatuhkan → test gagal menyebut tabelnya, lalu
+dipulihkan.
+
+Langkah deploy: `php spark migrate`. Bila berhenti, pesannya menyebut tabel dan jumlah baris
+yatimnya.
+
 ### Port 39 — Indeks & Performa (§86, §122) · selesai
 
 Ditandai di bawah Port 38 karena dikerjakan sesudahnya; lihat catatan §137/§138 di akhir bagian ini.

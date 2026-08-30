@@ -95,7 +95,7 @@ class Retur extends BaseController
         } catch (\Throwable $e) {
             log_message('error', '[Retur::create] ' . $e->getMessage());
 
-            return redirect()->back()->withInput()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->withInput()->with('error', $this->friendlyError($e, 'Retur::create', 'Retur gagal dibuat. Periksa kembali barisnya.'));
         }
     }
 
@@ -126,7 +126,7 @@ class Retur extends BaseController
         } catch (\Throwable $e) {
             log_message('error', '[Retur::createFromRejections] ' . $e->getMessage());
 
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'Retur::createFromRejections', 'Retur barang karantina gagal dibuat.'));
         }
     }
 
@@ -226,7 +226,7 @@ class Retur extends BaseController
             $db->transRollback();
             log_message('error', '[Retur::delete] ' . $e->getMessage());
 
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'Retur::delete', 'Retur gagal dibatalkan.'));
         }
     }
 
@@ -267,7 +267,7 @@ class Retur extends BaseController
         } catch (\Throwable $e) {
             log_message('error', '[Retur::confirm] ' . $e->getMessage());
 
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'Retur::confirm', 'Retur gagal dikonfirmasi. Periksa kembali qty diterimanya.'));
         }
     }
 

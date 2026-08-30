@@ -36,6 +36,7 @@ final class UnitConversionServiceTest extends CIUnitTestCase
     /** @var array<string,int> */
     private array $unitIds = [];
 
+    private int $subconId;
     private int $materialId;
     private int $bubbleWrapId;
 
@@ -363,6 +364,14 @@ final class UnitConversionServiceTest extends CIUnitTestCase
         $db  = db_connect();
         $now = date('Y-m-d H:i:s');
 
+        // §5, §85: `materials` kini wajib berpemilik, jadi fixture pun harus
+        // menyebut pemiliknya — sama seperti data sungguhan.
+        $db->table('subcons')->insert([
+            'code' => 'UCTEST-SC', 'name' => 'UCTEST Subcon',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $this->subconId = (int) $db->insertID();
+
         $dimensions = [];
         foreach ($db->table('unit_dimensions')->get()->getResultArray() as $row) {
             $dimensions[$row['code']] = (int) $row['id'];
@@ -403,6 +412,7 @@ final class UnitConversionServiceTest extends CIUnitTestCase
         }
 
         $db->table('materials')->insert([
+            'subcon_id'  => $this->subconId,
             'code'       => 'UCTEST-COFFEE',
             'name'       => 'UC Test Coffee',
             'unit_id'    => $this->unitIds['GRAM'],
@@ -412,6 +422,7 @@ final class UnitConversionServiceTest extends CIUnitTestCase
         $this->materialId = (int) $db->insertID();
 
         $db->table('materials')->insert([
+            'subcon_id'  => $this->subconId,
             'code'         => 'UCTEST-BUBBLE',
             'name'         => 'UC Test Bubble Wrap',
             'unit_id'      => $this->unitIds['METER'],
@@ -435,6 +446,8 @@ final class UnitConversionServiceTest extends CIUnitTestCase
     private function clearFixtures(): void
     {
         $db = db_connect();
+
+        $db->query("DELETE FROM subcons WHERE code LIKE 'UCTEST-%'");
 
         $db->query("DELETE FROM product_unit_conversions WHERE material_id IN (SELECT id FROM materials WHERE code LIKE 'UCTEST-%')");
         $db->query("DELETE FROM materials WHERE code LIKE 'UCTEST-%'");

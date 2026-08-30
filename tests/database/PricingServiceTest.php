@@ -35,6 +35,7 @@ final class PricingServiceTest extends CIUnitTestCase
     /** @var array<string,int> */
     private array $unitIds = [];
 
+    private int $subconId;
     private int $coffeeId;
     private int $bubbleWrapId;
 
@@ -299,6 +300,14 @@ final class PricingServiceTest extends CIUnitTestCase
         $db  = db_connect();
         $now = date('Y-m-d H:i:s');
 
+        // §5, §85: `materials` kini wajib berpemilik, jadi fixture pun harus
+        // menyebut pemiliknya — sama seperti data sungguhan.
+        $db->table('subcons')->insert([
+            'code' => 'PRTEST-SC', 'name' => 'PRTEST Subcon',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $this->subconId = (int) $db->insertID();
+
         $dimensions = [];
         foreach ($db->table('unit_dimensions')->get()->getResultArray() as $row) {
             $dimensions[$row['code']] = (int) $row['id'];
@@ -331,6 +340,7 @@ final class PricingServiceTest extends CIUnitTestCase
         ]);
 
         $db->table('materials')->insert([
+            'subcon_id'  => $this->subconId,
             'code'         => 'PRTEST-COFFEE',
             'name'         => 'Pricing Test Coffee',
             'unit_id'      => $this->unitIds['GRAM'],
@@ -341,6 +351,7 @@ final class PricingServiceTest extends CIUnitTestCase
         $this->coffeeId = (int) $db->insertID();
 
         $db->table('materials')->insert([
+            'subcon_id'  => $this->subconId,
             'code'         => 'PRTEST-BUBBLE',
             'name'         => 'Pricing Test Bubble Wrap',
             'unit_id'      => $this->unitIds['METER'],
@@ -364,6 +375,8 @@ final class PricingServiceTest extends CIUnitTestCase
     private function clearFixtures(): void
     {
         $db = db_connect();
+
+        $db->query("DELETE FROM subcons WHERE code LIKE 'PRTEST-%'");
 
         $db->query("DELETE FROM product_unit_conversions WHERE material_id IN (SELECT id FROM materials WHERE code LIKE 'PRTEST-%')");
         $db->query("DELETE FROM materials WHERE code LIKE 'PRTEST-%'");

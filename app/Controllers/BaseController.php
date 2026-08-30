@@ -115,6 +115,36 @@ abstract class BaseController extends Controller
     }
 
     /**
+     * Pesan galat yang layak dibaca operator (§107).
+     *
+     * §107 menyatakannya dengan contoh tandingan yang harfiah: pengguna harus
+     * membaca *"Cannot finalize receipt because this shipment has already been
+     * fully received"*, bukan *"duplicate key…"*.
+     *
+     * Dua jenis kegagalan dibedakan, karena asalnya berbeda:
+     *
+     *   - `BusinessRuleException` memang **ditulis untuk dibaca manusia** —
+     *     pesannya diteruskan apa adanya, dan justru itulah gunanya.
+     *   - Sisanya adalah kegagalan teknis. Detailnya dicatat ke log tempat ia
+     *     berguna, dan pengguna menerima kalimat yang menjelaskan keadaan
+     *     bisnisnya.
+     *
+     * Sebelum ini keduanya diperlakukan sama: `'Error: ' . $e->getMessage()`,
+     * sehingga pesan PostgreSQL sampai ke layar — sekaligus membocorkan nama
+     * tabel dan constraint kepada siapa pun yang memicunya.
+     */
+    protected function friendlyError(\Throwable $e, string $context, string $fallback): string
+    {
+        if ($e instanceof \App\Exceptions\BusinessRuleException) {
+            return $e->getMessage();
+        }
+
+        log_message('error', "[{$context}] " . $e->getMessage() . "\n" . $e->getTraceAsString());
+
+        return $fallback;
+    }
+
+    /**
      * Penjaga untuk endpoint yang menjawab JSON.
      *
      * Endpoint AJAX tidak boleh dijawab dengan redirect: pemanggilnya menunggu

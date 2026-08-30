@@ -36,6 +36,7 @@ final class MaterialOrderPricingTest extends CIUnitTestCase
     /** @var array<string,int> */
     private array $unitIds = [];
 
+    private int $subconId;
     private int $materialId;
     private int $materialOrderId;
 
@@ -138,6 +139,14 @@ final class MaterialOrderPricingTest extends CIUnitTestCase
         $db  = db_connect();
         $now = date('Y-m-d H:i:s');
 
+        // §5, §85: `materials` kini wajib berpemilik, jadi fixture pun harus
+        // menyebut pemiliknya — sama seperti data sungguhan.
+        $db->table('subcons')->insert([
+            'code' => 'MOPTEST-SC', 'name' => 'MOPTEST Subcon',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $this->subconId = (int) $db->insertID();
+
         $weightDimensionId = (int) $db->table('unit_dimensions')->where('code', 'WEIGHT')->get()->getFirstRow('array')['id'];
 
         foreach (['GRAM', 'KG'] as $name) {
@@ -159,6 +168,7 @@ final class MaterialOrderPricingTest extends CIUnitTestCase
         ]);
 
         $db->table('materials')->insert([
+            'subcon_id'  => $this->subconId,
             'code'         => 'MOPTEST-COFFEE',
             'name'         => 'MOP Test Coffee',
             'unit_id'      => $this->unitIds['GRAM'],
@@ -183,6 +193,8 @@ final class MaterialOrderPricingTest extends CIUnitTestCase
     private function clearFixtures(): void
     {
         $db = db_connect();
+
+        $db->query("DELETE FROM subcons WHERE code LIKE 'MOPTEST-%'");
 
         $db->query("DELETE FROM material_order_details WHERE material_order_id IN (SELECT id FROM material_orders WHERE order_number = 'MOPTEST-ORDER')");
         $db->query("DELETE FROM material_orders WHERE order_number = 'MOPTEST-ORDER'");

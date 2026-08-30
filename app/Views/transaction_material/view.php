@@ -303,10 +303,19 @@ foreach ($transaction['details'] as $detail) {
                                                             }
 
                                                             $globalStock[$index_bom] = $available_after;
-                                                            $ratio = 0;
-                                                            if($material['uc_ratio2'] != null){
+
+                                                            // §2.2: rasio 1 berarti "tidak perlu dikonversi", dan itulah
+                                                            // keadaan yang benar ketika material tidak punya baris konversi.
+                                                            // Nilai awal 0 di sini membuat pembagian di bawah menjadi
+                                                            // DivisionByZeroError — fatal di PHP 8, dan halamannya mati.
+                                                            //
+                                                            // View kembarannya (transactions/preview.php) sudah memakai 1
+                                                            // sejak awal; yang di sini tertinggal. `!empty()` dipakai agar
+                                                            // rasio 0 di master pun tidak lolos menjadi pembagi.
+                                                            $ratio = 1;
+                                                            if (!empty($material['uc_ratio2'])) {
                                                                 $ratio = $material['uc_ratio2'];
-                                                            }elseif ($material['uc_ratio'] != null){
+                                                            } elseif (!empty($material['uc_ratio'])) {
                                                                 $ratio = $material['uc_ratio'];
                                                             }
                                                         ?>

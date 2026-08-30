@@ -362,7 +362,7 @@ class DeliveryMaterial extends BaseController
             log_message('error', '[DeliveryMaterial::create] ' . $e->getMessage());
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
+                ->with('error', $this->friendlyError($e, 'DeliveryMaterial::create', 'Surat jalan material gagal disimpan. Periksa kembali isian qty dan satuannya.'));
         }
     }
 
@@ -471,7 +471,7 @@ class DeliveryMaterial extends BaseController
             log_message('error', '[DeliveryMaterial::update] ' . $e->getMessage());
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'Error: ' . $e->getMessage());
+                ->with('error', $this->friendlyError($e, 'DeliveryMaterial::update', 'Surat jalan material gagal diperbarui. Periksa kembali isian qty dan satuannya.'));
         }
     }
 
@@ -523,7 +523,7 @@ class DeliveryMaterial extends BaseController
 
         } catch (\Throwable $e) {
             $db->transRollback();
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'DeliveryMaterial::delete', 'Surat jalan material gagal dihapus.'));
         }
     }
 
@@ -839,7 +839,7 @@ class DeliveryMaterial extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', '[DeliveryMaterial::updateStatus] ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error: ' . $e->getMessage());
+            return redirect()->back()->with('error', $this->friendlyError($e, 'DeliveryMaterial::updateStatus', 'Penerimaan material gagal dikonfirmasi. Periksa kembali qty diterima dan kondisinya.'));
         }
     }
 
@@ -872,7 +872,7 @@ class DeliveryMaterial extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryMaterial::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }
@@ -907,7 +907,7 @@ class DeliveryMaterial extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryMaterial::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }
@@ -941,7 +941,7 @@ class DeliveryMaterial extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryMaterial::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }
@@ -1000,7 +1000,7 @@ class DeliveryMaterial extends BaseController
         } catch (\Exception $e) {
             return $this->response->setJSON([
                 'success' => false,
-                'message' => 'Error: ' . $e->getMessage(),
+                'message' => $this->friendlyError($e, 'DeliveryMaterial::ajax', 'Permintaan tidak dapat diproses. Muat ulang halaman lalu coba lagi.'),
             ]);
         }
     }
