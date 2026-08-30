@@ -3749,3 +3749,91 @@ benar dikembalikan.
 
 Tidak ada langkah deploy tambahan — cukup `php spark migrate`. Bila ia berhenti, pesannya
 menyebutkan persis baris mana yang perlu dibereskan lebih dulu.
+
+### Port 36 — Menghentikan Penghapusan yang Merusak Jejak (§19, §63, §64, §66, §73, §124, §140) · selesai
+
+`deleteTransaction()` menghapus header dan detail schedule begitu saja, tanpa satu pun pemeriksaan.
+§73 menyatakan lawannya secara langsung: dokumen bisnis transaksional pada dasarnya **tidak**
+dihapus secara fisik.
+
+#### Kerusakannya lebih jauh daripada baris menggantung
+
+Yang terlihat di audit adalah `document_references` yang ditinggalkan menggantung. Setelah
+skemanya ditelusuri, ada yang lebih buruk:
+
+```
+delivery_materials.transaction_id  →  transactions(id)  ON DELETE CASCADE
+delivery_products.transaction_id   →  transactions(id)  ON DELETE CASCADE
+```
+
+Menghapus satu schedule **ikut melenyapkan surat jalannya**, dan lewat cascade masing-masing,
+seluruh barisnya. Surat jalan yang sudah `confirm` adalah dokumen final (§66); stoknya sudah
+bergerak, dan mutasinya ada di `inventory_movements` — tabel append-only yang tidak ikut terhapus.
+
+Yang tersisa sesudahnya adalah mutasi persediaan yang menunjuk ke dokumen yang tidak lagi ada:
+saldonya tetap benar, tetapi **alasannya hilang**, padahal §59 dan §61 justru meminta setiap baris
+riwayat dapat ditelusuri kembali ke dokumennya.
+
+Itu bukan dugaan. Test yang mengembalikan FK ke `CASCADE` memang gagal pada
+`testTheDeliveryNoteSurvivesTheAttempt` — surat jalannya benar-benar lenyap.
+
+#### Tiga lapis, masing-masing menjawab hal berbeda
+
+| Lapis | Yang dijawab |
+|---|---|
+| `assertHardDeletable()` | menolak, dan **menyebutkan apa yang menghalangi** |
+| FK `RESTRICT` | jalur yang tidak melewati service — SQL langsung, skrip pemeliharaan |
+| `references:validate` | yang sudah terlanjur putus sebelum port ini |
+
+Daftar hilirnya dinyatakan sebagai **data**, bukan rangkaian `if`, sehingga pertanyaan "apa saja
+yang lahir dari sebuah schedule?" punya satu tempat untuk dijawab. Sebelas tabel, ditambah rantai
+referensi (§64) dan mutasi persediaan yang menyebut schedule sebagai dokumen penyebabnya.
+
+Yang sengaja **tidak** masuk daftar: `transaction_details`,
+`transaction_detail_bom_snapshots`, `material_transactions`, `product_transactions` — keempatnya
+baris milik schedule itu sendiri, bukan dokumen yang terbit karenanya. Ketiga yang terakhir kini
+ikut terangkat dalam transaksi yang sama; meninggalkannya berarti membuat baris menggantung yang
+tidak dapat ditindaklanjuti siapa pun. `stock_reservations` juga tidak — ia data perencanaan yang
+memang dilepas saat schedule berakhir (§30).
+
+§19 tetap menyisakan satu jalan bagi kekeliruan administratif murni: schedule yang belum
+menurunkan apa pun masih boleh dihapus. Menutup itu berarti salah-impor tidak dapat dibereskan.
+
+#### Sebuah kekeliruan yang ditemukan testnya sendiri
+
+`material_requests` sempat masuk daftar dengan kolom `transaction_id`. Kolom itu tidak pernah ada
+di sana: §29 menyimpan kaitannya di `material_request_item_allocations`, karena satu permintaan
+boleh menggabungkan beberapa schedule.
+
+Tanpa test, nama kolom yang keliru baru akan terlihat sebagai galat SQL mentah **tepat pada saat
+penghapusan dijalankan** — yaitu saat penjagaannya justru paling dibutuhkan. Karena itu
+`fieldExists()` ikut diperiksa, bukan hanya `tableExists()`, dan ada satu test yang memeriksa
+seluruh daftar menunjuk ke tabel dan kolom yang benar-benar ada.
+
+#### `references:validate` (§124, §140)
+
+§124 menyebut perintah ini harfiah. §140 memintanya secara khusus: petakan di mana rujukan hilang,
+jangan berasumsi semuanya utuh.
+
+Diperiksa tiga tempat: `document_references` (kedua ujungnya), `inventory_movements` (§59, §61),
+dan `document_pdfs` (§67). Ia **tidak memperbaiki apa pun** (§144) — rujukan menggantung biasanya
+berarti dokumennya keliru terhapus, dan itu kabar yang perlu dibaca manusia. Menghapus barisnya
+hanya akan menghilangkan bukti bahwa sesuatu pernah putus.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/ScheduleLifecycleService.php` | + `downstreamOf()`, + `assertHardDeletable()` |
+| `app/Services/AbstractTransactionService.php` | penjagaan + baris milik schedule ikut terangkat |
+| `2026-08-30-820000_ProtectDeliveriesFromScheduleCascade.php` | baru — CASCADE → RESTRICT |
+| `app/Commands/ReferencesValidate.php` | baru — `references:validate` |
+| `tests/database/ScheduleDeletionTest.php` | baru — 10 test |
+
+Kedua lapis diuji dengan dirusak lebih dulu: penjagaan service dilumpuhkan → 4 test gagal; FK
+dikembalikan ke `CASCADE` → 2 test gagal, termasuk yang membuktikan surat jalannya benar-benar
+lenyap. `references:validate` diuji dengan rujukan menggantung sungguhan, dan ia melaporkan kedua
+ujung yang putus.
+
+Tidak ada langkah deploy tambahan — cukup `php spark migrate`, lalu `php spark references:validate`
+untuk melihat apakah ada yang sudah terlanjur putus sebelum port ini.

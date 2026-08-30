@@ -223,6 +223,139 @@ final class ScheduleLifecycleService
         );
     }
 
+    /**
+     * Dokumen hilir yang lahir dari sebuah schedule (§19, §63, §66, §73).
+     *
+     * Dinyatakan sebagai data, bukan sebagai rangkaian `if` — sehingga
+     * pertanyaan "apa saja yang lahir dari sebuah schedule?" punya satu tempat
+     * untuk dijawab, dan menambah modul baru berarti menambah satu baris.
+     *
+     * `transaction_details`, `transaction_detail_bom_snapshots`,
+     * `material_transactions`, dan `product_transactions` sengaja TIDAK ada di
+     * sini: keempatnya adalah baris milik schedule itu sendiri, bukan dokumen
+     * yang terbit karenanya. `stock_reservations` juga tidak — ia data
+     * perencanaan yang memang dilepas saat schedule berakhir (§30).
+     *
+     * @var list<array{table: string, column: string, label: string}>
+     */
+    private const DOWNSTREAM = [
+        // Permintaan material tidak menyimpan `transaction_id` sendiri: §29
+        // meminta alokasinya yang menyimpan schedule mana saja yang menjadi
+        // sebabnya, karena satu permintaan boleh menggabungkan beberapa
+        // schedule. Jadi yang diperiksa adalah tabel alokasinya.
+        ['table' => 'material_request_item_allocations', 'column' => 'transaction_id',    'label' => 'alokasi permintaan material'],
+        ['table' => 'material_orders',                   'column' => 'purchase_order_id', 'label' => 'PO material'],
+        ['table' => 'delivery_materials',                'column' => 'transaction_id',    'label' => 'surat jalan material'],
+        ['table' => 'delivery_material_details',         'column' => 'transaction_id',    'label' => 'baris surat jalan material'],
+        ['table' => 'checkups',                          'column' => 'transaction_id',    'label' => 'produksi / QC'],
+        ['table' => 'material_issues',                   'column' => 'transaction_id',    'label' => 'pengeluaran material'],
+        ['table' => 'delivery_products',                 'column' => 'transaction_id',    'label' => 'surat jalan barang jadi'],
+        ['table' => 'delivery_product_details',          'column' => 'transaction_id',    'label' => 'baris surat jalan barang jadi'],
+        ['table' => 'retur_details',                     'column' => 'transaction_id',    'label' => 'baris retur'],
+        ['table' => 'transaction_revisions',             'column' => 'transaction_id',    'label' => 'revisi schedule'],
+    ];
+
+    /**
+     * Apa saja yang sudah lahir dari schedule ini.
+     *
+     * @return array<string, int> label => jumlah, hanya yang tidak nol
+     */
+    public function downstreamOf(int $transactionId): array
+    {
+        $found = [];
+
+        foreach (self::DOWNSTREAM as $rel) {
+            // Kolomnya ikut diperiksa, bukan hanya tabelnya. Sebuah nama kolom
+            // yang keliru di daftar di atas akan berubah menjadi galat SQL
+            // mentah tepat pada saat penghapusan — yaitu saat penjagaan ini
+            // justru paling dibutuhkan.
+            if (! $this->db->tableExists($rel['table'])
+                || ! $this->db->fieldExists($rel['column'], $rel['table'])) {
+                continue;
+            }
+
+            $n = $this->db->table($rel['table'])
+                ->where($rel['column'], $transactionId)
+                ->countAllResults();
+
+            if ($n > 0) {
+                $found[$rel['label']] = ($found[$rel['label']] ?? 0) + $n;
+            }
+        }
+
+        // Rantai referensi (§63, §64) diperiksa terpisah: ia mencatat hubungan
+        // yang tidak selalu punya kolom sendiri, dan sebuah baris di sini
+        // berarti ada dokumen lain yang menyebut schedule ini sebagai sebabnya.
+        $refs = $this->db->table('document_references')
+            ->groupStart()
+            ->where('source_document_type', 'transaction')->where('source_document_id', $transactionId)
+            ->groupEnd()
+            ->orGroupStart()
+            ->where('target_document_type', 'transaction')->where('target_document_id', $transactionId)
+            ->groupEnd()
+            ->countAllResults();
+
+        if ($refs > 0) {
+            $found['rantai referensi dokumen'] = $refs;
+        }
+
+        // Mutasi persediaan yang menyebut schedule ini sebagai dokumen
+        // penyebabnya. Menghapus schedule akan memutus jejak baliknya (§59, §61).
+        $movements = $this->db->table('inventory_movements')
+            ->where('document_type', 'transaction')
+            ->where('document_id', $transactionId)
+            ->countAllResults();
+
+        if ($movements > 0) {
+            $found['mutasi persediaan'] = $movements;
+        }
+
+        return $found;
+    }
+
+    /**
+     * Hentikan penghapusan permanen schedule yang sudah punya hilir (§19, §66, §73).
+     *
+     * §73 menyatakannya langsung: dokumen bisnis transaksional pada dasarnya
+     * TIDAK dihapus secara fisik. Sampai port 36 tidak ada satu pun pemeriksaan
+     * — `deleteTransaction()` menghapus header dan detailnya begitu saja.
+     *
+     * Akibatnya lebih jauh daripada sekadar meninggalkan baris menggantung.
+     * `delivery_materials.transaction_id` dan `delivery_products.transaction_id`
+     * dulu ber-`ON DELETE CASCADE`, sehingga menghapus satu schedule ikut
+     * **melenyapkan surat jalannya** — dokumen final, sebagian sudah
+     * dikonfirmasi, dan stoknya sudah bergerak di ledger. Mutasi persediaannya
+     * tetap ada, menunjuk ke dokumen yang tidak lagi ada.
+     *
+     * @throws BusinessRuleException
+     */
+    public function assertHardDeletable(int $transactionId): void
+    {
+        $transaction = $this->findOrFail($transactionId);
+        $downstream  = $this->downstreamOf($transactionId);
+
+        if ($downstream === []) {
+            return;
+        }
+
+        $rincian = [];
+        foreach ($downstream as $label => $n) {
+            $rincian[] = "{$n} {$label}";
+        }
+
+        throw BusinessRuleException::ruleViolation(
+            rule: sprintf(
+                'Schedule %s tidak dapat dihapus permanen karena sudah menurunkan dokumen lain: %s. '
+                . 'Menghapusnya akan memutus jejak dokumen yang masih dipakai (§63) dan menghilangkan '
+                . 'kejadian yang sudah terjadi. Gunakan Nonaktifkan untuk menyembunyikannya, atau '
+                . 'Batalkan bila memang keliru dibuat.',
+                $transaction['code'] ?? "#{$transactionId}",
+                implode(', ', $rincian),
+            ),
+            context: ['transaction_id' => $transactionId, 'downstream' => $downstream],
+        );
+    }
+
     // ---------------------------------------------------------------- privat
 
     /**

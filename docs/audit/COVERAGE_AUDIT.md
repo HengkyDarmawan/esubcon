@@ -103,9 +103,16 @@ login sama sekali**. Ini §5 + §74 + §109 sekaligus, dan ia meniadakan hasil p
 > `ReturService::confirm()` ikut ditutup. Rinciannya di
 > [`BRANCH_COMPARISON.md`](BRANCH_COMPARISON.md) bagian Port 35.
 >
-> **Masih terbuka** di tabel di bawah: hapus permanen schedule, nomor lot `MAX+1`,
-> identitas pemeriksa dari POST, `subcon_id` dari sel Excel, kolom kepemilikan NULL,
-> dan pembagian dengan nol.
+> **Ditutup port 36:** hapus permanen schedule. Penjagaannya berlapis tiga —
+> `assertHardDeletable()` menolak sambil menyebutkan apa yang menghalangi, FK `RESTRICT`
+> menjaga jalur yang tidak melewati service, dan `spark references:validate` melaporkan
+> yang sudah terlanjur putus. Port itu juga menemukan kerusakan yang lebih dalam daripada
+> yang tercatat di sini: `delivery_materials`/`delivery_products` ber-`ON DELETE CASCADE`,
+> sehingga menghapus schedule ikut **melenyapkan surat jalan final** dan menyisakan mutasi
+> persediaan yang menunjuk ke dokumen yang hilang.
+>
+> **Masih terbuka** di tabel di bawah: nomor lot `MAX+1`, identitas pemeriksa dari POST,
+> `subcon_id` dari sel Excel, kolom kepemilikan NULL, dan pembagian dengan nol.
 
 | Temuan | Pasal | Bukti |
 |---|---|---|
@@ -175,7 +182,7 @@ Terkonfirmasi kosong lewat pemindaian seluruh `app/`:
 | §107 | **sebagian** | Pola `BusinessRuleException` benar (30 tempat), tapi 16 penangkap `\Throwable` di `DeliveryMaterial.php` & `DeliveryProduct.php` menampilkan pesan galat PostgreSQL mentah — contoh tandingan yang §107 tulis harfiah. Nol `catch (DatabaseException)` di seluruh kode |
 | §74 XSS & unggahan | **belum** | 1.127 echo tanpa `esc()` di 107 view; `CSPEnabled = false`; unggahan hanya memeriksa MIME kiriman klien (`ExcelImportService.php:56-66`) |
 | §141 | **sebagian** | Sistem izinnya nyata dan terpasang di ~150 rute. **Matriks per-endpoint yang §141 minta belum pernah ditulis.** Role `QC` ada sebagai `role_type` tapi **tidak pernah dibedakan** — `isSubcon()` menyamakan SUBCON dan QC |
-| §124 | **sebagian** | Ada `inventory:reconcile` & `documents:verify-hash`; belum ada `references:validate` (justru dibutuhkan karena temuan §5), `schedule:recalculate-projection`, `audit:check-integrity` |
+| §124 | **sebagian** | Ada `inventory:reconcile`, `documents:verify-hash`, `documents:relocate` (port 34), `references:validate` (port 36); belum ada `schedule:recalculate-projection`, `audit:check-integrity` |
 | §87 | **sebagian** | `InventoryReconcile` hanya memeriksa `main_product_details` — **tidak menyentuh `materials.quantity`**, satu-satunya tabel yang diakui belum masuk ledger. Tabel yang paling perlu diperiksa justru tak terperiksa |
 | §75, §76 impor | **sebagian** | Preview, validasi seluruh berkas sebelum commit, deteksi kode ganda, commit transaksional, status DRAFT — semuanya ada dan benar. Yang tidak ada: validasi struktur header (kolom dibaca posisional; berkas dengan kolom bergeser terbaca diam-diam), dan pengikatan company (lihat §5 di atas) |
 | §94, §126, §151 | **belum, di branch ini** | `PROJECT_AUDIT_REPORT.md` & `TARGET_REFACTOR_PLAN.md` hanya ada di branch `redesign-code`; `BRANCH_COMPARISON.md:4-5` menautkannya sebagai dokumen pendamping — tautan mati di sini. Dan §7 catatan itu sendiri menyatakan sebagian isinya sudah tak berlaku untuk jalur B |

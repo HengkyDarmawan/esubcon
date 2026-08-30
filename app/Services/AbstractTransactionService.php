@@ -440,11 +440,30 @@ abstract class AbstractTransactionService extends BaseService
         });
     }
 
-    /** Hard-delete a transaction and its details inside one DB transaction. */
+    /**
+     * Hard-delete a transaction and its details inside one DB transaction.
+     *
+     * §19, §66, §73: hanya untuk schedule yang belum menurunkan apa pun.
+     * Begitu ada dokumen hilir, penghapusannya ditolak — lihat
+     * `ScheduleLifecycleService::assertHardDeletable()` untuk alasannya.
+     */
     public function deleteTransaction(int $transactionId, int $actorId): Result
     {
         return $this->execute('deleteTransaction', function () use ($transactionId, $actorId): void {
+            \App\Support\ServiceFactory::scheduleLifecycleService()->assertHardDeletable($transactionId);
+
             $this->transactionRepository->transaction(function () use ($transactionId): void {
+                // Baris milik schedule ini sendiri ikut terangkat. Meninggalkannya
+                // berarti membuat baris menggantung yang tidak dapat lagi
+                // ditindaklanjuti siapa pun — ketiganya ber-`transaction_id`
+                // NOT NULL dan tidak punya arti tanpa induknya.
+                $db = db_connect();
+                foreach (['transaction_detail_bom_snapshots', 'material_transactions', 'product_transactions'] as $table) {
+                    if ($db->tableExists($table)) {
+                        $db->table($table)->where('transaction_id', $transactionId)->delete();
+                    }
+                }
+
                 $this->detailRepository->deleteByTransactionId($transactionId);
                 $this->transactionRepository->hardDelete($transactionId);
             });
