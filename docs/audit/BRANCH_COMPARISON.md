@@ -3193,11 +3193,47 @@ Sebelumnya subcon biasa tidak diberi tanda apa pun, sehingga "penerima kerja" da
 terlihat **sama persis** di layar. Sekarang keduanya bernama, dengan keterangan yang menjelaskan
 bedanya — dan kotak "Jadikan Subcon Utama" menyatakan akibatnya sebelum dicentang.
 
+#### Port 29.2 — gerbangnya dipindahkan ke saat pemakaian
+
+Pemberian lewat migration di atas adalah **snapshot**. Migration berjalan sekali; keanggotaan
+perusahaan dapat berubah setiap saat:
+
+```
+hari ini   role sisi-IRC seluruh penggunanya di subcon utama → diberi hak
+besok      seorang pengguna subcon biasa diberi role yang sama
+akibatnya  ia memegang material_requests.approve atas SELURUH subcon,
+           dan tidak ada satu pun yang memeriksa ulang
+```
+
+Hak menempel pada **role**; kedudukan menempel pada **perusahaan**. Keduanya dapat berpisah kapan
+saja. Izin efektif karena itu menjadi irisan, diperiksa pada saat dipakai:
+
+```
+hak role  ∩  sisi yang boleh menjalankannya
+```
+
+Gerbangnya **menyempitkan, tidak pernah memperluas** — berdiri di pihak pemberi kerja tanpa hak role
+tetap tidak memberi apa-apa. `Config\CompanyPermissions` mendaftar tiga izin:
+
+| Izin | Dasar |
+|---|---|
+| `material_requests.approve` | §114 — IRC menyetujui dan menerapkan MOQ |
+| `quality_workflows.edit` | §45/§51 — standar pemeriksaan milik pemberi kerja |
+| `deliveryproducts.process` | §56/§57/§58 — penerimaan FG & keputusan barang tolak |
+
+`retur.process` sengaja **tidak** digerbang: retur berjalan dua arah sejak port 25 — material
+dikonfirmasi IRC, barang jadi dikonfirmasi subcon. Menggerbangnya ke satu sisi akan memutus separuh
+alurnya.
+
+Diperiksa sebelum diubah: ketiga izin itu hari ini hanya dipegang `admin`, `admin_checkup2`, dan
+`admin_checkup3` — seluruhnya di subcon utama. Pengetatan ini karena itu **tidak mencabut akses siapa
+pun**.
+
 ### Ringkasan sejauh ini
 
 ```
 php spark routes                   → 309 rute
-vendor/bin/phpunit --no-coverage   → OK (405 tests, 868 assertions)
+vendor/bin/phpunit --no-coverage   → OK (412 tests, 887 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
 ```
