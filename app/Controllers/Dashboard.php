@@ -231,143 +231,29 @@ class Dashboard extends BaseController
         $dateTo = $this->request->getGet('date-to') ?: date('Y-m-t');
         $monthYear = $this->request->getGet('month_year') ?: date('Y-m');
 
-        $days = range(1, date("t"));
-        $checkupChart = [];
-        $month_filter = explode('-', $monthYear)[1];
-        $year_filter = explode('-', $monthYear)[0];
-        foreach ($days as $value) {
-            $production = $this->checkupModel
-                ->select("count(total_production) as total_sum")
-                ->where("EXTRACT(DAY FROM created_at) = $value", null, false)
-                ->where("EXTRACT(MONTH FROM created_at) = $month_filter", null, false)
-                ->where("EXTRACT(YEAR FROM created_at) = $year_filter", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
+        $days           = range(1, (int) date('t'));
+        $month_filter   = explode('-', $monthYear)[1];
+        $year_filter    = explode('-', $monthYear)[0];
+        $mySubconId     = $this->scope()->subconId();
 
-            // $ng2 = $this->checkupModel
-            //     ->select("count(total_ng2) as total_sum")
-            //     ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-            //     ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
-            //     ->get()->getRowArray()['total_sum'] ?? 0;
+        // §122: keempat grafik di bawah dulu disusun di dalam perulangan —
+        // satu query per HARI, lalu satu set query per SUBCON. Pada bulan
+        // 31 hari dengan lima subcon itu berarti sekitar 120 query untuk satu
+        // pemuatan dashboard, masing-masing memindai tabel penuh karena
+        // `EXTRACT()` tidak dapat memakai indeks.
+        //
+        // Sekarang tiap grafik satu query beragregasi. Semantiknya
+        // DIPERTAHANKAN apa adanya, termasuk `COUNT` yang di beberapa tempat
+        // mungkin dimaksudkan `SUM` — mengubah arti angka sekaligus dengan
+        // mengubah cara menghitungnya akan membuat keduanya tidak dapat
+        // dibandingkan (§146).
 
-            // $ng3 = $this->checkupModel
-            //     ->select("count(total_ng3) as total_sum")
-            //     ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-            //     ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
-            //     ->get()->getRowArray()['total_sum'] ?? 0;
+        $checkupChart  = $this->buildDailyChart($days, $month_filter, $year_filter);
+        $penjahitChart = $this->buildDailySubconChart($days, $month_filter, $year_filter, $mySubconId);
 
-            $checkupChart[$value] = [
-                'month' => $value,
-                'production' => $production,
-                // 'ng2' => $ng2,
-                // 'ng3' => $ng3,
-            ];
-        }
-
-        $days = range(1, date("t"));
-        $penjahitChart = [];
-        foreach ($days as $value) {
-            $production = $this->checkupModel
-                ->select("count(total_production) as total_sum")
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where("transactions.subcon_id", $this->scope()->subconId())
-                ->where("EXTRACT(DAY FROM checkups.created_at) = $value", null, false)
-                ->where("EXTRACT(MONTH FROM checkups.created_at) = $month_filter", null, false)
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year_filter", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $delivery = $this->deliveryProductModel
-                ->select("count(delivery_products.id) as total_sum")
-                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-                ->where("transactions.subcon_id", $this->scope()->subconId())
-                ->where("status", 'pending')
-                ->where("EXTRACT(DAY FROM delivery_products.created_at) = $value", null, false)
-                ->where("EXTRACT(MONTH FROM delivery_products.created_at) = $month_filter", null, false)
-                ->where("EXTRACT(YEAR FROM delivery_products.created_at) = $year_filter", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            // $ng3 = $this->checkupModel
-            //     ->select("count(total_ng3) as total_sum")
-            //     ->where("EXTRACT(MONTH FROM created_at) = $value", null, false)
-            //     ->where("EXTRACT(YEAR FROM created_at) = $year", null, false)
-            //     ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $penjahitChart[$value] = [
-                'days' => $value,
-                'production' => $production,
-                'delivery' => $delivery,
-                // 'ng3' => $ng3,
-            ];
-        }
-
-        $subcon = $this->subconModel->get()->getResultArray();
-        $checkup2Chart = [];
-
-        foreach ($subcon as $key => $value) {
-            $production = $this->checkupModel
-                ->select("SUM(checkups.total_production) as total_sum")
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $delivery = $this->deliveryProductDetailModel
-                ->select("SUM(delivery_product_details.qty_received) as total_sum")
-                ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
-                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-                ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $ots = $this->checkupModel
-                ->select("SUM(checkups.total_production - checkups.total_ok3) as total_sum")
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $checkup2Chart[$key] = [
-                'month' => $value['name'],
-                'production' => $production,
-                'delivery' => $delivery,
-                'ots' => $ots,
-            ];
-        }
-
-        $subcon = $this->subconModel->get()->getResultArray();
-        $adminChart = [];
-
-        foreach ($subcon as $key => $value) {
-            $production = $this->checkupModel
-                ->select("SUM(checkups.total_production) as total_sum")
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $delivery = $this->deliveryProductDetailModel
-                ->select("SUM(delivery_product_details.qty_received) as total_sum")
-                ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
-                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-                ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(MONTH FROM delivery_product_details.created_at) = $month_filter", null, false)
-                ->where("EXTRACT(YEAR FROM delivery_product_details.created_at) = $year_filter", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $ots = $this->checkupModel
-                ->select("SUM(checkups.total_production - checkups.total_ok3) as total_sum")
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where("transactions.subcon_id", $value['id'])
-                ->where("EXTRACT(MONTH FROM checkups.created_at) = $month_filter", null, false)
-                ->where("EXTRACT(YEAR FROM checkups.created_at) = $year_filter", null, false)
-                ->get()->getRowArray()['total_sum'] ?? 0;
-
-            $adminChart[$key] = [ 
-                'month' => $value['name'],
-                'production' => $production,
-                'delivery' => $delivery,
-                'ots' => $ots,
-            ];
-        }
+        $subcon        = $this->subconModel->get()->getResultArray();
+        $checkup2Chart = $this->buildSubconYearChart($subcon, $year);
+        $adminChart    = $this->buildSubconMonthChart($subcon, $month_filter, $year_filter, $year);
 
         $delivery_pending = $this->deliveryProductModel
             ->where('status', 'pending')
@@ -1864,4 +1750,228 @@ class Dashboard extends BaseController
         return view('dashboards/log_histories', $data);
     }
 
+
+    // ------------------------------------------------- grafik dashboard (§122)
+
+    /**
+     * Produksi per hari, satu query.
+     *
+     * `COUNT(total_production)` dipertahankan apa adanya: ia menghitung BARIS
+     * checkup yang kolomnya terisi, bukan menjumlahkan produksinya. Boleh jadi
+     * yang dimaksud `SUM` — tetapi mengubah arti angkanya sekaligus dengan
+     * mengubah cara menghitungnya membuat grafik lama dan baru tidak dapat
+     * dibandingkan (§146). Perubahan arti adalah keputusan tersendiri.
+     *
+     * @param list<int> $days
+     *
+     * @return array<int, array{month: int, production: int}>
+     */
+    private function buildDailyChart(array $days, string $month, string $year): array
+    {
+        $rows = $this->checkupModel
+            ->select('EXTRACT(DAY FROM created_at) AS d, COUNT(total_production) AS total_sum')
+            ->where('EXTRACT(MONTH FROM created_at) = ' . (int) $month, null, false)
+            ->where('EXTRACT(YEAR FROM created_at) = ' . (int) $year, null, false)
+            ->groupBy('d')
+            ->get()->getResultArray();
+
+        $byDay = $this->keyByDay($rows);
+
+        $chart = [];
+        foreach ($days as $day) {
+            $chart[$day] = ['month' => $day, 'production' => $byDay[$day] ?? 0];
+        }
+
+        return $chart;
+    }
+
+    /**
+     * Produksi & pengiriman per hari untuk SATU subcon, dua query.
+     *
+     * @param list<int> $days
+     *
+     * @return array<int, array{days: int, production: int, delivery: int}>
+     */
+    private function buildDailySubconChart(array $days, string $month, string $year, ?int $subconId): array
+    {
+        $production = $this->checkupModel
+            ->select('EXTRACT(DAY FROM checkups.created_at) AS d, COUNT(checkups.total_production) AS total_sum')
+            ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+            ->where('transactions.subcon_id', $subconId)
+            ->where('EXTRACT(MONTH FROM checkups.created_at) = ' . (int) $month, null, false)
+            ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $year, null, false)
+            ->groupBy('d')
+            ->get()->getResultArray();
+
+        $delivery = $this->deliveryProductModel
+            ->select('EXTRACT(DAY FROM delivery_products.created_at) AS d, COUNT(delivery_products.id) AS total_sum')
+            ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
+            ->where('transactions.subcon_id', $subconId)
+            ->where('status', 'pending')
+            ->where('EXTRACT(MONTH FROM delivery_products.created_at) = ' . (int) $month, null, false)
+            ->where('EXTRACT(YEAR FROM delivery_products.created_at) = ' . (int) $year, null, false)
+            ->groupBy('d')
+            ->get()->getResultArray();
+
+        $prodByDay = $this->keyByDay($production);
+        $delByDay  = $this->keyByDay($delivery);
+
+        $chart = [];
+        foreach ($days as $day) {
+            $chart[$day] = [
+                'days'       => $day,
+                'production' => $prodByDay[$day] ?? 0,
+                'delivery'   => $delByDay[$day] ?? 0,
+            ];
+        }
+
+        return $chart;
+    }
+
+    /**
+     * Produksi, penerimaan, dan selisihnya per subcon untuk satu TAHUN.
+     *
+     * @param list<array<string, mixed>> $subcons
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSubconYearChart(array $subcons, string $year): array
+    {
+        $production = $this->sumBySubcon(
+            $this->checkupModel
+                ->select('transactions.subcon_id AS sid, SUM(checkups.total_production) AS total_sum')
+                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+                ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $year, null, false)
+                ->groupBy('transactions.subcon_id')
+                ->get()->getResultArray(),
+        );
+
+        $ots = $this->sumBySubcon(
+            $this->checkupModel
+                ->select('transactions.subcon_id AS sid, SUM(checkups.total_production - checkups.total_ok3) AS total_sum')
+                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+                ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $year, null, false)
+                ->groupBy('transactions.subcon_id')
+                ->get()->getResultArray(),
+        );
+
+        $delivery = $this->sumBySubcon(
+            $this->deliveryProductDetailModel
+                ->select('transactions.subcon_id AS sid, SUM(delivery_product_details.qty_received) AS total_sum')
+                ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
+                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
+                ->where('EXTRACT(YEAR FROM delivery_product_details.created_at) = ' . (int) $year, null, false)
+                ->groupBy('transactions.subcon_id')
+                ->get()->getResultArray(),
+        );
+
+        return $this->composeSubconChart($subcons, $production, $delivery, $ots);
+    }
+
+    /**
+     * Sama seperti di atas, tetapi pengiriman & selisihnya disaring per BULAN.
+     *
+     * Produksinya sengaja tetap setahun penuh — itu perilaku yang sudah
+     * berjalan, dan menyamakannya di sini berarti mengubah angka yang dibaca
+     * orang tanpa diminta (§146, §149). Ketidaksimetrisan itu memang layak
+     * ditinjau, tetapi sebagai keputusan tersendiri.
+     *
+     * @param list<array<string, mixed>> $subcons
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSubconMonthChart(array $subcons, string $month, string $yearFilter, string $year): array
+    {
+        $production = $this->sumBySubcon(
+            $this->checkupModel
+                ->select('transactions.subcon_id AS sid, SUM(checkups.total_production) AS total_sum')
+                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+                ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $year, null, false)
+                ->groupBy('transactions.subcon_id')
+                ->get()->getResultArray(),
+        );
+
+        $ots = $this->sumBySubcon(
+            $this->checkupModel
+                ->select('transactions.subcon_id AS sid, SUM(checkups.total_production - checkups.total_ok3) AS total_sum')
+                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
+                ->where('EXTRACT(MONTH FROM checkups.created_at) = ' . (int) $month, null, false)
+                ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $yearFilter, null, false)
+                ->groupBy('transactions.subcon_id')
+                ->get()->getResultArray(),
+        );
+
+        $delivery = $this->sumBySubcon(
+            $this->deliveryProductDetailModel
+                ->select('transactions.subcon_id AS sid, SUM(delivery_product_details.qty_received) AS total_sum')
+                ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
+                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
+                ->where('EXTRACT(MONTH FROM delivery_product_details.created_at) = ' . (int) $month, null, false)
+                ->where('EXTRACT(YEAR FROM delivery_product_details.created_at) = ' . (int) $yearFilter, null, false)
+                ->groupBy('transactions.subcon_id')
+                ->get()->getResultArray(),
+        );
+
+        return $this->composeSubconChart($subcons, $production, $delivery, $ots);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $subcons
+     * @param array<int, float>          $production
+     * @param array<int, float>          $delivery
+     * @param array<int, float>          $ots
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function composeSubconChart(array $subcons, array $production, array $delivery, array $ots): array
+    {
+        $chart = [];
+
+        foreach ($subcons as $key => $row) {
+            $id          = (int) $row['id'];
+            $chart[$key] = [
+                'month'      => $row['name'],
+                'production' => $production[$id] ?? 0,
+                'delivery'   => $delivery[$id] ?? 0,
+                'ots'        => $ots[$id] ?? 0,
+            ];
+        }
+
+        return $chart;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return array<int, int>
+     */
+    private function keyByDay(array $rows): array
+    {
+        $out = [];
+
+        foreach ($rows as $row) {
+            $out[(int) $row['d']] = (int) $row['total_sum'];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return array<int, float>
+     */
+    private function sumBySubcon(array $rows): array
+    {
+        $out = [];
+
+        foreach ($rows as $row) {
+            if (($row['sid'] ?? null) === null) {
+                continue;
+            }
+            $out[(int) $row['sid']] = (float) ($row['total_sum'] ?? 0);
+        }
+
+        return $out;
+    }
 }

@@ -3944,6 +3944,81 @@ data yang sedang dipakai adalah keputusan pemilik proyek, bukan efek samping seb
 
 Tidak ada langkah deploy tambahan; tidak ada migration.
 
+### Port 39 — Indeks & Performa (§86, §122) · selesai
+
+Ditandai di bawah Port 38 karena dikerjakan sesudahnya; lihat catatan §137/§138 di akhir bagian ini.
+
+#### Nol indeks sekunder di seluruh tabel warisan
+
+Tabel yang lahir sejak port 6 terindeks sesuai pola querynya. Tabel warisan `InitialSchema` tidak
+punya satu pun indeks sekunder — yang ada hanya primary key, ditambah sepuluh indeks pada `returs`,
+`retur_details`, dan `stock_reservations`.
+
+Pemindaian terhadap 21 kolom terpanas: **19 tidak terindeks.** Dua di antaranya berada di jalur
+yang dijalankan terus-menerus:
+
+| Kolom | Dibaca oleh |
+|---|---|
+| `subcon_users.user_id` | `CompanyScopeService::resolve()` — **setiap permintaan** |
+| `main_product_details (subcon_id, main_product_id)` | `InventoryService::resolveDetailId()` — **setiap posting ledger** |
+
+Yang pertama menentukan data siapa yang boleh dilihat; ia berjalan sebelum apa pun yang lain.
+
+§86 melarang menambah indeks membabi buta, jadi ke-19 indeks tidak disusun dari daftar kolom
+melainkan dari **pemanggil yang nyata** — masing-masing menyebutkan pemanggilnya di komentar
+migration. Kolom yang sudah terlayani unique index dari port lain tidak diulang:
+`transactions.code` (port 35) dan `material_order_details (material_order_id, …)` sudah cukup.
+
+#### Dashboard: ~120 query menjadi 8
+
+Empat grafik disusun di dalam perulangan — satu query per HARI untuk dua yang pertama, satu set
+query per SUBCON untuk dua sisanya:
+
+```
+grafik 1  : 31 query   (per hari)
+grafik 2  : 62 query   (per hari × 2)
+grafik 3  : 3 × jumlah subcon
+grafik 4  : 3 × jumlah subcon
+```
+
+Pada bulan 31 hari dengan lima subcon itu sekitar **120 query untuk satu pemuatan halaman**, dan
+tidak satu pun dapat memakai indeks karena semuanya menyaring lewat `EXTRACT()`.
+
+Keempatnya kini satu query beragregasi masing-masing — delapan seluruhnya.
+
+**Semantiknya dipertahankan apa adanya**, dan itu keputusan yang disengaja:
+
+- `COUNT(total_production)` **tidak** diubah menjadi `SUM`, meskipun boleh jadi itu yang dimaksud.
+  Ia menghitung baris checkup yang kolomnya terisi, bukan menjumlahkan produksinya.
+- Grafik keempat menyaring produksinya setahun penuh sementara pengiriman dan selisihnya per bulan.
+  Ketidaksimetrisan itu **dipertahankan**.
+
+Keduanya layak ditinjau — tetapi mengubah arti angka sekaligus dengan mengubah cara menghitungnya
+akan membuat grafik lama dan baru tidak dapat dibandingkan, dan tidak ada yang tahu mana yang
+berubah karena apa (§146, §149). Perubahan arti adalah keputusan tersendiri.
+
+#### Testnya menguji kesetaraan, bukan kecepatan
+
+`DashboardAggregationTest` menulis ulang **perulangan lamanya** sebagai pembanding, lalu memeriksa
+agregasi barunya memberi angka yang sama persis. Optimasi yang mengubah angka bukan optimasi,
+melainkan bug yang lebih cepat.
+
+`IndexCoverageTest` memeriksa **keadaan database yang sebenarnya**, bukan daftar niat di migration —
+sebuah migration yang tidak jadi dijalankan akan lolos dari pemeriksaan terhadap daftar, tetapi
+tidak dari pemeriksaan ini. Diuji dengan menjatuhkan dua indeks terpanas: keduanya tertangkap.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `2026-08-30-830000_AddOperationalIndexes.php` | baru — 19 indeks, masing-masing dengan pemanggilnya |
+| `app/Controllers/Dashboard.php` | 4 perulangan → 4 helper beragregasi |
+| `tests/database/DashboardAggregationTest.php` | baru — 4 test kesetaraan |
+| `tests/database/IndexCoverageTest.php` | baru — 2 test |
+
+Langkah deploy: `php spark migrate`. Pembuatan indeks mengunci tabel sesaat; pada data sebesar ini
+tidak terasa, tetapi pada database produksi yang besar jalankan di luar jam sibuk.
+
 ### Port 38 — Menghabisi Konversi Tandingan (§7, §40, §41, §62, §72, §104, §137, §149) · selesai
 
 `UnitConversionService` ada sejak port 4 dan benar. Yang tidak pernah dikerjakan adalah §137:
