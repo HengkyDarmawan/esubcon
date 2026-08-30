@@ -44,29 +44,17 @@ class DeliveryProduct extends BaseController
         $this->subconModel = new SubconModel();
     }
 
+    /**
+     * Konversi qty antar dua unit_id.
+     *
+     * Sebelum port 38 rumus rasionya ditulis ulang di sini. Enam salinan
+     * seperti itu hidup berdampingan, dan dua di antaranya gagal diam-diam —
+     * §7 meminta satu sumber kebenaran, §137 meminta salinannya dihapus.
+     */
     private function convertByUnitIds($fromUnitId, $toUnitId, $quantity)
     {
-        if ((int) $fromUnitId === (int) $toUnitId) {
-            return (float) $quantity;
-        }
-
-        $conv = $this->unitConversionModel
-            ->where('unit_id', $fromUnitId)
-            ->where('unit_id2', $toUnitId)
-            ->first();
-        if ($conv) {
-            return $quantity * ((float) $conv['ratio2'] / (float) $conv['ratio']);
-        }
-
-        $conv = $this->unitConversionModel
-            ->where('unit_id', $toUnitId)
-            ->where('unit_id2', $fromUnitId)
-            ->first();
-        if ($conv) {
-            return $quantity * ((float) $conv['ratio'] / (float) $conv['ratio2']);
-        }
-
-        throw new \Exception("Konversi unit tidak ditemukan ($fromUnitId → $toUnitId)");
+        return ServiceFactory::unitConversionService()
+            ->convertByUnitIds((float) $quantity, (int) $fromUnitId, (int) $toUnitId);
     }
 
     private function deliveryQtyToWarehouse(array $detail, int $warehouseUnitId): float

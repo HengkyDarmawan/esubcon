@@ -70,31 +70,10 @@ class DeliveryProductModel extends Model
 
     private function convertToBaseUnit($fromUnitId, $toUnitId, $quantity)
     {
-        if ($fromUnitId == $toUnitId) {
-            return $quantity;
-        }
-
-        $conversionModel = new UnitConversionModel();
-
-        $conversion = $conversionModel
-            ->where('unit_id', $toUnitId)
-            ->where('unit_id2', $fromUnitId)
-            ->first();
-
-        if ($conversion) {
-            return $quantity * ($conversion['ratio'] / $conversion['ratio2']);
-        }
-
-        $conversion = $conversionModel
-            ->where('unit_id', $fromUnitId)
-            ->where('unit_id2', $toUnitId)
-            ->first();
-
-        if ($conversion) {
-            return $quantity * ($conversion['ratio2'] / $conversion['ratio']);
-        }
-
-        throw new \Exception("No conversion found between unit $fromUnitId and unit $toUnitId");
+        // §7, §137: rumus rasionya dulu ditulis ulang di sini. Satu sumber
+        // kebenaran sekarang, dan kegagalannya eksplisit (§149).
+        return \App\Support\ServiceFactory::unitConversionService()
+            ->convertByUnitIds((float) $quantity, (int) $fromUnitId, (int) $toUnitId);
     }
 
     public function getWithDetails($id)

@@ -3943,3 +3943,89 @@ data yang sedang dipakai adalah keputusan pemilik proyek, bukan efek samping seb
 | `tests/unit/ControllerScopeGuardTest.php` | baru — pemindai kebiasaan |
 
 Tidak ada langkah deploy tambahan; tidak ada migration.
+
+### Port 38 — Menghabisi Konversi Tandingan (§7, §40, §41, §62, §72, §104, §137, §149) · selesai
+
+`UnitConversionService` ada sejak port 4 dan benar. Yang tidak pernah dikerjakan adalah §137:
+**menghapus salinannya.** Audit menghitung enam; ternyata **tujuh**.
+
+#### Yang paling berbahaya bukan yang salah, melainkan yang diam
+
+Kelima salinan pertama menghitung dengan benar dan melempar ketika aturannya tidak ada. Dua
+sisanya **mengembalikan kuantitas apa adanya**, seolah sudah dikonversi:
+
+| Salinan | Akibat kegagalannya |
+|---|---|
+| `Checkup::bomQtyToStockUnit()` | angkanya masuk ke **mutasi stok** — ledger bergerak sejauh angka yang salah, tanpa satu pun tanda |
+| `DeliveryMaterialModel` closure | kuantitas satuan dasar ditampilkan **dengan label satuan tampilan**: 1000 gram terbaca "1000 kg" |
+
+Yang pertama merusak data; yang kedua merusak kepercayaan pada angka di layar. Keduanya persis
+kegagalan senyap yang §7 dan §149 larang.
+
+Ketujuhnya kini memanggil `UnitConversionService::convertByUnitIds()` — kembaran
+`convertByUnitNames()` untuk pemanggil yang sudah memegang id. Ketiadaan method itulah yang
+melahirkan tujuh salinan: setiap penulis butuh konversi berbasis id, dan tidak menemukannya.
+
+Dua bekas jalur senyap ditangani berbeda, sesuai akibatnya:
+
+- **Checkup** melempar. Hasilnya menggerakkan stok; berhenti lebih baik daripada salah.
+- **Tampilan pengiriman** menangkap kegagalannya dan **tetap memakai satuan dasar**. Angka yang
+  jujur dalam satuan yang benar lebih berguna daripada angka yang salah dalam satuan yang
+  diinginkan — dan halamannya tidak mati karena master data belum lengkap.
+
+#### Salinan ketujuh, yang tidak ada di daftar
+
+`MaterialOrder::update()` memuat empat cabang rumus rasio yang saling mencerminkan — untuk
+kuantitas **dan** harga. Rumusnya benar; yang keliru adalah adanya. Ia ditemukan bukan lewat
+pembacaan, melainkan oleh testnya sendiri.
+
+Penggantinya menghitung satu faktor lalu memakainya dua kali, dengan hubungan yang dinyatakan
+terang-terangan: harga per satuan bergerak **berlawanan** dengan kuantitas — 1 kg = 1000 gram
+berarti Rp20.000/kg = Rp20/gram (§11, §12).
+
+#### `/1000` di JavaScript: berkasnya ternyata mati
+
+Audit mencatat enam salinan `/1000` yang masih hidup di `dashboards/pricelist_detail.php`.
+Penelusuran ulang menunjukkan sesuatu yang lain: **tidak ada satu pun controller, rute, atau view
+yang menjangkau berkas itu.** Jalur yang hidup adalah `pricelists.php`, dan port 5 sudah
+memperbaikinya dengan benar lewat `UNIT_FACTORS` dari server.
+
+Jadi temuannya bukan "rumus tertinggal", melainkan "kode mati" (§104). Berkasnya dihapus, bersama
+dua `*.legacy.bak` yang juga sudah lama tidak dipakai — **3.310 baris**, seluruhnya tetap terbaca
+di riwayat git.
+
+#### Lot produksi & identitas pemeriksa
+
+Dua temuan §5 yang tersisa dari daftar audit, keduanya di `Checkup::create()`:
+
+**Nomor lot** dibuat `MAX + 1` di controller — dibaca lalu ditulis tanpa kunci dan tanpa unique
+constraint. Dua penyimpanan pada hari yang sama menghasilkan lot yang sama, dan §40 menjadikan lot
+penanda telusur produksi: dua produksi berbagi satu lot berarti jejaknya tidak dapat dipisahkan.
+Pola yang sama persis sudah dihapus `DocumentCodeService` pada port 1 — jalur checkup saja yang
+tidak pernah ikut. Kini `lot_produksi` dan `lot_compound` terdaftar di `Config\DocumentCodes`
+dengan penghitung harian terpisah, dan **bentuk nomornya tidak berubah** (§62 membolehkan penamaan
+mapan dipertahankan).
+
+**Identitas pemeriksa** — `confirm1_by` dan `confirm1_at` — datang dari POST. Siapa pun dapat
+menandatangani pemeriksaan atas nama orang lain dan menuliskan waktunya sendiri; §41 melarangnya
+harfiah. Keduanya kini diturunkan dari sesi yang terautentikasi.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/UnitConversionService.php` | + `convertByUnitIds()` |
+| `Checkup`, `DeliveryMaterial`, `DeliveryProduct`, `MaterialOrder` | 4 salinan → engine |
+| `DeliveryMaterialModel` (×2), `DeliveryProductModel` | 3 salinan → engine |
+| `app/Config/DocumentCodes.php` | + `lot_produksi`, `lot_compound` |
+| `app/Controllers/Checkup.php` | lot atomik; pemeriksa dari sesi; 16 baris komentar mati dibuang |
+| `pricelist_detail.php` + 2 `*.legacy.bak` | dihapus — 3.310 baris kode mati |
+| `tests/database/ConversionConsolidationTest.php` | baru — 6 test |
+| `tests/database/ProductionLotTest.php` | baru — 5 test |
+
+`testTheRatioFormulaLivesInExactlyOnePlace()` memindai seluruh `app/` untuk bentuk khas rumusnya.
+Ia yang menemukan salinan ketujuh, dan ia pula yang akan gagal bila salinan kedelapan lahir.
+Kedua penjaga diuji dengan dirusak lebih dulu: satu salinan dikembalikan dan identitas pemeriksa
+dikembalikan ke POST — keduanya tertangkap.
+
+Tidak ada langkah deploy tambahan; tidak ada migration.

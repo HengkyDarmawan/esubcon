@@ -70,31 +70,10 @@ class DeliveryMaterialModel extends Model
 
     private function convertToBaseUnit($fromUnitId, $toUnitId, $quantity)
     {
-        if ($fromUnitId == $toUnitId) {
-            return $quantity;
-        }
-
-        $conversionModel = new UnitConversionModel();
-
-        $conversion = $conversionModel
-            ->where('unit_id', $toUnitId)
-            ->where('unit_id2', $fromUnitId)
-            ->first();
-
-        if ($conversion) {
-            return $quantity * ($conversion['ratio'] / $conversion['ratio2']);
-        }
-
-        $conversion = $conversionModel
-            ->where('unit_id', $fromUnitId)
-            ->where('unit_id2', $toUnitId)
-            ->first();
-
-        if ($conversion) {
-            return $quantity * ($conversion['ratio2'] / $conversion['ratio']);
-        }
-
-        throw new \Exception("No conversion found between unit $fromUnitId and unit $toUnitId");
+        // §7, §137: rumus rasionya dulu ditulis ulang di sini. Satu sumber
+        // kebenaran sekarang, dan kegagalannya eksplisit (§149).
+        return \App\Support\ServiceFactory::unitConversionService()
+            ->convertByUnitIds((float) $quantity, (int) $fromUnitId, (int) $toUnitId);
     }
 
     public function getWithDetails($id)
@@ -130,26 +109,25 @@ class DeliveryMaterialModel extends Model
         $unitConversionModel = new UnitConversionModel();
         $unitModel           = new UnitModel();
 
-        $convertViaTable = function (int $fromUnitId, int $toUnitId, float $qty) use ($unitConversionModel) {
-            if ($fromUnitId === $toUnitId) return $qty;
+        // §7, §137: salinan keenam rumus rasio dulu ada di sini — dan ia yang
+        // paling berbahaya, karena gagal DIAM-DIAM. Ketika aturan konversinya
+        // tidak ada, ia mengembalikan kuantitas satuan dasar apa adanya, lalu
+        // pemanggilnya menampilkannya DENGAN LABEL SATUAN TAMPILAN: 1000 gram
+        // terbaca "1000 kg".
+        //
+        // Sekarang kegagalannya dikembalikan sebagai null, dan pemanggilnya
+        // memilih menampilkan angka dalam satuan aslinya. Angka yang jujur
+        // dalam satuan yang benar lebih berguna daripada angka yang salah
+        // dalam satuan yang diinginkan (§149).
+        $convertViaTable = static function (int $fromUnitId, int $toUnitId, float $qty): ?float {
+            try {
+                return \App\Support\ServiceFactory::unitConversionService()
+                    ->convertByUnitIds($qty, $fromUnitId, $toUnitId);
+            } catch (\Throwable $e) {
+                log_message('warning', '[Delivery] Konversi tampilan gagal: ' . $e->getMessage());
 
-            $conv = $unitConversionModel
-                ->where('unit_id', $fromUnitId)
-                ->where('unit_id2', $toUnitId)
-                ->first();
-            if ($conv) {
-                return $qty * ((float) $conv['ratio2'] / (float) $conv['ratio']);
+                return null;
             }
-
-            $conv = $unitConversionModel
-                ->where('unit_id', $toUnitId)
-                ->where('unit_id2', $fromUnitId)
-                ->first();
-            if ($conv) {
-                return $qty * ((float) $conv['ratio'] / (float) $conv['ratio2']);
-            }
-
-            return $qty;
         };
 
         foreach ($details as &$detail) {
@@ -196,12 +174,19 @@ class DeliveryMaterialModel extends Model
                 $displayUnit = $unitModel->where('name', $displayUnitName)->first();
                 if ($displayUnit) {
                     $displayUnitId = (int) $displayUnit['id'];
-                    $detail['display_unit_name']    = $displayUnitName;
-                    $detail['unit_name']            = $displayUnitName;
-                    // qty sudah dalam display unit — tidak perlu konversi
-                    $detail['display_qty']          = $qtyDisplay;
-                    // qty_received dalam base unit — konversi ke display unit
-                    $detail['display_qty_received'] = $convertViaTable($warehouseUnitId, $displayUnitId, $qtyReceivedBase);
+                    // qty_received dalam base unit — konversi ke display unit.
+                    $converted = $convertViaTable($warehouseUnitId, $displayUnitId, $qtyReceivedBase);
+
+                    // Satuan tampilan hanya dipakai bila kuantitasnya memang
+                    // dapat dibawa ke sana. Bila tidak, barisnya tetap dalam
+                    // satuan dasar — angka dan labelnya tetap sepasang.
+                    if ($converted !== null) {
+                        $detail['display_unit_name']    = $displayUnitName;
+                        $detail['unit_name']            = $displayUnitName;
+                        // qty sudah dalam display unit — tidak perlu konversi
+                        $detail['display_qty']          = $qtyDisplay;
+                        $detail['display_qty_received'] = $converted;
+                    }
                 }
             }
         }

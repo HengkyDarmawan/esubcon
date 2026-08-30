@@ -194,37 +194,31 @@ class MaterialOrder extends BaseController
             $unit2 = $this->unitModel->where('name', $this->request->getPost('unit2'))->get()->getFirstRow('array');
 
             if ($unit1 != null && $unit2 != null) {
-                $unit_conversions = $this->unitConversionModel->where('unit_id',$unit1['id'])->where('unit_id2',$unit2['id'])->get()->getFirstRow('array');
-                if ($unit_conversions == null) {
-
-                    $unit_conversions = $this->unitConversionModel->where('unit_id',$unit2['id'])->where('unit_id2',$unit1['id'])->get()->getFirstRow('array');
-                    if ($unit_conversions == null) {
-                        return redirect()->back()->with('error', 'Unit Conversion not found');
-                    }else{
-                        $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio2'] * $unit_conversions['ratio'];
-                        $updated_data['unit2'] = $unit2['name'];
-                        $price2 = $materialTransactionPrice * $unit_conversions['ratio2'] / $unit_conversions['ratio'];
-                        $this->materialTransactionModel
-                        ->where('transaction_id',$materialOrder['purchase_order_id'])
-                        ->where('material_id',$materialOrderDetail['material_id'])
-                        ->set([
-                            'price2' => $price2
-                        ])
-                        ->update();
-                    }
-
-                }else{
-                    $updated_data['quantity_ordered2'] = $this->request->getPost('quantity_ordered') / $unit_conversions['ratio'] * $unit_conversions['ratio2'];
-                    $updated_data['unit2'] = $unit2['name'];
-                    $price2 = $materialTransactionPrice * $unit_conversions['ratio'] / $unit_conversions['ratio2'];
-                    $this->materialTransactionModel
-                    ->where('transaction_id',$materialOrder['purchase_order_id'])
-                    ->where('material_id',$materialOrderDetail['material_id'])
-                    ->set([
-                        'price2' => $price2
-                    ])
-                    ->update();
+                // §7, §137: salinan ketujuh rumus rasio dulu ada di sini,
+                // lengkap dengan empat cabang yang saling mencerminkan. Rumusnya
+                // memang benar — tetapi benar di tujuh tempat berarti tujuh
+                // tempat yang harus ikut berubah setiap kali aturannya berubah.
+                try {
+                    // Faktor dihitung sekali dari 1 satuan, lalu dipakai untuk
+                    // kuantitas maupun harga. Harga per satuan bergerak
+                    // BERLAWANAN dengan kuantitas: 1 kg = 1000 gram berarti
+                    // Rp20.000/kg = Rp20/gram (§11, §12).
+                    $factor = \App\Support\ServiceFactory::unitConversionService()
+                        ->convertByUnitIds(1.0, (int) $unit1['id'], (int) $unit2['id']);
+                } catch (\App\Exceptions\BusinessRuleException $e) {
+                    return redirect()->back()->with('error', $e->getMessage());
                 }
+
+                $updated_data['quantity_ordered2'] = (float) $this->request->getPost('quantity_ordered') * $factor;
+                $updated_data['unit2']             = $unit2['name'];
+
+                $price2 = $factor != 0.0 ? $materialTransactionPrice / $factor : $materialTransactionPrice;
+
+                $this->materialTransactionModel
+                    ->where('transaction_id', $materialOrder['purchase_order_id'])
+                    ->where('material_id', $materialOrderDetail['material_id'])
+                    ->set(['price2' => $price2])
+                    ->update();
             }
         }
 

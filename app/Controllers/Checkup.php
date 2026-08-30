@@ -89,48 +89,20 @@ class Checkup extends BaseController
             }
         }
 
-        // if ($unit1 != null && $unit2 != null) {
-        //             $unit_conversions = $this->unitConversionModel->where('unit_id',$unit1['id'])->where('unit_id2',$unit2['id'])->get()->getFirstRow('array');
-        //             if ($unit_conversions == null) {
-
-        //                 $unit_conversions = $this->unitConversionModel->where('unit_id',$unit2['id'])->where('unit_id2',$unit1['id'])->get()->getFirstRow('array');
-        //                 if ($unit_conversions == null) {
-        //                     return redirect()->back()->with('error', 'Unit Conversion not found');
-        //                 }else{
-        //                     $quantity_received = $quantity_received * $unit_conversions['ratio2'] / $unit_conversions['ratio'];
-        //                 }
-
-        //             }else{
-        //                 $quantity_received = $quantity_received * $unit_conversions['ratio'] / $unit_conversions['ratio2'];
-        //             }
-        //         }
-        
         $date_now = date("Y-m-d");
-        $last_data = $this->checkupModel
-            ->where('date_fix', $date_now)
-            ->orderBy('id', 'DESC')
-            ->first();
-        if ($last_data) {
-            $last_number = substr($last_data['lot_produksi'], -3);
-            $next_production = str_pad(((int)$last_number + 1), 3, '0', STR_PAD_LEFT);
 
-        } else {
-            $next_production = '001';
-        }
-        $lot_produksi = date('Ymd',strtotime($date_now)) . $next_production;
-
-
-        $last_data = $this->checkupModel
-            ->where('date_use', $this->request->getPost('date_use'))
-            ->orderBy('id', 'DESC')
-            ->first();
-        if ($last_data) {
-            $last_number = substr($last_data['lot_compound'], -3);
-            $next_compound = str_pad(((int)$last_number + 1), 3, '0', STR_PAD_LEFT);
-        } else {
-            $next_compound = '001';
-        }
-        $lot_compound = date('Ymd', strtotime($this->request->getPost('date_use'))) . $next_compound;
+        // §62, §72: nomor lot dulu dibuat `MAX + 1` di sini — dibaca lalu
+        // ditulis tanpa kunci dan tanpa unique constraint, sehingga dua
+        // penyimpanan pada hari yang sama menghasilkan lot yang sama. Lot
+        // adalah penanda telusur produksi (§40); dua produksi berbagi satu lot
+        // berarti jejaknya tidak lagi dapat dipisahkan.
+        //
+        // `DocumentCodeService` menaikkan penghitungnya dalam satu pernyataan
+        // atomik. Bentuk nomornya tidak berubah (§62 membolehkan penamaan
+        // mapan dipertahankan) — yang berubah hanya cara ia dihasilkan.
+        $codes         = ServiceFactory::documentCodeService();
+        $lot_produksi  = $codes->next('lot_produksi', $date_now);
+        $lot_compound  = $codes->next('lot_compound', (string) $this->request->getPost('date_use'));
 
         $data = [
             'date_fix' => $date_now,
@@ -143,8 +115,13 @@ class Checkup extends BaseController
             'total_ok1' => $this->request->getPost('total_ok1'),
             'total_ng1' => $this->request->getPost('total_ng1'),
             'note1' => $this->request->getPost('note1'),
-            'confirm1_by' => $this->request->getPost('confirm1_by'),
-            'confirm1_at' => $this->request->getPost('confirm1_at').date(" H:i:s"),
+            // §41: siapa yang memeriksa dan kapan diturunkan dari sesi yang
+            // terautentikasi, bukan dari isian yang dikirim peramban. Sebelum
+            // ini keduanya datang dari POST — persis peniruan yang §41 larang:
+            // siapa pun dapat menandatangani pemeriksaan atas nama orang lain,
+            // dan menuliskan waktunya sendiri.
+            'confirm1_by' => (int) (session()->get('user_id') ?? 0) ?: null,
+            'confirm1_at' => date('Y-m-d H:i:s'),
             'status' => 1,
             'lot_produksi' => $lot_produksi,
             'lot_compound' => $lot_compound,
@@ -471,25 +448,26 @@ class Checkup extends BaseController
         return redirect()->to('/dashboard/checkups')->with('success', 'Product updated successfully!');
     }
     
+    /**
+     * Kuantitas BOM dibawa ke satuan stok (§7, §137).
+     *
+     * Ini salinan rumus rasio yang paling berbahaya dari enam yang ada, karena
+     * hasilnya masuk ke MUTASI STOK: bila aturan konversinya tidak ada, versi
+     * lama mengembalikan kuantitas apa adanya dan ledger bergerak sejauh angka
+     * yang salah — tanpa satu pun tanda.
+     *
+     * Sekarang kegagalannya eksplisit (§149). Satuan yang tidak diketahui tetap
+     * dianggap "tidak perlu dikonversi": itu keadaan yang berbeda dari "aturan
+     * konversinya hilang", dan hanya yang kedua yang keliru.
+     */
     private function bomQtyToStockUnit(float $qty, ?int $bomUnitId, ?int $stockUnitId): float
     {
         if (!$bomUnitId || !$stockUnitId || $bomUnitId === $stockUnitId) {
             return $qty;
         }
-        $db = \Config\Database::connect();
-        $conv = $db->table('unit_conversions')
-            ->where('unit_id', $bomUnitId)->where('unit_id2', $stockUnitId)
-            ->get()->getRowArray();
-        if ($conv) {
-            return $qty * (float) $conv['ratio2'] / (float) $conv['ratio'];
-        }
-        $conv = $db->table('unit_conversions')
-            ->where('unit_id', $stockUnitId)->where('unit_id2', $bomUnitId)
-            ->get()->getRowArray();
-        if ($conv) {
-            return $qty * (float) $conv['ratio'] / (float) $conv['ratio2'];
-        }
-        return $qty;
+
+        return ServiceFactory::unitConversionService()
+            ->convertByUnitIds($qty, $bomUnitId, $stockUnitId);
     }
 
     public function delete($id)

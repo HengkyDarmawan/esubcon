@@ -65,5 +65,20 @@ class DocumentCodes extends BaseConfig
 
         // MRT-202608-000001 — pengembalian sisa material (§43)
         'material_return' => ['prefix' => 'MRT', 'period' => 'Ym', 'padding' => 6, 'separator' => '-'],
+
+        // 20260830001 — nomor lot produksi & lot compound (§40, §62).
+        //
+        // Tanpa prefix dan tanpa pemisah, karena bentuk ini SUDAH dipakai dan
+        // §62 membolehkan penamaan mapan dipertahankan — yang berubah hanya
+        // cara nomornya dihasilkan. Sebelumnya keduanya dibuat `MAX + 1` di
+        // controller, tanpa kunci dan tanpa unique constraint: dua penyimpanan
+        // pada hari yang sama menghasilkan lot yang sama, dan lot adalah
+        // penanda telusur produksi (§40).
+        //
+        // Periodenya harian, mengikuti perilaku lama: lot_produksi direset per
+        // `date_fix`, lot_compound per `date_use` — dua penghitung terpisah
+        // karena keduanya memang menghitung hari yang berbeda.
+        'lot_produksi' => ['prefix' => '', 'period' => 'Ymd', 'padding' => 3, 'separator' => ''],
+        'lot_compound' => ['prefix' => '', 'period' => 'Ymd', 'padding' => 3, 'separator' => ''],
     ];
 }

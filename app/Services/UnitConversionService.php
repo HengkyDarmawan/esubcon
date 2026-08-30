@@ -129,6 +129,55 @@ final class UnitConversionService extends BaseService
     }
 
     /**
+     * Konversi lewat `unit_conversions` berdasarkan ID satuan (§7, §137).
+     *
+     * Kembaran `convertByUnitNames()` untuk pemanggil yang sudah memegang id.
+     * Ia ada bukan demi kenyamanan, melainkan karena ketiadaannya melahirkan
+     * enam salinan: `Checkup`, `DeliveryMaterial`, `DeliveryProduct`, dan dua
+     * model pengiriman masing-masing menulis rumus rasio ini sendiri.
+     *
+     * Dua di antara salinan itu **gagal diam-diam** — mengembalikan kuantitas
+     * apa adanya ketika aturannya tidak ditemukan, lalu memakainya sebagai
+     * angka yang sudah dikonversi. §7 dan §149 justru meminta kebalikannya, dan
+     * itulah sebabnya method ini melempar.
+     *
+     * Pemanggil pada jalur TAMPILAN yang tidak boleh mati karena master data
+     * belum lengkap sebaiknya menangkap exception-nya dan menampilkan angka
+     * dalam satuan aslinya — bukan angka yang tidak dikonversi dengan label
+     * satuan yang lain.
+     *
+     * @throws BusinessRuleException bila tidak ada aturan konversinya
+     */
+    public function convertByUnitIds(float $quantity, int $fromUnitId, int $toUnitId): float
+    {
+        if ($fromUnitId === $toUnitId) {
+            return $quantity;
+        }
+
+        // Semantik yang sama dengan `convertByUnitNames()`: `ratio` unit_id
+        // SETARA `ratio2` unit_id2, sehingga arah maju mengalikan ratio2/ratio.
+        $forward = $this->conversionRepository->findForward($fromUnitId, $toUnitId);
+        if ($forward !== null) {
+            return $quantity * (float) $forward['ratio2'] / (float) $forward['ratio'];
+        }
+
+        $reverse = $this->conversionRepository->findReverse($fromUnitId, $toUnitId);
+        if ($reverse !== null) {
+            return $quantity * (float) $reverse['ratio'] / (float) $reverse['ratio2'];
+        }
+
+        throw BusinessRuleException::ruleViolation(
+            rule: sprintf(
+                'Tidak ada aturan konversi dari satuan #%d ke #%d, sehingga kuantitasnya tidak dapat '
+                . 'dihitung dengan benar. Lengkapi konversi satuannya lebih dulu.',
+                $fromUnitId,
+                $toUnitId,
+            ),
+            context: ['from_unit_id' => $fromUnitId, 'to_unit_id' => $toUnitId],
+        );
+    }
+
+    /**
      * Pilih rasio BOM (unit BOM -> unit stok), prioritas uc_ratio2 lalu uc_ratio.
      * Bila unit BOM sama dengan unit stok, rasio 1.0. Bila berbeda dan tidak ada
      * catatan konversi, melempar exception agar tidak diam-diam salah hitung.

@@ -150,7 +150,21 @@ lain), `Retur.php:281 getSubconStock()` (`subcon_id` dari GET), `DeliveryProduct
 
 ---
 
-## 7. Duplikasi yang seharusnya sudah hilang
+## 7. Duplikasi yang seharusnya sudah hilang  ·  **ditutup port 38**
+
+> **Ditutup port 38.** Ketujuh salinan rumus rasio — audit menghitung enam, ternyata ada
+> yang ketujuh di `MaterialOrder::update()` — kini memanggil
+> `UnitConversionService::convertByUnitIds()`. Dua yang gagal diam-diam ditangani sesuai
+> akibatnya: yang menggerakkan stok melempar, yang hanya menampilkan tetap memakai satuan
+> dasar. `testTheRatioFormulaLivesInExactlyOnePlace()` menjaga agar salinan kedelapan tidak
+> lahir.
+>
+> Soal `/1000` di `pricelist_detail.php`: berkas itu ternyata **tidak dijangkau apa pun** —
+> jalur hidupnya `pricelists.php`, yang sudah benar sejak port 5. Jadi temuannya kode mati
+> (§104), dan berkasnya dihapus bersama dua `*.legacy.bak` — 3.310 baris.
+>
+> §138 (`MaterialOrderDetailRepository:74`) **masih terbuka di data**, seperti dicatat di
+> bawah — itu soal pricelist tanpa satuan harga, bukan soal duplikasi.
 
 | Pasal | Temuan |
 |---|---|
@@ -193,7 +207,7 @@ Terkonfirmasi kosong lewat pemindaian seluruh `app/`:
 | §87 | **sebagian** | `InventoryReconcile` hanya memeriksa `main_product_details` — **tidak menyentuh `materials.quantity`**, satu-satunya tabel yang diakui belum masuk ledger. Tabel yang paling perlu diperiksa justru tak terperiksa |
 | §75, §76 impor | **sebagian** | Preview, validasi seluruh berkas sebelum commit, deteksi kode ganda, commit transaksional, status DRAFT — semuanya ada dan benar. Yang tidak ada: validasi struktur header (kolom dibaca posisional; berkas dengan kolom bergeser terbaca diam-diam), dan pengikatan company (lihat §5 di atas) |
 | §94, §126, §151 | **belum, di branch ini** | `PROJECT_AUDIT_REPORT.md` & `TARGET_REFACTOR_PLAN.md` hanya ada di branch `redesign-code`; `BRANCH_COMPARISON.md:4-5` menautkannya sebagai dokumen pendamping — tautan mati di sini. Dan §7 catatan itu sendiri menyatakan sebagian isinya sudah tak berlaku untuk jalur B |
-| §104 | — | 2.500 baris kode mati ter-commit: `app/Controllers/*.legacy.bak` |
+| §104 | **beres** (port 38) | 3.310 baris kode mati dihapus: `*.legacy.bak` (2.500) + `pricelist_detail.php` yang tak dijangkau apa pun (810) |
 
 ### Yang sudah diakui sendiri oleh catatan port — dan terverifikasi benar
 
