@@ -3229,11 +3229,73 @@ Diperiksa sebelum diubah: ketiga izin itu hari ini hanya dipegang `admin`, `admi
 `admin_checkup3` — seluruhnya di subcon utama. Pengetatan ini karena itu **tidak mencabut akses siapa
 pun**.
 
+### Port 30 — Schedule REVISED (§19, §49, §66, §68, §70, §90) · selesai
+
+§19 menyebut REVISED dalam dua kalimat, dan kalimat keduanya yang menentukan:
+
+> Used when a released schedule needs correction.
+> **Preserve prior version/history.**
+
+`ScheduleLifecycle` punya lima keadaan tetapi **tidak REVISED** — karena tidak ada satu pun tempat
+menyimpan versi sebelumnya. Menambahkan keadaannya tanpa riwayatnya hanya akan menjadi label yang
+tidak dapat dipertanggungjawabkan: "pernah diubah" tanpa "diubah dari apa".
+
+#### Kenapa ini bukan sekadar label
+
+Schedule yang sudah dilepas menggerakkan kebutuhan material, reservasi, pemesanan, dan produksi.
+Mengubah qty-nya berarti mengubah dasar dari semua itu — dan tanpa versi lamanya, tidak ada cara
+menjelaskan mengapa angka hulu dan hilir berbeda.
+
+`ScheduleRevisionService` karena itu **membekukan dulu, baru mengubah**, mengikuti pola yang sudah
+ada dua kali: revisi BOM (port 20) dan revisi alur QC (port 26.2).
+
+```
+Rev 1  = bentuk ASLI schedule (dibekukan saat koreksi pertama)
+Rev 2  = keadaan setelah koreksi pertama
+...    yang berlaku sekarang tidak ada di sini — ia di transaction_details
+```
+
+Nomor revisinya **tidak disimpan sebagai kolom**: §70 melarang menduplikasi keadaan yang dapat
+dihitung, dan nomor revisi adalah jumlah potretnya ditambah satu. REVISED pun diturunkan dari adanya
+potret itu.
+
+REVISED sengaja berada **di bawah** IN_PROGRESS: begitu pekerjaannya bergerak, keadaan operasional
+itulah yang menentukan tindakan berikutnya. Riwayatnya tidak hilang — ia terbaca di panelnya
+sendiri, dan satu label memang hanya dapat mengatakan satu hal.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `2026-08-30-500000_CreateScheduleRevisions.php` | baru — potret header & baris |
+| `app/Services/ScheduleRevisionService.php` | baru |
+| `app/Enums/ScheduleLifecycle.php` | + REVISED |
+| `app/Services/ScheduleLifecycleService.php` | REVISED diturunkan dari potretnya |
+| `app/Controllers/Transaction.php` | + `revise()` |
+| `app/Views/transactions/_revisions.php` | baru — riwayat + form koreksi |
+| `tests/database/ScheduleRevisionServiceTest.php` | baru — 19 test |
+
+#### Tiga temuan, ketiganya kegagalan yang DIAM
+
+1. **`transaction_details.updated_by` NOT NULL.** Menulisnya kosong menggagalkan UPDATE-nya, dan itu
+   membatalkan seluruh transaksi termasuk potretnya — sama persis dengan bug `employee_id` di
+   port 26.
+2. **`transaction_details.qty` bertipe INTEGER**, bukan numeric. Menulis `'80.000000'` ke sana gagal
+   tanpa melempar apa pun. Kuantitas pecahan kini ditolak dengan jelas, bukan dibulatkan diam-diam
+   (§13).
+3. **`transCommit()` mengembalikan TRUE** sekalipun isinya sudah dibatalkan. Yang diperiksa karena
+   itu `transStatus()`, bukan nilai baliknya — tanpa itu pemanggil diberi tahu revisinya tersimpan
+   padahal tidak ada satu baris pun yang tertulis.
+
+Ketiganya ketahuan hanya karena testnya menuntut data **benar-benar ada**, bukan sekadar memeriksa
+nilai balik. Sebuah test yang hanya memastikan `revise()` mengembalikan angka akan lulus pada
+ketiganya.
+
 ### Ringkasan sejauh ini
 
 ```
-php spark routes                   → 309 rute
-vendor/bin/phpunit --no-coverage   → OK (412 tests, 887 assertions)
+php spark routes                   → 310 rute
+vendor/bin/phpunit --no-coverage   → OK (431 tests, 928 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
 ```
@@ -3254,7 +3316,7 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 | **§42–§44, §117 issue/return & konsumsi** | **beres** |
 | §56–§58, §120, §121 accept/reject & disposisi | **beres** |
 | §15/§16/§68 versi BOM & snapshot | **beres** |
-| §19/§70 daur hidup schedule | **beres** — kecuali REVISED |
+| §19/§70 daur hidup schedule | **beres** — termasuk REVISED |
 | §67/§124 sidik jari & immutability PDF | **beres** |
 | **§45/§49 alur & revisi QC** | **beres** — termasuk pembacaan dan penyusunan alurnya |
 | **§22/§58/§111 kondisi stok** | **beres** |
@@ -3266,6 +3328,5 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 |---|---|
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
 | Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
-| §19/§70 status schedule REVISED | — |
 | Layar: riwayat audit (§69), telusur dokumen penuh (§65) | — |
 | Peta 26 kasus §101 ke test yang ada | — |
