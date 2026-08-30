@@ -248,6 +248,7 @@ class DeliveryMaterial extends BaseController
         ?string $documentCode = null,
         ?int $documentItemId = null,
         ?string $note = null,
+        \App\Enums\StockCondition $condition = \App\Enums\StockCondition::GOOD,
     ): void {
         if ($delta == 0.0) {
             return;
@@ -263,6 +264,7 @@ class DeliveryMaterial extends BaseController
             documentItemId: $documentItemId,
             note: $note,
             actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            condition: $condition,
         );
     }
 
@@ -548,10 +550,27 @@ class DeliveryMaterial extends BaseController
             }
 
             // Map qty_received dari form, keyed by detail id
-            $postedQty = [];
+            $postedQty     = [];
+            $acceptedMap   = [];
+            $rejectNoteMap = [];
+
             foreach ($materials as $value) {
-                if (isset($value['id'])) {
-                    $postedQty[(int) $value['id']] = (float) ($value['qty_received'] ?? 0);
+                if (! isset($value['id'])) {
+                    continue;
+                }
+
+                $detailKey             = (int) $value['id'];
+                $postedQty[$detailKey] = (float) ($value['qty_received'] ?? 0);
+
+                // §57: kolom terpisah bila form sudah mengirimkannya. Selama
+                // belum, seluruh yang diterima dianggap diterima baik —
+                // perilaku yang berlaku selama ini.
+                if (isset($value['qty_accepted']) && $value['qty_accepted'] !== '') {
+                    $acceptedMap[$detailKey] = (float) $value['qty_accepted'];
+                }
+
+                if (! empty($value['reject_note'])) {
+                    $rejectNoteMap[$detailKey] = (string) $value['reject_note'];
                 }
             }
 
@@ -657,8 +676,33 @@ class DeliveryMaterial extends BaseController
                     $qtyDeliveredDisplay
                 );
 
+                // §57, §58: yang diterima fisik boleh terbagi menjadi yang
+                // BAIK dan yang cacat. Selama layar belum mengirimkan kolomnya,
+                // seluruhnya dianggap baik — perilaku yang berlaku selama ini,
+                // dan itu pula yang di-backfill ke baris lama.
+                $qtyAcceptedBase = isset($acceptedMap[(int) $detail['id']])
+                    ? (float) $this->convertByUnitIds(
+                        $displayUnitId,
+                        $warehouseUnitId,
+                        $acceptedMap[(int) $detail['id']],
+                    )
+                    : $qtyReceivedBase;
+
+                if ($qtyAcceptedBase > $qtyReceivedBase + 1e-9) {
+                    // §102: barang tidak dapat bertambah di dalam pemeriksaan.
+                    throw new \Exception(
+                        "Qty diterima baik ($qtyAcceptedBase) tidak boleh lebih besar dari qty diterima "
+                        . "($qtyReceivedBase) untuk material '{$product['name']}'."
+                    );
+                }
+
+                $qtyRejectedBase = $qtyReceivedBase - $qtyAcceptedBase;
+
                 $this->deliveryMaterialDetailModel->update($detail['id'], [
                     'qty_received' => $qtyReceivedBase,
+                    'qty_accepted' => $qtyAcceptedBase,
+                    'qty_rejected' => $qtyRejectedBase,
+                    'reject_note'  => $rejectNoteMap[(int) $detail['id']] ?? null,
                     'qty_base'     => $qtyDeliveredBase,
                     'unit_id'      => $displayUnitId,
                     'base_unit_id' => $warehouseUnitId,
@@ -668,14 +712,34 @@ class DeliveryMaterial extends BaseController
                 // Skip keduanya bila penerima = subcon main (net 0, hindari mutasi row yang sama).
                 if ($qtyReceivedBase > 0 && $penjahitSubconId !== $mainSubconId) {
                     // §37: stok penerima bertambah sebesar QTY DITERIMA, bukan qty dikirim.
+                    //
+                    // Dibagi menurut keadaannya: yang baik menjadi stok siap
+                    // pakai, yang cacat masuk KARANTINA. Menggabungkan keduanya
+                    // membuat material cacat dikeluarkan ke produksi, dan
+                    // cacatnya baru ketahuan saat barang jadi ditolak (§22).
                     $penjahitStock = $this->getOrCreateSubconStockRow($mainProductId, $penjahitSubconId);
                     $this->postStockMovement(
                         detailId: (int) $penjahitStock['id'],
-                        delta: $qtyReceivedBase,
+                        delta: $qtyAcceptedBase,
                         type: InventoryMovementType::MATERIAL_RECEIPT,
                         documentId: $id,
                         documentItemId: (int) $detail['id'],
                     );
+
+                    if ($qtyRejectedBase > 1e-9) {
+                        // §58: diterima fisik, tetapi tidak layak pakai. Ia ada
+                        // di gudang subcon — jadi harus punya saldo — tetapi
+                        // bukan pada stok yang siap dipakai.
+                        $this->postStockMovement(
+                            detailId: (int) $penjahitStock['id'],
+                            delta: $qtyRejectedBase,
+                            type: InventoryMovementType::MATERIAL_RECEIPT,
+                            documentId: $id,
+                            documentItemId: (int) $detail['id'],
+                            note: 'Diterima fisik namun tidak sesuai standar — ditahan di karantina (§58).',
+                            condition: \App\Enums\StockCondition::QUARANTINE,
+                        );
+                    }
 
                     if ($mainSubconId > 0) {
                         $ircStock = $this->getOrCreateSubconStockRow($mainProductId, $mainSubconId);

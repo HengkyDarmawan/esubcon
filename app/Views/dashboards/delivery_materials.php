@@ -469,8 +469,25 @@
                                         <th width="14%">Product Code</th>
                                         <th width="20%">Product Name</th>
                                         <th width="9%">Unit</th>
-                                        <th width="13%" class="text-center">Qty Delivered</th>
-                                        <th width="16%" class="text-center">Qty Received <span class="text-danger">*</span></th>
+                                        <th width="10%" class="text-center">Qty Delivered</th>
+                                        <th width="12%" class="text-center">Qty Received <span class="text-danger">*</span></th>
+                                        <?php
+                                            /*
+                                             * §57, §58: yang diterima fisik boleh terbagi menjadi
+                                             * yang BAIK dan yang cacat.
+                                             *
+                                             * Tanpa kolom ini material cacat tidak punya cara
+                                             * dinyatakan sama sekali: mencatatnya sebagai diterima
+                                             * membuatnya masuk stok siap pakai lalu dikeluarkan ke
+                                             * produksi, sedangkan mencatatnya sebagai tidak
+                                             * diterima membuat IRC tampak masih berutang padahal
+                                             * barangnya sudah ada di gudang subcon (§37).
+                                             */
+                                        ?>
+                                        <th width="12%" class="text-center">
+                                            Diterima Baik <span class="text-danger">*</span>
+                                        </th>
+                                        <th width="14%" class="text-center">Alasan bila cacat</th>
                                         <th width="5%" class="text-center">Status</th>
                                     </tr>
                                 </thead>
@@ -1018,6 +1035,22 @@ function confirmDelivery(id) {
                     html += 'data-qty-delivered="' + displayQty + '" ';
                     html += 'step="any" min="0" max="' + displayQty + '" value="' + displayQty.toFixed(3) + '" required>';
                     html += '</td>';
+
+                    // §57, §58: yang diterima fisik boleh terbagi menjadi yang
+                    // BAIK dan yang cacat. Tanpa kolom ini, material cacat tidak
+                    // punya cara dinyatakan: mencatatnya sebagai diterima
+                    // membuatnya masuk stok siap pakai, sedangkan mencatatnya
+                    // sebagai tidak diterima membuat IRC tampak masih berutang.
+                    html += '<td style="padding:0 !important;">';
+                    html += '<input type="number" class="form-control qty-input confirm-qty-accepted" ';
+                    html += 'data-detail-id="' + detail.id + '" ';
+                    html += 'step="any" min="0" max="' + displayQty + '" value="' + displayQty.toFixed(3) + '" required>';
+                    html += '</td>';
+                    html += '<td style="padding:0 !important;">';
+                    html += '<input type="text" class="form-control confirm-reject-note" ';
+                    html += 'data-detail-id="' + detail.id + '" placeholder="alasan bila ada yang cacat">';
+                    html += '</td>';
+
                     html += '<td class="text-center status-indicator-detail-' + detail.id + '">';
                     html += '<span class="badge badge-match">Match</span>';
                     html += '</td>';
@@ -1041,12 +1074,38 @@ function confirmDelivery(id) {
                         qtyReceived = qtyDelivered;
                     }
 
+                    // Diterima-baik tidak dapat melebihi yang diterima fisik —
+                    // §102: barang tidak bertambah di dalam pemeriksaan.
+                    let acceptedInput = $('.confirm-qty-accepted[data-detail-id="' + detailId + '"]');
+                    acceptedInput.attr('max', qtyReceived);
+
+                    if ((parseFloat(acceptedInput.val()) || 0) > qtyReceived) {
+                        acceptedInput.val(qtyReceived);
+                    }
+
                     let statusCell = $('.status-indicator-detail-' + detailId);
 
                     if (Math.abs(qtyReceived - qtyDelivered) < 0.0001) {
                         statusCell.html('<span class="badge badge-match">Match</span>');
                     } else {
                         statusCell.html('<span class="badge badge-mismatch">Diff</span>');
+                    }
+                });
+
+                $('.confirm-qty-accepted').on('input', function () {
+                    let detailId = $(this).data('detail-id');
+                    let received = parseFloat(
+                        $('.confirm-qty-received[data-detail-id="' + detailId + '"]').val()
+                    ) || 0;
+                    let accepted = parseFloat($(this).val()) || 0;
+
+                    if (accepted < 0) {
+                        $(this).val(0);
+                        accepted = 0;
+                    }
+
+                    if (accepted > received) {
+                        $(this).val(received);
                     }
                 });
                 
@@ -1068,12 +1127,19 @@ $('#confirmDeliveryForm').on('submit', function(e) {
     let hasNegative = false;
 
     $('.confirm-qty-received').each(function() {
+        let detailId    = $(this).data('detail-id');
         let qtyReceived = parseFloat($(this).val()) || 0;
         if (qtyReceived < 0) { hasNegative = true; }
+
+        let acceptedInput = $('.confirm-qty-accepted[data-detail-id="' + detailId + '"]');
+        let qtyAccepted   = acceptedInput.length ? (parseFloat(acceptedInput.val()) || 0) : qtyReceived;
+
         details.push({
-            id: $(this).data('detail-id'),
+            id: detailId,
             material_id: $(this).data('product-id'),
-            qty_received: qtyReceived
+            qty_received: qtyReceived,
+            qty_accepted: qtyAccepted,
+            reject_note: $('.confirm-reject-note[data-detail-id="' + detailId + '"]').val() || null
         });
     });
 
