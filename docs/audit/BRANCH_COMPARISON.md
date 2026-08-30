@@ -3121,11 +3121,83 @@ keduanya tertukar — persis jenis kebingungan yang sudah beberapa kali dibayar 
 
 Menutup kasus §101 nomor **6, 7, 22, dan 23**.
 
+### Port 29 — Kedudukan Pemberi/Penerima Kerja (§3, §4, §5, §114, §141, §149) · selesai
+
+**Keputusan pemilik proyek:** plot kedudukannya langsung dari subcon utama — yang bertanda adalah
+pemberi kerja, sisanya penerima kerja.
+
+#### Temuan: hak yang menggantung selama tiga port
+
+Tiga migration berturut-turut memberikan hak kepada `role_type = 'PRINCIPAL'`:
+
+| Port | Menu | Hasil |
+|---|---|---|
+| 13 | Permintaan Material (§114) | tidak ada role berjenis PRINCIPAL |
+| 26 | Alur QC | idem |
+| 27 | Pengeluaran Material | idem |
+
+Ketiganya mencatat peringatan yang sama dan melanjutkan. Akibatnya **hanya SUPER_ADMIN yang dapat
+menyetujui apa pun** — dan §114 (persetujuan oleh IRC) tidak berlaku sama sekali.
+
+Sebabnya bukan data yang kurang, melainkan **tempat yang salah dicari.**
+
+#### Kedudukan bukan milik role
+
+Role menyatakan APA PEKERJAAN seseorang; kedudukan menyatakan DI PIHAK MANA ia berdiri. Penandanya
+sudah ada sejak lama: `subcons.main = 1`.
+
+Data yang ada membuktikan keduanya memang berbeda sumbu:
+
+```
+admin           SUPER_ADMIN   SC000003  main=1
+adminwki        SUBCON        NEXA-001  main=0
+penjahit2       SUBCON        —         (tidak terdaftar)
+admincheckup2   QC            SC000003  main=1
+admincheckup3   QC            SC000003  main=1
+```
+
+Role `QC` yang sama berdiri di pihak pemberi kerja. Kalau kedudukan disimpan pada role, QC di subcon
+biasa dan QC di IRC menjadi tidak terbedakan — padahal yang pertama memeriksa hasil pekerjaannya
+sendiri, yang kedua memeriksa barang MASUK.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Enums/SubconRole.php` | baru — PEMBERI_KERJA / PENERIMA_KERJA beserta artinya |
+| `app/Services/CompanyScopeService.php` | `isPrincipal()` diturunkan dari perusahaan; + `subconRole()` |
+| `2026-08-30-400000_GrantPrincipalByCompany.php` | baru — memplot kedudukan ke hak akses |
+| `app/Views/dashboards/subcons.php` | menandai KEDUA kedudukan, bukan hanya yang utama |
+| `tests/database/SubconRoleTest.php` | baru — 9 test |
+
+#### Syarat "seluruh penggunanya", dan kenapa itu perlu
+
+`role_permissions` memberi hak kepada **role**, bukan kepada pengguna. Satu saja penggunanya berada
+di subcon lain, maka memberi hak kepada rolenya berarti memberikan hak pemberi kerja kepada penerima
+kerja — persis kebocoran lintas perusahaan yang §5 larang dan temuan C-04 sudah pernah tutup.
+
+Hasilnya pada data yang ada:
+
+```
+admin_checkup2, admin_checkup3   seluruhnya di subcon utama   → menerima haknya
+penjahit                         punya pengguna di subcon lain → tidak, dan itu benar
+```
+
+Pengguna tanpa perusahaan ikut menggagalkan syarat rolenya: kedudukannya **tidak diketahui**, dan
+yang tidak diketahui tidak boleh diperlakukan sebagai pemberi kerja (§149). Gagal tertutup, bukan
+gagal terbuka.
+
+#### Layar menandai keduanya
+
+Sebelumnya subcon biasa tidak diberi tanda apa pun, sehingga "penerima kerja" dan "belum ditentukan"
+terlihat **sama persis** di layar. Sekarang keduanya bernama, dengan keterangan yang menjelaskan
+bedanya — dan kotak "Jadikan Subcon Utama" menyatakan akibatnya sebelum dicentang.
+
 ### Ringkasan sejauh ini
 
 ```
 php spark routes                   → 309 rute
-vendor/bin/phpunit --no-coverage   → OK (396 tests, 849 assertions)
+vendor/bin/phpunit --no-coverage   → OK (405 tests, 868 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
 ```
@@ -3141,6 +3213,7 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 | §48/§102 aritmetika QC | **beres** |
 | §63–§65 rantai referensi dokumen | **beres** |
 | §66/§69 immutability & jejak audit | **sebagian** |
+| **§3/§4/§114 kedudukan pemberi & penerima kerja** | **beres** |
 | §28–§33, §113, §114 Material Request & MOQ | **beres** |
 | **§42–§44, §117 issue/return & konsumsi** | **beres** |
 | §56–§58, §120, §121 accept/reject & disposisi | **beres** |
@@ -3155,7 +3228,6 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 
 | Pekerjaan | Butuh |
 |---|---|
-| **Role PRINCIPAL** | keputusan pemilik proyek: role mana yang mewakili PT IRC (§4, §114) |
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
 | Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
 | §19/§70 status schedule REVISED | — |
