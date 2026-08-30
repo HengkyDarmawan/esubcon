@@ -480,6 +480,14 @@ $routes->group('transactions', ['filter' => 'auth'], function($routes) {
         'filter' => 'permission:transactions.view'
     ]);
     
+    // §19: koreksi schedule yang sudah dilepas. Terpisah dari `update` karena
+    // ia bukan penyuntingan biasa — versi sebelumnya dibekukan lebih dulu, dan
+    // itu tindakan yang disengaja, bukan efek samping sebuah form.
+    $routes->post('revise/(:num)', 'Transaction::revise/$1', [
+        'as' => 'transactions.revise',
+        'filter' => 'permission:transactions.edit'
+    ]);
+
     // Soft delete transaction
     $routes->get('delete/(:num)', 'Transaction::delete/$1', [
         'as' => 'transactions.delete',

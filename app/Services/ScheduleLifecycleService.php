@@ -54,7 +54,13 @@ final class ScheduleLifecycleService
      * Daur hidup satu schedule.
      *
      * Urutan pemeriksaan disengaja: dari yang paling menentukan ke yang paling
-     * umum. Pembatalan mengalahkan segalanya; selesai mengalahkan berjalan.
+     * umum. Pembatalan mengalahkan segalanya; selesai mengalahkan berjalan;
+     * berjalan mengalahkan direvisi.
+     *
+     * REVISED sengaja berada di bawah IN_PROGRESS: begitu pekerjaannya bergerak,
+     * keadaan operasional itulah yang menentukan tindakan berikutnya. Riwayat
+     * revisinya tidak hilang — ia terbaca di panelnya sendiri, dan satu label
+     * memang hanya dapat mengatakan satu hal.
      *
      * @throws BusinessRuleException
      */
@@ -83,6 +89,16 @@ final class ScheduleLifecycleService
         // §19: berjalan begitu produksi atau pemenuhan sudah bergerak.
         if ($this->hasStarted($transactionId)) {
             return ScheduleLifecycle::IN_PROGRESS;
+        }
+
+        // §19: sudah dilepas lalu dikoreksi, tetapi pekerjaannya belum bergerak.
+        //
+        // Diturunkan dari ADANYA potret versi lama, bukan dari kolom tersendiri
+        // (§70) — dan itu pula sebabnya keadaan ini tidak dapat diklaim tanpa
+        // riwayatnya: "pernah diubah" tanpa "diubah dari apa" bukan keterangan,
+        // hanya label.
+        if (ServiceFactory::scheduleRevisionService()->revisionCount($transactionId) > 0) {
+            return ScheduleLifecycle::REVISED;
         }
 
         return ScheduleLifecycle::RELEASED;

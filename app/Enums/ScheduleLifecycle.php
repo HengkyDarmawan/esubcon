@@ -33,6 +33,17 @@ enum ScheduleLifecycle: string
     /** Sudah dilepas — BOM sudah diuraikan, kebutuhan material aktif (§19, §21). */
     case RELEASED = 'RELEASED';
 
+    /**
+     * Sudah dilepas lalu dikoreksi, dan pekerjaannya belum bergerak (§19).
+     *
+     * Sengaja LEBIH SEMPIT daripada "pernah direvisi": begitu produksi berjalan
+     * atau FG mulai diterima, keadaan operasionalnya yang lebih menentukan, dan
+     * riwayat revisinya tetap terbaca di panelnya sendiri. Label tunggal hanya
+     * dapat mengatakan satu hal; yang dipilih adalah yang paling menentukan
+     * tindakan berikutnya.
+     */
+    case REVISED = 'REVISED';
+
     /** Produksi atau pemenuhan sudah berjalan (§19). */
     case IN_PROGRESS = 'IN_PROGRESS';
 
@@ -47,6 +58,7 @@ enum ScheduleLifecycle: string
         return match ($this) {
             self::DRAFT       => 'Draft',
             self::RELEASED    => 'Dilepas',
+            self::REVISED     => 'Direvisi',
             self::IN_PROGRESS => 'Berjalan',
             self::COMPLETED   => 'Selesai',
             self::VOID        => 'Dibatalkan',
@@ -59,6 +71,7 @@ enum ScheduleLifecycle: string
         return match ($this) {
             self::DRAFT       => 'badge-secondary',
             self::RELEASED    => 'badge-info',
+            self::REVISED     => 'badge-primary',
             self::IN_PROGRESS => 'badge-warning',
             self::COMPLETED   => 'badge-success',
             self::VOID        => 'badge-dark',

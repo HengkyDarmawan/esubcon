@@ -66,6 +66,7 @@ use App\Services\DocumentReferenceService;
 use App\Services\DocumentPdfService;
 use App\Services\DocumentFinalityService;
 use App\Services\ScheduleLifecycleService;
+use App\Services\ScheduleRevisionService;
 use App\Services\QualityControlService;
 use App\Services\InventoryService;
 use App\Services\MaterialReceiptService;
@@ -522,6 +523,18 @@ final class ServiceFactory
         return self::memo(
             InventoryAvailabilityService::class,
             fn (): InventoryAvailabilityService => new InventoryAvailabilityService(self::logger()),
+        );
+    }
+
+    /**
+     * Koreksi schedule yang sudah dilepas, dengan versi lamanya dibekukan
+     * (§19, §68, §90).
+     */
+    public static function scheduleRevisionService(): ScheduleRevisionService
+    {
+        return self::memo(
+            ScheduleRevisionService::class,
+            fn (): ScheduleRevisionService => new ScheduleRevisionService(self::logger()),
         );
     }
 

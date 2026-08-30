@@ -257,7 +257,53 @@ class Transaction extends BaseController
             'freeFg'      => empty($transaction['subcon_id'])
                 ? []
                 : ServiceFactory::fgAvailabilityService()->freeStockForSubcon((int) $transaction['subcon_id']),
+
+            // §19, §90: versi sebelumnya harus terbaca. Riwayat yang tersimpan
+            // tetapi tidak dapat dibuka sama saja dengan tidak ada.
+            'revisions'   => ServiceFactory::scheduleRevisionService()->revisions($id),
+            'isRevisable' => ServiceFactory::scheduleRevisionService()->isRevisable($id),
         ]);
+    }
+
+    /**
+     * POST — koreksi schedule yang sudah dilepas (§19).
+     *
+     * Versi sebelumnya dibekukan lebih dulu; seluruh akibatnya ada di
+     * `ScheduleRevisionService` (§2.2).
+     */
+    public function revise(int $id): RedirectResponse
+    {
+        if ($denied = $this->denyUnlessOwnsTransaction($id)) {
+            return $denied;
+        }
+
+        $quantities = [];
+
+        foreach ((array) ($this->request->getPost('qty') ?? []) as $detailId => $qty) {
+            if ($qty === '' || $qty === null) {
+                continue;
+            }
+
+            $quantities[(int) $detailId] = $qty;
+        }
+
+        try {
+            ServiceFactory::scheduleRevisionService()->revise(
+                transactionId: $id,
+                quantities: $quantities,
+                reason: (string) $this->request->getPost('reason'),
+                actorId: (int) (session()->get('user_id') ?? 0) ?: null,
+            );
+        } catch (\App\Exceptions\BusinessRuleException $e) {
+            // §107: sampaikan kegagalan bisnisnya — mis. sudah selesai, tanpa
+            // alasan, atau kuantitasnya pecahan.
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with(
+            'success',
+            'Schedule direvisi. Versi sebelumnya tetap tersimpan dan tetap dapat dibaca.',
+        );
     }
 
     /** GET /transaction/material/{id}. */
