@@ -329,6 +329,11 @@ class DeliveryProduct extends BaseController
 
     public function update($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('delivery_product', $id, 'dashboard.deliveryproducts')) {
+            return $denied;
+        }
         $delivery = $this->deliveryProductModel->find($id);
 
         if (!$delivery) {
@@ -482,6 +487,11 @@ class DeliveryProduct extends BaseController
 
     public function delete($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('delivery_product', $id, 'dashboard.deliveryproducts')) {
+            return $denied;
+        }
         $delivery = $this->deliveryProductModel->find($id);
 
         if (!$delivery) {
@@ -543,6 +553,11 @@ class DeliveryProduct extends BaseController
 
     public function updateStatus($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('delivery_product', $id, 'dashboard.deliveryproducts')) {
+            return $denied;
+        }
         $delivery = $this->deliveryProductModel->find($id);
         if (!$delivery) {
             return redirect()->back()->with('error', 'Delivery product not found');
@@ -756,6 +771,13 @@ class DeliveryProduct extends BaseController
                 $txId = (int) $txId;
                 if ($txId <= 0) continue;
 
+                // §5: id datang dari GET. Baris milik subcon lain dilewati
+                // diam-diam, bukan ditolak — supaya keberadaannya tidak dapat
+                // disimpulkan dari beda jawabannya.
+                if (! $this->scope()->allowsDocument('transaction', $txId)) {
+                    continue;
+                }
+
                 $transaction = $db->table('transactions')->where('id', $txId)->get()->getRowArray();
                 if (!$transaction) continue;
 
@@ -845,6 +867,10 @@ class DeliveryProduct extends BaseController
             ]);
         }
 
+        if ($denied = $this->denyJsonUnlessOwns('transaction', $transactionId)) {
+            return $denied;
+        }
+
         try {
             $transaction = $this->transactionModel->getWithDetails($transactionId);
 
@@ -898,6 +924,10 @@ class DeliveryProduct extends BaseController
                 'success' => false,
                 'message' => 'Delivery ID is required',
             ]);
+        }
+
+        if ($denied = $this->denyJsonUnlessOwns('delivery_product', $deliveryId)) {
+            return $denied;
         }
 
         try {

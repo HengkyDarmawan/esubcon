@@ -29,106 +29,39 @@ class PdfController extends BaseController
         $this->deliveryMaterialModel = new DeliveryMaterialModel();
         $this->returModel = new ReturModel();
     }
-
-    /**
-     * Subcon pemilik sebuah schedule.
-     *
-     * Seluruh dokumen PDF di controller ini bermuara pada satu schedule, baik
-     * langsung (PO FG, PO Material, SJ MO) maupun lewat pengiriman/retur.
-     */
-    private function subconOfTransaction(int|string|null $transactionId): ?int
-    {
-        if ($transactionId === null || $transactionId === '') {
-            return null;
-        }
-
-        $row = db_connect()->table('transactions')
-            ->select('subcon_id')
-            ->where('id', $transactionId)
-            ->get()
-            ->getFirstRow('array');
-
-        return isset($row['subcon_id']) ? (int) $row['subcon_id'] : null;
-    }
-
-    /** Subcon pemilik sebuah transaksi jasa. */
-    private function subconOfTransactionService(int|string $id): ?int
-    {
-        $row = db_connect()->table('transaction_services')
-            ->select('subcon_id')
-            ->where('id', $id)
-            ->get()
-            ->getFirstRow('array');
-
-        return isset($row['subcon_id']) ? (int) $row['subcon_id'] : null;
-    }
-
-    /** Subcon pemilik sebuah pengiriman, lewat schedule induknya. */
-    private function subconOfDelivery(int|string $deliveryId): ?int
-    {
-        foreach (['delivery_products', 'delivery_materials'] as $table) {
-            $row = db_connect()->table($table)
-                ->select('transaction_id')
-                ->where('id', $deliveryId)
-                ->get()
-                ->getFirstRow('array');
-
-            if ($row !== null) {
-                return $this->subconOfTransaction($row['transaction_id'] ?? null);
-            }
-        }
-
-        return null;
-    }
-
-    /** Subcon pemilik sebuah retur, lewat schedule induknya. */
-    /**
-     * Subcon yang berhak atas dokumen retur ini (§5, §109).
-     *
-     * Retur menyentuh DUA pihak, dan keduanya berhak membacanya: yang mengirim
-     * dan yang menerima. Memeriksa satu sisi saja akan menutup dokumen dari
-     * pihak yang justru harus menandatanganinya.
-     *
-     * `returs.transaction_id` yang dulu dibaca di sini sudah tidak ada —
-     * transaksi asal kini ada pada BARIS, karena satu retur dapat berasal dari
-     * beberapa transaksi (§64).
-     */
-    private function subconOfRetur(int|string $returId): ?int
-    {
-        $row = db_connect()->table('returs')
-            ->select('from_subcon_id, to_subcon_id')
-            ->where('id', $returId)
-            ->get()
-            ->getFirstRow('array');
-
-        if ($row === null) {
-            return null;
-        }
-
-        $mine = (int) (session()->get('subcon_id') ?? 0);
-
-        foreach (['from_subcon_id', 'to_subcon_id'] as $side) {
-            if ($mine > 0 && (int) ($row[$side] ?? 0) === $mine) {
-                return $mine;
-            }
-        }
-
-        // Bukan salah satu pihaknya: kembalikan pengirim, sehingga penjaga
-        // di `denyUnlessOwnsDocument` menolaknya seperti dokumen milik orang lain.
-        return $row['from_subcon_id'] === null ? null : (int) $row['from_subcon_id'];
-    }
-
     /**
      * Tolak permintaan dokumen milik subcon lain (§5, §109).
      *
-     * Rute PDF sudah dijaga filter `auth`, tetapi itu hanya memastikan
-     * pengguna sudah login. Tanpa pemeriksaan ini, pengguna subcon mana pun
-     * masih dapat mengunduh dokumen subcon lain hanya dengan menebak ID —
-     * termasuk harga dan kuantitasnya.
+     * Rute PDF sudah dijaga filter `auth`, tetapi itu hanya memastikan pengguna
+     * sudah login. Tanpa pemeriksaan ini, pengguna subcon mana pun masih dapat
+     * mengunduh dokumen subcon lain hanya dengan menebak ID — termasuk harga
+     * dan kuantitasnya.
+     *
+     * Penelusuran kepemilikannya sendiri ada di `CompanyScopeService`. Dulu ia
+     * empat method privat di sini, dan itulah sebabnya controller lain — yang
+     * tidak punya salinannya — akhirnya tidak memeriksa apa pun. Salah satunya
+     * bahkan membaca `session('subcon_id')` langsung, pola yang justru dibuat
+     * untuk dihapus oleh service itu.
      */
-    private function denyUnlessOwnsDocument(?int $subconId): ?\CodeIgniter\HTTP\RedirectResponse
+    private function denyUnlessOwnsDocument(string $documentType, int|string|null $id): ?\CodeIgniter\HTTP\RedirectResponse
     {
-        return $this->denyUnlessSubcon($subconId, 'dashboard.transactions');
+        return $this->denyUnlessOwns($documentType, $id, 'dashboard.transactions');
+    }
+
+    /**
+     * Satu rute melayani dua jenis surat jalan, jadi jenisnya ditentukan dari
+     * dokumen mana yang benar-benar ada. Bila tidak satu pun ada, penjagaannya
+     * tetap dijalankan supaya jawabannya sama dengan dokumen milik orang lain.
+     */
+    private function denyUnlessOwnsDelivery(int|string|null $id): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        foreach (['delivery_product', 'delivery_material'] as $type) {
+            if ($this->scope()->subconsOfDocument($type, $id) !== []) {
+                return $this->denyUnlessOwnsDocument($type, $id);
+            }
+        }
+
+        return $this->denyUnlessOwnsDocument('delivery_product', $id);
     }
 
     public function getNumber($id, $column){
@@ -338,7 +271,7 @@ class PdfController extends BaseController
 
     public function poFg($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
             return $denied;
         }
 
@@ -352,7 +285,7 @@ class PdfController extends BaseController
 
     public function poMaterial($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
             return $denied;
         }
 
@@ -366,7 +299,7 @@ class PdfController extends BaseController
 
     public function download_sj_mo($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
             return $denied;
         }
 
@@ -380,7 +313,7 @@ class PdfController extends BaseController
 
     public function poGr($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransaction($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
             return $denied;
         }
 
@@ -411,7 +344,7 @@ class PdfController extends BaseController
 
     public function deliverySj($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfDelivery($id))) {
+        if ($denied = $this->denyUnlessOwnsDelivery($id)) {
             return $denied;
         }
 
@@ -429,7 +362,7 @@ class PdfController extends BaseController
 
     public function deliveryPoGr($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfDelivery($id))) {
+        if ($denied = $this->denyUnlessOwnsDelivery($id)) {
             return $denied;
         }
 
@@ -455,7 +388,7 @@ class PdfController extends BaseController
      */
     public function returSj($type, $id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfRetur($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('retur', $id)) {
             return $denied;
         }
 
@@ -469,7 +402,7 @@ class PdfController extends BaseController
      */
     public function returPoGr($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfRetur($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('retur', $id)) {
             return $denied;
         }
 
@@ -489,7 +422,7 @@ class PdfController extends BaseController
      */
     public function poService($id)
     {
-        if ($denied = $this->denyUnlessOwnsDocument($this->subconOfTransactionService($id))) {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction_service', $id)) {
             return $denied;
         }
 

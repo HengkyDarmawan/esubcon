@@ -118,6 +118,11 @@ class TransactionMaterial extends BaseController
     /** JSON — confirmed deliveries. */
     public function getDeliveries(int $transactionId): ResponseInterface
     {
+        // §5: id datang dari permintaan; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyJsonUnlessOwns('transaction', $transactionId)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::deliveryQueryService()->listConfirmedDeliveries($transactionId);
         return $this->response->setJSON(FlashResponder::json($result));
     }
@@ -125,6 +130,11 @@ class TransactionMaterial extends BaseController
     /** JSON — delivery invoice payload. */
     public function getDeliveryInvoice(int $deliveryId): ResponseInterface
     {
+        // §5: id datang dari permintaan; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyJsonUnlessOwns('delivery_product', $deliveryId)) {
+            return $denied;
+        }
+
         $result = ServiceFactory::deliveryQueryService()->buildDeliveryInvoice($deliveryId);
         return $this->response->setJSON(FlashResponder::json($result));
     }
@@ -213,6 +223,11 @@ class TransactionMaterial extends BaseController
     /** GET /transaction_material/view/{id}. */
     public function view(int $id): RedirectResponse|string
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         try {
             $transaction = ServiceFactory::transactionRepository()->findWithDetailsOrFail($id);
         } catch (\App\Exceptions\NotFoundException) {
@@ -225,6 +240,11 @@ class TransactionMaterial extends BaseController
     /** GET /transaction_material/material/{id}. */
     public function material(int $id): RedirectResponse|string
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         try {
             $transaction = ServiceFactory::transactionRepository()->findWithDetailsOrFail($id);
         } catch (\App\Exceptions\NotFoundException) {
@@ -287,6 +307,11 @@ class TransactionMaterial extends BaseController
      */
     public function addOthersLine(int $id): RedirectResponse
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
         if (! $this->validate([
             'main_product_id'  => 'required',
             'quantity_ordered' => 'required|numeric',
@@ -408,6 +433,17 @@ class TransactionMaterial extends BaseController
             return redirect()->back()->with('error', 'Baris bukan Others Material manual.');
         }
 
+        // §5: yang datang dari URL adalah id BARIS, bukan id dokumen. Jadi
+        // kepemilikannya ditelusuri lewat PO material induknya — yang pada
+        // gilirannya bermuara ke schedule.
+        if ($denied = $this->denyUnlessOwns(
+            'material_order',
+            $detail['material_order_id'] ?? null,
+            'dashboard.transaction_material',
+        )) {
+            return $denied;
+        }
+
         // Lepas reservasi stok yang mungkin ditulis untuk baris ini saat Generate PO Material.
         // Others kini ikut mengurangi stok (via reservasi), jadi hapus baris harus mengembalikannya.
         $order       = (new \App\Models\MaterialOrderModel())->find($detail['material_order_id']);
@@ -430,6 +466,11 @@ class TransactionMaterial extends BaseController
 
     public function material_save(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -450,6 +491,11 @@ class TransactionMaterial extends BaseController
 
     public function material_approve(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -470,6 +516,11 @@ class TransactionMaterial extends BaseController
 
     public function material_finished(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -493,6 +544,11 @@ class TransactionMaterial extends BaseController
 
     public function edit(int $id): RedirectResponse|string
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionMaterialService()->fetchPurchaseOrderWithDetails($id);
         if (! $result->isSuccess()) {
             return redirect()->route(self::ROUTE_INDEX)->with('error', 'Transaction not found');
@@ -502,6 +558,11 @@ class TransactionMaterial extends BaseController
 
     public function update(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -533,6 +594,11 @@ class TransactionMaterial extends BaseController
     /** GET /transaction_material/delete/{id} — soft delete (sets deleted_at). */
     public function delete(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionMaterialService()
             ->softDeleteTransaction($id, (int) session()->get('user_id'));
 
@@ -546,6 +612,11 @@ class TransactionMaterial extends BaseController
     /** GET /transaction_material/restore/{id} — restore soft-deleted transaction. */
     public function restore(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionMaterialService()
             ->restoreTransaction($id, (int) session()->get('user_id'));
 
@@ -559,6 +630,11 @@ class TransactionMaterial extends BaseController
     /** GET /transaction_material/destroy/{id} — permanent hard delete (cascade details). */
     public function destroy(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionMaterialService()
             ->deleteTransaction($id, (int) session()->get('user_id'));
 
@@ -571,6 +647,11 @@ class TransactionMaterial extends BaseController
 
     public function updateStatus(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         if ($this->request->getMethod() !== 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -599,6 +680,11 @@ class TransactionMaterial extends BaseController
 
     public function cancel(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction', $id, 'dashboard.transaction_material')) {
+            return $denied;
+        }
+
         $result = ServiceFactory::transactionMaterialService()
             ->cancelTransaction($id, (int) session()->get('user_id'));
 

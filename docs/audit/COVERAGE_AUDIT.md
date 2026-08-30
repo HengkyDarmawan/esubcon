@@ -127,7 +127,14 @@ login sama sekali**. Ini §5 + §74 + §109 sekaligus, dan ia meniadakan hasil p
 
 ---
 
-## 6. §5 — enginenya bagus, pemakaiannya sedikit
+## 6. §5 — enginenya bagus, pemakaiannya sedikit  ·  **ditutup port 37**
+
+> **Ditutup port 37.** Penelusuran kepemilikan dokumen dipindah dari method privat
+> `PdfController` ke `CompanyScopeService::subconsOfDocument()`, sehingga penjaganya menjadi
+> satu baris di mana pun — 41 penjaga dipasang di 7 controller operasional, endpoint AJAX
+> dijawab 404 JSON, dan impor tidak lagi mengambil `subcon_id` dari sel Excel.
+> `ControllerScopeGuardTest` menjaga agar aksi berbasis ID yang baru tidak lupa dijaga.
+> Matriks izin §141 ada di [`PERMISSION_MATRIX.md`](PERMISSION_MATRIX.md).
 
 `CompanyScopeService` gagal-tertutup dengan benar. Tetapi `assertSubcon()` dan
 `applySubconFilter()` — dua primitif terkuatnya — punya **nol call site** di luar service dan
@@ -181,7 +188,7 @@ Terkonfirmasi kosong lewat pemindaian seluruh `app/`:
 | §106 | **sebagian** | `$appTimezone = 'Asia/Jakarta'` benar, tapi **nol** `timestamptz`; sebagian baris ditulis jam PHP (89 pemanggilan `date()`), sebagian jam server DB (`DEFAULT CURRENT_TIMESTAMP`, trigger, `NOW()`). `Dashboard.php:240-345` memotong hari dengan `EXTRACT()` |
 | §107 | **sebagian** | Pola `BusinessRuleException` benar (30 tempat), tapi 16 penangkap `\Throwable` di `DeliveryMaterial.php` & `DeliveryProduct.php` menampilkan pesan galat PostgreSQL mentah — contoh tandingan yang §107 tulis harfiah. Nol `catch (DatabaseException)` di seluruh kode |
 | §74 XSS & unggahan | **belum** | 1.127 echo tanpa `esc()` di 107 view; `CSPEnabled = false`; unggahan hanya memeriksa MIME kiriman klien (`ExcelImportService.php:56-66`) |
-| §141 | **sebagian** | Sistem izinnya nyata dan terpasang di ~150 rute. **Matriks per-endpoint yang §141 minta belum pernah ditulis.** Role `QC` ada sebagai `role_type` tapi **tidak pernah dibedakan** — `isSubcon()` menyamakan SUBCON dan QC |
+| §141 | **beres** (port 37) | `PERMISSION_MATRIX.md` diturunkan dari rute & data sungguhan. Keputusan atas QC dicatat: perbedaannya ada pada tahap yang boleh dijalankan (§45 + izin `checkups.process`/`process2`), bukan pada cakupan data — dan QC dapat berdiri di kedua pihak, yang ditentukan `subcons.main`. Selisih antara aturan dan data demo dicatat di §7 dokumen itu |
 | §124 | **sebagian** | Ada `inventory:reconcile`, `documents:verify-hash`, `documents:relocate` (port 34), `references:validate` (port 36); belum ada `schedule:recalculate-projection`, `audit:check-integrity` |
 | §87 | **sebagian** | `InventoryReconcile` hanya memeriksa `main_product_details` — **tidak menyentuh `materials.quantity`**, satu-satunya tabel yang diakui belum masuk ledger. Tabel yang paling perlu diperiksa justru tak terperiksa |
 | §75, §76 impor | **sebagian** | Preview, validasi seluruh berkas sebelum commit, deteksi kode ganda, commit transaksional, status DRAFT — semuanya ada dan benar. Yang tidak ada: validasi struktur header (kolom dibaca posisional; berkas dengan kolom bergeser terbaca diam-diam), dan pengikatan company (lihat §5 di atas) |

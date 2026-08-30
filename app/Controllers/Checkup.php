@@ -303,6 +303,11 @@ class Checkup extends BaseController
      */
     public function confirmStage($id)
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkup')) {
+            return $denied;
+        }
+
         $sequence = (int) $this->request->getPost('sequence');
         $good     = $this->request->getPost('good');
         $ng       = $this->request->getPost('ng');
@@ -353,6 +358,11 @@ class Checkup extends BaseController
      */
     public function stageInfo($id)
     {
+        // §5: id datang dari permintaan; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyJsonUnlessOwns('checkup', $id)) {
+            return $denied;
+        }
+
         try {
             $stages = ServiceFactory::checkupStageService();
             $next   = $stages->nextStageFor((int) $id);
@@ -437,6 +447,11 @@ class Checkup extends BaseController
      */
     public function update($id)
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkup')) {
+            return $denied;
+        }
+
         $data = [
             'date_use'         => $this->request->getPost('date_use'),
             'employee_id'      => $this->request->getPost('employee_id'),
@@ -479,6 +494,11 @@ class Checkup extends BaseController
 
     public function delete($id)
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkup')) {
+            return $denied;
+        }
+
         $checkup = $this->checkupModel->where('id',$id)->get()->getFirstRow();
         $data_transaction = $this->transactionModel->where('id', $checkup->transaction_id)->get()->getFirstRow();
         

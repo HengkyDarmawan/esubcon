@@ -76,6 +76,17 @@ abstract class AbstractTransactionService extends BaseService
                 $vendor = str_replace('_', ' ', $payload->header->vendor);
                 $subcon = $this->resolveSubconForSave($vendor);
 
+                // §5, §18: subcon tujuan datang dari SEL VENDOR di dalam berkas
+                // Excel. Bagi pengguna pemberi kerja itu memang wajar — §18
+                // menyatakan schedule dibuat oleh PT IRC untuk subcon mana pun.
+                //
+                // Bagi pengguna subcon, tidak: tanpa pemeriksaan ini ia dapat
+                // menerbitkan schedule ATAS NAMA subcon lain hanya dengan
+                // menyunting satu sel, dan schedule adalah akar seluruh
+                // permintaan material dan kewajiban produksi.
+                \App\Support\ServiceFactory::companyScopeService()
+                    ->assertSubcon((int) $subcon['id']);
+
                 $transactionId = $this->insertTransactionHeader($payload, $subcon, $actorId);
                 $this->insertTransactionDetails($payload, $transactionId, $actorId);
                 $this->snapshotProductAndMaterialTransactions($transactionId);

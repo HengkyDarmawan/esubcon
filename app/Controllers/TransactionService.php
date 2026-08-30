@@ -361,6 +361,11 @@ class TransactionService extends BaseController
     /** GET /transaction_service/view/{id} */
     public function view(int $id): RedirectResponse|string
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction_service', $id, 'dashboard.transaction_service')) {
+            return $denied;
+        }
+
         try {
             $transaction = ServiceFactory::transactionServiceRepository()->findWithDetailsOrFail($id);
         } catch (\App\Exceptions\NotFoundException) {
@@ -373,6 +378,11 @@ class TransactionService extends BaseController
     /** GET /transaction_service/delete/{id} */
     public function delete(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction_service', $id, 'dashboard.transaction_service')) {
+            return $denied;
+        }
+
         try {
             ServiceFactory::transactionServiceRepository()->softDelete($id);
             return redirect()->route(self::ROUTE_INDEX)->with('success', 'Transaksi service berhasil dihapus.');
@@ -384,6 +394,11 @@ class TransactionService extends BaseController
     /** GET /transaction_service/restore/{id} */
     public function restore(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction_service', $id, 'dashboard.transaction_service')) {
+            return $denied;
+        }
+
         try {
             ServiceFactory::transactionServiceRepository()->restore($id);
             return redirect()->route(self::ROUTE_INDEX)->with('success', 'Transaksi service berhasil dipulihkan.');
@@ -395,6 +410,11 @@ class TransactionService extends BaseController
     /** GET /transaction_service/destroy/{id} */
     public function destroy(int $id): RedirectResponse
     {
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('transaction_service', $id, 'dashboard.transaction_service')) {
+            return $denied;
+        }
+
         try {
             ServiceFactory::transactionServiceRepository()->hardDelete($id);
             return redirect()->route(self::ROUTE_INDEX)->with('success', 'Transaksi service dihapus permanen.');

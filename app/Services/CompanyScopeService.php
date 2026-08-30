@@ -262,6 +262,176 @@ final class CompanyScopeService
         return $this->subconId();
     }
 
+    // ------------------------------------------------- kepemilikan dokumen
+
+    /**
+     * Bagaimana kepemilikan tiap jenis dokumen ditelusuri (§5, §63).
+     *
+     * Dinyatakan sebagai data, supaya pertanyaan "siapa pemilik dokumen ini?"
+     * punya satu tempat untuk dijawab. Sebelumnya jawabannya tersebar sebagai
+     * method privat di `PdfController` — dan controller lain, yang tidak punya
+     * salinannya, akhirnya tidak memeriksa apa pun.
+     *
+     *   own    : kolom subcon pada tabel dokumen itu sendiri
+     *   via    : [kolom penunjuk, jenis dokumen induk] — ditelusuri ke atas
+     *   parties: beberapa kolom subcon yang SEMUANYA berhak
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private const OWNERSHIP = [
+        'transaction'         => ['own' => 'subcon_id'],
+        'transaction_service' => ['own' => 'subcon_id'],
+        'material_request'    => ['own' => 'subcon_id'],
+        'material_issue'      => ['own' => 'subcon_id'],
+        'material_return'     => ['own' => 'subcon_id'],
+
+        'material_order'      => ['via' => ['purchase_order_id', 'transaction']],
+        'delivery_material'   => ['via' => ['transaction_id', 'transaction']],
+        'delivery_product'    => ['via' => ['transaction_id', 'transaction']],
+        'checkup'             => ['via' => ['transaction_id', 'transaction']],
+        'material_receipt'    => ['via' => ['material_order_id', 'material_order']],
+
+        // Retur menyentuh DUA pihak, dan keduanya berhak membacanya: yang
+        // mengirim dan yang menerima. Memeriksa satu sisi saja akan menutup
+        // dokumen dari pihak yang justru harus menandatanganinya.
+        'retur'               => ['parties' => ['from_subcon_id', 'to_subcon_id']],
+    ];
+
+    /** @var array<string, string> jenis dokumen => tabelnya */
+    private const OWNERSHIP_TABLE = [
+        'transaction'         => 'transactions',
+        'transaction_service' => 'transaction_services',
+        'material_request'    => 'material_requests',
+        'material_issue'      => 'material_issues',
+        'material_return'     => 'material_returns',
+        'material_order'      => 'material_orders',
+        'delivery_material'   => 'delivery_materials',
+        'delivery_product'    => 'delivery_products',
+        'checkup'             => 'checkups',
+        'material_receipt'    => 'material_receipts',
+        'retur'               => 'returs',
+    ];
+
+    /**
+     * Subcon mana saja yang berhak atas sebuah dokumen.
+     *
+     * Daftar kosong berarti dokumennya tidak ada, atau pemiliknya tidak dapat
+     * ditentukan — dan keduanya diperlakukan sebagai TIDAK BERHAK oleh
+     * `allowsDocument()`. Gagal tertutup, bukan gagal terbuka.
+     *
+     * @return list<int>
+     */
+    public function subconsOfDocument(string $documentType, int|string|null $documentId): array
+    {
+        if ($documentId === null || $documentId === '' || ! isset(self::OWNERSHIP[$documentType])) {
+            return [];
+        }
+
+        $rule  = self::OWNERSHIP[$documentType];
+        $table = self::OWNERSHIP_TABLE[$documentType];
+
+        if (! $this->db->tableExists($table)) {
+            return [];
+        }
+
+        if (isset($rule['own'])) {
+            $row = $this->db->table($table)
+                ->select($rule['own'])
+                ->where('id', $documentId)
+                ->get()->getFirstRow('array');
+
+            $value = $row[$rule['own']] ?? null;
+
+            return $value === null ? [] : [(int) $value];
+        }
+
+        if (isset($rule['parties'])) {
+            $row = $this->db->table($table)
+                ->select(implode(', ', $rule['parties']))
+                ->where('id', $documentId)
+                ->get()->getFirstRow('array');
+
+            if ($row === null) {
+                return [];
+            }
+
+            $out = [];
+            foreach ($rule['parties'] as $column) {
+                if (($row[$column] ?? null) !== null) {
+                    $out[] = (int) $row[$column];
+                }
+            }
+
+            return array_values(array_unique($out));
+        }
+
+        [$column, $parentType] = $rule['via'];
+
+        $row = $this->db->table($table)
+            ->select($column)
+            ->where('id', $documentId)
+            ->get()->getFirstRow('array');
+
+        if ($row === null || ($row[$column] ?? null) === null) {
+            return [];
+        }
+
+        return $this->subconsOfDocument($parentType, $row[$column]);
+    }
+
+    /** Bolehkah pengguna ini menyentuh dokumen tersebut? */
+    public function allowsDocument(string $documentType, int|string|null $documentId): bool
+    {
+        if ($this->canSeeAllSubcons()) {
+            // Dokumen yang tidak ada tetap tidak boleh "ditemukan", supaya
+            // keberadaannya tidak dapat diintip lewat ID (§5).
+            return $this->subconsOfDocument($documentType, $documentId) !== []
+                || $this->documentExists($documentType, $documentId);
+        }
+
+        foreach ($this->subconsOfDocument($documentType, $documentId) as $subconId) {
+            if ($this->allowsSubcon($subconId)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @throws BusinessRuleException
+     */
+    public function assertDocument(string $documentType, int|string|null $documentId): void
+    {
+        if ($this->allowsDocument($documentType, $documentId)) {
+            return;
+        }
+
+        $this->logger->warning('[CompanyScope] akses dokumen lintas subcon ditolak', [
+            'user_id'        => $this->userId(),
+            'role_type'      => $this->roleType(),
+            'user_subcon_id' => $this->subconId(),
+            'document_type'  => $documentType,
+            'document_id'    => $documentId,
+        ]);
+
+        throw BusinessRuleException::ruleViolation(
+            rule: 'Data tidak ditemukan atau Anda tidak memiliki akses.',
+            context: ['document_type' => $documentType, 'document_id' => $documentId],
+        );
+    }
+
+    private function documentExists(string $documentType, int|string|null $documentId): bool
+    {
+        $table = self::OWNERSHIP_TABLE[$documentType] ?? null;
+
+        if ($table === null || $documentId === null || $documentId === '' || ! $this->db->tableExists($table)) {
+            return false;
+        }
+
+        return $this->db->table($table)->where('id', $documentId)->countAllResults() > 0;
+    }
+
     /** Lupakan hasil resolve. Dipakai test setelah mengganti sesi. */
     public function forgetResolved(): void
     {

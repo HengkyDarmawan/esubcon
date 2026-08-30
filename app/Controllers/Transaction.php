@@ -62,6 +62,11 @@ class Transaction extends BaseController
     /** GET JSON — confirmed deliveries for the given transaction. */
     public function getDeliveries(int $transactionId): ResponseInterface
     {
+
+        // §5: id datang dari permintaan; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyJsonUnlessOwns('transaction', $transactionId)) {
+            return $denied;
+        }
         $result = ServiceFactory::deliveryQueryService()->listConfirmedDeliveries($transactionId);
         return $this->response->setJSON(FlashResponder::json($result));
     }
@@ -69,6 +74,11 @@ class Transaction extends BaseController
     /** GET JSON — invoice payload for a confirmed delivery. */
     public function getDeliveryInvoice(int $deliveryId): ResponseInterface
     {
+
+        // §5: id datang dari permintaan; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyJsonUnlessOwns('delivery_product', $deliveryId)) {
+            return $denied;
+        }
         $result = ServiceFactory::deliveryQueryService()->buildDeliveryInvoice($deliveryId);
         return $this->response->setJSON(FlashResponder::json($result));
     }

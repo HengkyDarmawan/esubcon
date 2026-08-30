@@ -384,6 +384,11 @@ class DeliveryMaterial extends BaseController
 
     public function update($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('delivery_material', $id, 'dashboard.deliverymaterials')) {
+            return $denied;
+        }
         $delivery = $this->deliveryMaterialModel->find($id);
 
         if (!$delivery) {
@@ -488,6 +493,11 @@ class DeliveryMaterial extends BaseController
 
     public function delete($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('delivery_material', $id, 'dashboard.deliverymaterials')) {
+            return $denied;
+        }
         $delivery = $this->deliveryMaterialModel->find($id);
 
         if (!$delivery) {
@@ -535,6 +545,11 @@ class DeliveryMaterial extends BaseController
 
     public function updateStatus($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('delivery_material', $id, 'dashboard.deliverymaterials')) {
+            return $denied;
+        }
         $delivery = $this->deliveryMaterialModel->find($id);
 
         if (!$delivery) {

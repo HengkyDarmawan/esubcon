@@ -87,4 +87,51 @@ abstract class BaseController extends Controller
 
         return $redirect->with('error', 'Data tidak ditemukan atau Anda tidak memiliki akses.');
     }
+
+    /**
+     * Penjaga kepemilikan DOKUMEN, satu baris (§5).
+     *
+     * Bedanya dengan `denyUnlessSubcon()`: pemanggil tidak perlu tahu bagaimana
+     * kepemilikan dokumen itu ditelusuri. Surat jalan bermuara ke schedule,
+     * PO material ke schedule-nya, retur punya dua pihak yang sama-sama
+     * berhak — seluruhnya dijawab `CompanyScopeService`, di satu tempat.
+     *
+     *     if ($denied = $this->denyUnlessOwns('delivery_material', $id)) {
+     *         return $denied;
+     *     }
+     */
+    protected function denyUnlessOwns(
+        string $documentType,
+        int|string|null $documentId,
+        ?string $route = null,
+    ): ?\CodeIgniter\HTTP\RedirectResponse {
+        if ($this->scope()->allowsDocument($documentType, $documentId)) {
+            return null;
+        }
+
+        $redirect = $route !== null ? redirect()->route($route) : redirect()->back();
+
+        return $redirect->with('error', 'Data tidak ditemukan atau Anda tidak memiliki akses.');
+    }
+
+    /**
+     * Penjaga untuk endpoint yang menjawab JSON.
+     *
+     * Endpoint AJAX tidak boleh dijawab dengan redirect: pemanggilnya menunggu
+     * JSON, dan sebuah redirect akan terbaca sebagai data yang rusak alih-alih
+     * sebagai penolakan. Mengembalikan 404 sekaligus menjaga agar keberadaan
+     * dokumen milik subcon lain tidak dapat diintip lewat ID.
+     */
+    protected function denyJsonUnlessOwns(
+        string $documentType,
+        int|string|null $documentId,
+    ): ?\CodeIgniter\HTTP\ResponseInterface {
+        if ($this->scope()->allowsDocument($documentType, $documentId)) {
+            return null;
+        }
+
+        return $this->response
+            ->setStatusCode(404)
+            ->setJSON(['error' => 'Data tidak ditemukan atau Anda tidak memiliki akses.']);
+    }
 }

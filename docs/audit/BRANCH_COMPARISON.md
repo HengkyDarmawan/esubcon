@@ -3837,3 +3837,109 @@ ujung yang putus.
 
 Tidak ada langkah deploy tambahan — cukup `php spark migrate`, lalu `php spark references:validate`
 untuk melihat apakah ada yang sudah terlanjur putus sebelum port ini.
+
+### Port 37 — Isolasi Company Sampai Tuntas (§5, §18, §63, §141) · selesai
+
+`CompanyScopeService` sudah benar sejak port 3. Yang membuatnya nyaris tidak berguna adalah
+pemakaiannya: `assertSubcon()` dan `applySubconFilter()` — dua primitif terkuatnya — punya **nol
+call site** di luar service dan testnya sendiri, dan 31 dari 42 controller tidak menyebut
+penjagaannya sama sekali.
+
+#### Sebabnya bukan kelalaian
+
+Untuk memakai `assertSubcon()`, pemanggil harus lebih dulu tahu **bagaimana kepemilikan dokumen itu
+ditelusuri**. Surat jalan tidak punya kolom subcon; ia bermuara ke schedule. PO material bermuara
+dua tingkat. Retur punya dua pihak yang sama-sama berhak.
+
+Jawaban itu ada — tetapi tersimpan sebagai empat method privat di `PdfController`. Controller lain
+tidak punya salinannya, jadi mereka tidak memeriksa apa pun. Salah satu method itu bahkan membaca
+`session('subcon_id')` langsung, pola yang justru dibuat untuk dihapus oleh service tersebut.
+
+Jadi yang dipindahkan bukan penjaganya, melainkan **pengetahuannya**:
+
+```php
+// sebelum — hanya mungkin di controller yang punya resolvernya sendiri
+$this->denyUnlessSubcon($this->subconOfDelivery($id));
+
+// sesudah — mungkin di mana pun
+$this->denyUnlessOwns('delivery_material', $id);
+```
+
+`CompanyScopeService::subconsOfDocument()` menyatakan penelusurannya sebagai **data**: kolom
+sendiri, atau lewat induknya, atau beberapa pihak sekaligus. Sepuluh jenis dokumen, satu tempat.
+
+#### 41 penjaga
+
+| Controller | Aksi dijaga |
+|---|---|
+| `TransactionMaterial` | 16 — termasuk hapus permanen schedule subcon lain |
+| `MaterialOrder` | 10 — termasuk `saveReceipt` yang disebut audit |
+| `Checkup` | 4 |
+| `TransactionService` | 4 |
+| `DeliveryMaterial` / `DeliveryProduct` | 3 + 3 |
+| `Transaction` | 2 endpoint AJAX |
+| `Retur` | 3 aksi + 2 endpoint AJAX |
+
+Endpoint AJAX dijawab **404 JSON**, bukan redirect: pemanggilnya menunggu JSON, dan sebuah redirect
+akan terbaca sebagai data rusak alih-alih penolakan. 404 sekaligus menjaga agar keberadaan dokumen
+milik subcon lain tidak dapat diintip lewat ID.
+
+`Retur::getSubconStock()` — yang menerima `subcon_id` mentah dari GET dan mencacah stok siapa pun —
+kini menyaring lewat `allowsSubcon()`.
+
+#### Impor tidak lagi mengambil subcon dari sel Excel
+
+`subcon_id` schedule datang dari sel vendor di dalam berkas. Bagi pemberi kerja itu memang wajar —
+§18 menyatakan schedule dibuat PT IRC untuk subcon mana pun. Bagi pengguna subcon tidak: tanpa
+pemeriksaan ini ia dapat menerbitkan schedule **atas nama subcon lain** hanya dengan menyunting satu
+sel, dan schedule adalah akar seluruh permintaan material dan kewajiban produksi.
+
+Penjaganya `assertSubcon()`, bukan pemaksaan ke subcon sendiri — memaksa akan mematahkan alur
+pemberi kerja yang memang sah.
+
+#### Sebuah penjaga yang tidak dapat gagal
+
+`ControllerScopeGuardTest` memindai seluruh controller operasional: setiap aksi publik yang menerima
+id harus memanggil salah satu penjaga. Versi pertamanya membatasi pencarian pada 1.500 karakter
+setelah tanda tangan method — dan itu **bocor ke method berikutnya**, sehingga method pendek yang
+tidak dijaga terlihat aman karena tetangganya yang dijaga.
+
+Ketahuan justru saat penjaganya sengaja dilumpuhkan: satu penjaga dibuang, dan testnya tetap hijau.
+Batasnya diganti menjadi awal method berikutnya, dan sabotase yang sama langsung tertangkap.
+Penjaga yang tidak pernah terbukti dapat gagal tidak menjaga apa pun.
+
+Pemindai itu juga menemukan empat aksi yang terlewat dari daftar awal — `addOthersLine`,
+`deleteOthersLine`, `createReceipt`, dan `saveReceipt`.
+
+#### Matriks izin §141
+
+[`PERMISSION_MATRIX.md`](PERMISSION_MATRIX.md) — diturunkan dari rute dan data sungguhan, bukan
+dari ingatan.
+
+Keputusan yang diminta: **QC tidak dibedakan pada cakupan data.** §4 menempatkan perbedaannya di
+tempat lain — bukan pada data siapa yang ia lihat, melainkan pada tahap mana yang boleh ia
+jalankan, dan itu sudah dijawab `quality_workflows` (§45) serta izin
+`checkups.process`/`process2`. Menambahkan pembedaan ketiga pada lapis cakupan akan menduplikasi
+keputusan yang sudah ada di dua tempat. Terlebih, QC dapat berdiri di **kedua pihak** — yang
+membedakannya `subcons.main`, bukan `role_type`.
+
+Menyusun matriksnya juga memunculkan selisih antara aturan dan data: kedua role QC di database
+kerja memegang izin master data dan administrasi menu, padahal §4 menyatakan *"tidak ada hak master,
+tidak ada hak administrasi"*. Selisihnya **dicatat, tidak dibereskan** — mengubah hak akses pada
+data yang sedang dipakai adalah keputusan pemilik proyek, bukan efek samping sebuah refactor
+(§144, §149).
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `app/Services/CompanyScopeService.php` | + `subconsOfDocument()`, `allowsDocument()`, `assertDocument()` |
+| `app/Controllers/BaseController.php` | + `denyUnlessOwns()`, `denyJsonUnlessOwns()` |
+| `app/Controllers/PdfController.php` | 4 resolver privat → service; termasuk yang membaca session |
+| 7 controller operasional | 41 penjaga kepemilikan |
+| `app/Services/AbstractTransactionService.php` | impor: subcon diperiksa, bukan dipercaya |
+| `docs/audit/PERMISSION_MATRIX.md` | baru — §141 |
+| `tests/database/DocumentOwnershipTest.php` | baru — 13 test |
+| `tests/unit/ControllerScopeGuardTest.php` | baru — pemindai kebiasaan |
+
+Tidak ada langkah deploy tambahan; tidak ada migration.

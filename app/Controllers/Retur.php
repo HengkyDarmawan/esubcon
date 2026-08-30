@@ -132,6 +132,11 @@ class Retur extends BaseController
 
     public function update($id)
     {
+        // §5: dokumen ini punya dua pihak; keduanya berhak, selain itu tidak.
+        if ($denied = $this->denyUnlessOwns('retur', $id, 'dashboard.retur')) {
+            return $denied;
+        }
+
         $retur = $this->returModel->find($id);
 
         if (!$retur) {
@@ -177,6 +182,11 @@ class Retur extends BaseController
 
     public function delete($id)
     {
+        // §5: dokumen ini punya dua pihak; keduanya berhak, selain itu tidak.
+        if ($denied = $this->denyUnlessOwns('retur', $id, 'dashboard.retur')) {
+            return $denied;
+        }
+
         $retur = $this->returModel->find($id);
 
         if (!$retur) {
@@ -225,6 +235,11 @@ class Retur extends BaseController
      */
     public function confirm($id)
     {
+        // §5: dokumen ini punya dua pihak; keduanya berhak, selain itu tidak.
+        if ($denied = $this->denyUnlessOwns('retur', $id, 'dashboard.retur')) {
+            return $denied;
+        }
+
         $receivedInput = $this->request->getPost('qty_received');
         $received      = [];
 
@@ -288,6 +303,16 @@ class Retur extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Subcon harus dipilih']);
         }
 
+        // §5: `subcon_id` datang dari GET, sehingga tanpa pemeriksaan ini
+        // pengguna subcon mana pun dapat mencacah stok subcon lain hanya
+        // dengan mengganti satu angka di URL.
+        if (! $this->scope()->allowsSubcon($subconId)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Data tidak ditemukan atau Anda tidak memiliki akses.',
+            ]);
+        }
+
         $column = $condition->column();
 
         $rows = db_connect()->table('main_product_details mpd')
@@ -316,6 +341,12 @@ class Retur extends BaseController
                 'success' => false,
                 'message' => 'Retur ID is required',
             ]);
+        }
+
+        // §5: id datang dari GET. Retur punya dua pihak dan keduanya berhak
+        // membacanya — penelusurannya ada di CompanyScopeService.
+        if ($denied = $this->denyJsonUnlessOwns('retur', $returId)) {
+            return $denied;
         }
 
         $retur = $this->returModel->getWithDetails($returId);

@@ -71,6 +71,11 @@ class MaterialOrder extends BaseController
 
     public function view($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         $materialOrder = $this->materialOrderModel->getMaterialOrderWithDetails($id);
         
         if (empty($materialOrder)) {
@@ -88,6 +93,11 @@ class MaterialOrder extends BaseController
 
     public function edit($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         $materialOrder = $this->materialOrderModel->find($id);
         $details = $this->materialOrderDetailModel->getDetailsByOrderId($id);
         
@@ -126,6 +136,11 @@ class MaterialOrder extends BaseController
 
     public function update($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -226,6 +241,11 @@ class MaterialOrder extends BaseController
 
     public function update_receive($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -265,6 +285,11 @@ class MaterialOrder extends BaseController
 
     public function updateStatus($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -297,6 +322,11 @@ class MaterialOrder extends BaseController
 
     public function delete($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         $materialOrder = $this->materialOrderModel->find($id);
         if (!$materialOrder) {
             return redirect()->route('dashboard.material_orders')->with('error', 'Material order not found');
@@ -328,6 +358,11 @@ class MaterialOrder extends BaseController
     
     public function createReceipt($materialOrderId)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $materialOrderId, 'dashboard.material_orders')) {
+            return $denied;
+        }
         $materialOrder = $this->materialOrderModel->getMaterialOrderWithDetails($materialOrderId);
         
         if (!$materialOrder) {
@@ -345,6 +380,11 @@ class MaterialOrder extends BaseController
 
     public function saveReceipt($materialOrderId)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_order', $materialOrderId, 'dashboard.material_orders')) {
+            return $denied;
+        }
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
@@ -415,6 +455,11 @@ class MaterialOrder extends BaseController
 
     public function viewReceipt($id)
     {
+
+        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
+        if ($denied = $this->denyUnlessOwns('material_receipt', $id, 'dashboard.material_orders')) {
+            return $denied;
+        }
         $receipt = $this->materialReceiptModel->getReceiptWithDetails($id);
         
         if (!$receipt) {
