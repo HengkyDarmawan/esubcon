@@ -3355,11 +3355,67 @@ akan membuka semuanya sekaligus. Izinnya sendiri sengaja hanya `view` — jejak 
 disunting maupun dihapus (§66, §73), dan menyediakan `edit`/`delete` berarti membuka pintu yang
 seharusnya tidak ada.
 
+### Port 32 — Kondisi pada Penerimaan Material (§22, §37, §57, §58, §102, §142) · selesai
+
+Port 15 memisahkan diterima-baik dari yang ditolak untuk **barang jadi**, dan port 25 memberi yang
+ditolak tempat menyimpan saldonya. Jalur **material** tidak pernah ikut: seluruh yang diterima
+subcon dianggap BAIK, apa pun keadaannya.
+
+#### Material cacat tidak punya cara dinyatakan
+
+Hanya ada dua jalan, dan keduanya salah:
+
+| Dicatat sebagai | Akibatnya |
+|---|---|
+| **diterima** | masuk stok siap pakai → dikeluarkan ke produksi → cacatnya baru ketahuan saat barang jadi ditolak (§22) |
+| **tidak diterima** | §37 menghitungnya sebagai kekurangan kiriman → IRC tampak masih berutang padahal barangnya sudah ada di gudang subcon |
+
+Kolom `qty_accepted`/`qty_rejected` membuat keadaan yang sebenarnya dapat dinyatakan: barangnya
+**diterima** (jadi bukan kekurangan kiriman) tetapi **tidak baik** (jadi bukan stok siap pakai). Ia
+masuk KARANTINA — bentuk yang sama dengan barang jadi yang ditolak IRC.
+
+#### Ledgernya tetap seimbang
+
+```
+IRC     MATERIAL_DELIVERY_OUT  −100
+subcon  MATERIAL_RECEIPT        +85  BAIK
+subcon  MATERIAL_RECEIPT        +15  KARANTINA
+                               ─────
+                                   0
+```
+
+Tanpa baris ketiga, 15 unit akan ada di gudang subcon tanpa ada di mana pun menurut ledger — persis
+kebocoran yang ditutup port 25 untuk barang jadi.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `2026-08-30-700000_AddMaterialAcceptance.php` | baru — `qty_accepted`, `qty_rejected`, `reject_note` |
+| `app/Controllers/DeliveryMaterial.php` | konfirmasi membagi menurut kondisinya |
+| `app/Views/dashboards/delivery_materials.php` | + kolom Diterima Baik & alasan |
+| `tests/database/MaterialAcceptanceTest.php` | baru — 8 test |
+
+#### §142 dipegang
+
+`qty_received` **tidak berubah artinya**. Ia tetap berarti "yang diterima fisik", dan seluruh
+perhitungan selisih kirim-terima (§25, §116) tetap benar tanpa disentuh — yang ditambahkan hanyalah
+pembagian di dalamnya.
+
+Baris lama di-backfill sebagai **seluruhnya diterima baik**, bukan NULL. Itu bukan tebakan: sampai
+port ini tidak ada satu pun jalur yang dapat menyatakan material cacat, sehingga seluruh yang
+tercatat diterima memang masuk stok siap pakai. Menandainya NULL justru akan berbohong — seolah
+pemeriksaannya belum dilakukan, padahal stoknya sudah terlanjur bergerak.
+
+§102 dijaga **CHECK constraint**, bukan hanya controller: diterima-baik ditambah yang ditolak tidak
+boleh melebihi yang diterima. Invarian yang hanya dijaga kode akan bocor lewat jalur yang belum
+terjaga.
+
 ### Ringkasan sejauh ini
 
 ```
 php spark routes                   → 313 rute
-vendor/bin/phpunit --no-coverage   → OK (442 tests, 952 assertions)
+vendor/bin/phpunit --no-coverage   → OK (450 tests, 962 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
 ```
@@ -3384,7 +3440,7 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 | §19/§70 daur hidup schedule | **beres** — termasuk REVISED |
 | §67/§124 sidik jari & immutability PDF | **beres** |
 | **§45/§49 alur & revisi QC** | **beres** — termasuk pembacaan dan penyusunan alurnya |
-| **§22/§58/§111 kondisi stok** | **beres** |
+| **§22/§58/§111 kondisi stok** | **beres** — termasuk jalur material |
 | **§34/§35/§37/§64 retur dua arah lintas transaksi** | **beres** |
 
 ### Yang tersisa
@@ -3392,5 +3448,4 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 | Pekerjaan | Butuh |
 |---|---|
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
-| Kondisi pada penerimaan material | layar yang menyatakan sebagian material diterima cacat |
 | Peta 26 kasus §101 ke test yang ada | — |
