@@ -146,6 +146,138 @@ final class AuditService
     }
 
     /**
+     * Telusuri jejak audit dengan penyaringan (§69).
+     *
+     * `historyFor()` menjawab "apa yang pernah terjadi pada dokumen INI", dan
+     * itu satu-satunya cara membacanya sampai sekarang. Pertanyaan yang justru
+     * paling sering diajukan tidak dapat dijawab sama sekali: "siapa yang
+     * mengubah harga bulan lalu?", "persetujuan apa saja yang diberikan pekan
+     * ini?" — keduanya menuntut penelusuran, bukan pencarian satu dokumen yang
+     * nomornya sudah diketahui lebih dulu.
+     *
+     * Jejak yang tersimpan tetapi tidak dapat ditelusuri hanya memberi rasa
+     * aman. §69 mencantumkan daftar perubahan yang wajib diaudit justru supaya
+     * daftar itu dapat dibaca kembali.
+     *
+     * @param array{action?:string, entity_type?:string, document_code?:string,
+     *              user_id?:int, date_from?:string, date_to?:string} $filters
+     *
+     * @return array{rows: list<array<string, mixed>>, total: int}
+     */
+    public function search(array $filters = [], int $limit = 100, int $offset = 0): array
+    {
+        $builder = $this->db->table('audit_logs a')
+            ->select('a.id, a.user_id, a.subcon_id, a.action, a.entity_type, a.entity_id,
+                      a.document_code, a.changed_fields, a.reason, a.created_at,
+                      u.username AS user_name, s.name AS subcon_name')
+            ->join('users u', 'u.id = a.user_id', 'left')
+            ->join('subcons s', 's.id = a.subcon_id', 'left');
+
+        $this->applyFilters($builder, $filters);
+
+        // Dihitung dari builder yang SAMA, sebelum limit dipasang — kalau tidak,
+        // jumlahnya menggambarkan penyaringan yang berbeda dari barisnya.
+        $total = $builder->countAllResults(false);
+
+        $rows = $builder
+            ->orderBy('a.id', 'DESC')
+            ->limit($limit, $offset)
+            ->get()->getResultArray();
+
+        foreach ($rows as &$row) {
+            $row['changed_fields'] = $row['changed_fields'] === null
+                ? null
+                : json_decode((string) $row['changed_fields'], true);
+        }
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
+    /**
+     * Satu baris jejak audit beserta potret lengkapnya.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function find(int $id): ?array
+    {
+        $row = $this->db->table('audit_logs a')
+            ->select('a.*, u.username AS user_name, s.name AS subcon_name')
+            ->join('users u', 'u.id = a.user_id', 'left')
+            ->join('subcons s', 's.id = a.subcon_id', 'left')
+            ->where('a.id', $id)
+            ->get()->getFirstRow('array');
+
+        if ($row === null) {
+            return null;
+        }
+
+        foreach (['before_data', 'after_data', 'changed_fields'] as $key) {
+            $row[$key] = $row[$key] === null ? null : json_decode((string) $row[$key], true);
+        }
+
+        return $row;
+    }
+
+    /**
+     * Nilai yang benar-benar ada di jejaknya, untuk mengisi penyaring.
+     *
+     * Diambil dari data, bukan dari daftar tetap: aksi baru muncul seiring
+     * modul baru, dan penyaring yang menawarkan pilihan yang tidak pernah ada
+     * membuat orang mengira jejaknya kosong (§149).
+     *
+     * @return array{actions: list<string>, entity_types: list<string>}
+     */
+    public function filterOptions(): array
+    {
+        $pluck = function (string $column): array {
+            $rows = $this->db->table('audit_logs')
+                ->select($column)
+                ->distinct()
+                ->orderBy($column, 'ASC')
+                ->get()->getResultArray();
+
+            return array_values(array_filter(array_column($rows, $column)));
+        };
+
+        return [
+            'actions'      => $pluck('action'),
+            'entity_types' => $pluck('entity_type'),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     */
+    private function applyFilters(\CodeIgniter\Database\BaseBuilder $builder, array $filters): void
+    {
+        if (! empty($filters['action'])) {
+            $builder->where('a.action', $filters['action']);
+        }
+
+        if (! empty($filters['entity_type'])) {
+            $builder->where('a.entity_type', $filters['entity_type']);
+        }
+
+        if (! empty($filters['document_code'])) {
+            $builder->like('a.document_code', $filters['document_code']);
+        }
+
+        if (! empty($filters['user_id'])) {
+            $builder->where('a.user_id', (int) $filters['user_id']);
+        }
+
+        if (! empty($filters['date_from'])) {
+            $builder->where('a.created_at >=', $filters['date_from'] . ' 00:00:00');
+        }
+
+        if (! empty($filters['date_to'])) {
+            // Sampai AKHIR hari itu. Tanpa jamnya, "sampai 30 Agustus" akan
+            // memotong seluruh kejadian pada tanggal tersebut.
+            $builder->where('a.created_at <=', $filters['date_to'] . ' 23:59:59');
+        }
+    }
+
+    /**
      * Kolom yang benar-benar berubah, beserta nilai lama dan barunya.
      *
      * Menyimpan ini terpisah membuat jejaknya dapat dibaca sekilas — tanpa

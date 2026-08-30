@@ -106,6 +106,21 @@ $routes->group('fg-rejections', ['filter' => 'auth'], function ($routes) {
     ]);
 });
 
+// §65/§69: jejak audit dan telusur dokumen. Keduanya sudah tercatat lengkap
+// sejak port 12 dan 13; sampai layar ini ada, tidak ada yang dapat membacanya
+// selain lewat nomor dokumen yang sudah diketahui lebih dulu.
+$routes->group('audit-logs', ['filter' => 'auth'], function ($routes) {
+    $routes->get('', 'AuditLog::index', [
+        'as' => 'audit_logs.index', 'filter' => 'permission:audit_logs.view',
+    ]);
+    $routes->get('trace', 'AuditLog::trace', [
+        'as' => 'audit_logs.trace', 'filter' => 'permission:audit_logs.view',
+    ]);
+    $routes->get('(:num)', 'AuditLog::view/$1', [
+        'as' => 'audit_logs.view', 'filter' => 'permission:audit_logs.view',
+    ]);
+});
+
 // §42/§43/§117: pengeluaran dan pengembalian material. Port 14 membangun
 // service-nya; sampai layar ini ada, satu-satunya pemanggilnya adalah pemotongan
 // otomatis dari BOM — sehingga konsumsi tercatat sebagai rencana, bukan kejadian.
