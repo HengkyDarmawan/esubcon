@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Enums\DocumentType;
 use App\Enums\InventoryMovementType;
 use App\Models\DeliveryMaterialModel;
 use App\Models\DeliveryMaterialDetailModel;
@@ -547,6 +548,19 @@ class DeliveryMaterial extends BaseController
         $db->transStart();
 
         try {
+            // §72, §102: pemeriksaan di atas ramah, tetapi bukan penjaga —
+            // ia dibaca sebelum transaksi dibuka, jadi dua permintaan
+            // bersamaan sama-sama melewatinya. Yang menjaga adalah perebutan
+            // di bawah ini: tepat satu yang berhasil mengubah statusnya, dan
+            // pekerjaan si kalah ikut dibatalkan bersama transaksinya.
+            //
+            // Direbut LEBIH DULU, sebelum satu pun mutasi stok diposting.
+            ServiceFactory::documentFinalityService()->claimFinal(
+                type: DocumentType::DELIVERY_MATERIAL,
+                id: (int) $id,
+                finalState: 'confirm',
+            );
+
             $materials = json_decode($this->request->getPost('details'), true);
             if (!is_array($materials)) {
                 $materials = [];
@@ -617,7 +631,7 @@ class DeliveryMaterial extends BaseController
             $mainSubcon   = $this->subconModel->getMain();
             $mainSubconId = $mainSubcon ? (int) $mainSubcon['id'] : 0;
 
-            $this->deliveryMaterialModel->update($id, ['status' => 'confirm']);
+            // Status sudah disetel oleh `claimFinal()` di awal transaksi ini.
 
             $uniqueTxIds = [];
 

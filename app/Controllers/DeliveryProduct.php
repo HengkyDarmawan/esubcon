@@ -584,6 +584,15 @@ class DeliveryProduct extends BaseController
         $db->transStart();
 
         try {
+            // §72: kunci dokumennya lebih dulu. Statusnya belum boleh disetel
+            // di sini — guard `checkDeliveryStatus` menolak menyunting detail
+            // begitu induknya `confirm` — jadi yang menyerialkan dua permintaan
+            // bersamaan adalah kunci baris ini, bukan statusnya.
+            ServiceFactory::documentFinalityService()->lockDocument(
+                \App\Enums\DocumentType::DELIVERY_PRODUCT,
+                (int) $id,
+            );
+
             // Status di-confirm di akhir (setelah detail diupdate) agar guard
             // checkDeliveryStatus pada DeliveryProductDetailModel tidak menolak
             // update qty_received karena induknya masih 'pending'.
@@ -700,7 +709,14 @@ class DeliveryProduct extends BaseController
                 }
             }
 
-            $this->deliveryProductModel->update($id, ['status' => 'confirm']);
+            // §72, §102: perebutan, bukan sekadar penyetelan. Bila permintaan
+            // lain sudah mengonfirmasi dokumen ini lebih dulu, tidak ada baris
+            // yang berubah dan seluruh pekerjaan di atas ikut dibatalkan.
+            ServiceFactory::documentFinalityService()->claimFinal(
+                type: \App\Enums\DocumentType::DELIVERY_PRODUCT,
+                id: (int) $id,
+                finalState: 'confirm',
+            );
 
             $db->transComplete();
             if ($db->transStatus() === false) {

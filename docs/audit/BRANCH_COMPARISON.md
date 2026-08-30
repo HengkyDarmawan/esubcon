@@ -3647,3 +3647,105 @@ Langkah 2 penting: `.htaccess` menolak `.pdf` di Apache, tetapi tidak berarti ap
 Yang benar-benar menutup adalah berkasnya tidak lagi berada di sana. Perintah itu menolak menimpa
 berkas yang sudah ada di tujuan dan tidak menghapus asalnya diam-diam — dua berkas bernama sama
 belum tentu isinya sama (§66).
+
+### Port 35 — Menutup Jendela Data Ganda (§62, §72, §85, §102, §107) · selesai
+
+§102 menyebut invariannya harfiah: **"Material receipt cannot be posted twice."** Sampai port ini
+ia tidak dijaga di level mana pun.
+
+#### Jendelanya selebar satu klik
+
+```php
+if ($delivery['status'] === 'confirm') { ... }   // :542  dibaca DI LUAR transaksi
+$db->transStart();                                // :544  ← jendelanya di antara keduanya
+```
+
+Dua permintaan bersamaan sama-sama membaca `pending`, sama-sama lolos, sama-sama memposting.
+Stok bertambah dua kali tanpa ada barang yang datang. Tidak ada kunci baris, dan tidak ada
+constraint yang menangkapnya di belakang. Bentuk yang sama ada di `DeliveryProduct::updateStatus()`
+dan `ReturService::confirm()`.
+
+#### Bertanya-lalu-bertindak diganti satu pernyataan
+
+`DocumentFinalityService::claimFinal()` menggabungkan pertanyaan dan tindakannya:
+
+```sql
+UPDATE delivery_materials SET status = 'confirm' WHERE id = ? AND status <> 'confirm'
+```
+
+PostgreSQL mengunci barisnya untuk pernyataan itu. Permintaan kedua menunggu, menilai ulang
+syaratnya setelah yang pertama commit, mengubah **nol** baris, dan gagal — sehingga seluruh
+pekerjaannya ikut dibatalkan bersama transaksinya.
+
+Penempatannya berbeda per dokumen, dan itu bukan selera:
+
+| Dokumen | Kapan direbut | Kenapa |
+|---|---|---|
+| `delivery_material` | **awal** transaksi | callback detailnya tidak terpasang, jadi status boleh naik lebih dulu |
+| `delivery_product` | kunci di awal, rebut di **akhir** | `DeliveryProductDetailModel::checkDeliveryStatus` menolak menyunting detail begitu induknya `confirm` |
+| `retur` | kunci di awal, rebut di **akhir** | kolom `confirmed_by`/`confirmed_at` disetel dalam pernyataan yang sama |
+
+Kolom pendamping ikut lewat argumen `extra`, bukan sebagai UPDATE terpisah — menulisnya terpisah
+akan membuka kembali jeda yang baru saja ditutup.
+
+#### Unique index yang naif akan merusak port 32
+
+§85 meminta invariannya dijaga database, bukan hanya kode. Godaannya memasang unique index pada
+`(document_type, document_id, document_item_id, movement_type)`. Kunci itu **salah**, dan salahnya
+terbukti: ia menolak pembagian baik/karantina milik port 32 — satu baris penerimaan yang sengaja
+memposting dua mutasi (§58). `stock_condition` karena itu wajib ada di dalam kunci, dan `subcon_id`
+ikut karena satu penerimaan menggerakkan dua pihak (§34).
+
+Cakupannya juga dibatasi lewat **daftar jenis mutasi**, bukan lewat `document_item_id` yang
+kebetulan NULL:
+
+```
+MATERIAL_RECEIPT · MATERIAL_DELIVERY_OUT · FG_RECEIPT_IRC
+```
+
+Tiga jalur lain memang memposting beberapa mutasi untuk satu dokumen, dan itu rancangannya: delta
+revisi QC (§49), pengeluaran material per item (§42), dan `REVERSAL` pada surat jalan draft yang
+disunting berulang. Hari ini ketiganya lolos karena `document_item_id`-nya NULL dan PostgreSQL
+menganggap NULL selalu berbeda — tetapi bergantung pada itu rapuh. Begitu salah satu jalur mulai
+mengisi `document_item_id` demi §63, revisi QC akan mulai ditolak. Daftar jenis membuatnya tidak
+bergantung pada kebetulan.
+
+#### Nomor dokumen: yang paling ramai justru yang tidak dijaga
+
+Port 1 mengerjakan tiga dari empat syarat §62 — server-side, unik, anti-balapan. Yang keempat,
+**unique constraint PostgreSQL**, tidak pernah dipasang. Tabel baru sejak port 13 punya; justru
+`transactions`, `delivery_materials`, dan `delivery_products` — warisan `InitialSchema`, dan yang
+paling ramai — tidak. `transaction_services` ikut ditambahkan; membiarkan satu dari empat terbuka
+hanya akan sewenang-wenang.
+
+Bila sudah ada kode kembar, migration **berhenti dan menyebutkan barisnya** alih-alih memperbaiki
+sendiri (§144). Memberi nomor baru berarti mengubah nomor yang mungkin sudah tercetak dan dipakai
+untuk settlement (§27, §82); menghapus salah satunya berarti membuang dokumen bisnis (§73).
+Keduanya keputusan manusia. Jalur penolakan itu diuji sungguhan — dua baris berkode sama dibuat,
+migration menolak dengan laporan yang menyebut tabel, kode, dan jumlah barisnya, lalu berhasil
+setelah dibereskan.
+
+#### Yang berubah
+
+| Berkas | Perubahan |
+|---|---|
+| `2026-08-30-800000_AddReceiptOnceIndex.php` | baru — partial unique index, dengan alasan cakupannya |
+| `2026-08-30-810000_AddDocumentCodeUnique.php` | baru — 4 unique constraint + penolakan berlaporan |
+| `app/Services/DocumentFinalityService.php` | + `claimFinal()`, + `lockDocument()` |
+| `app/Controllers/DeliveryMaterial.php` | rebut di awal; UPDATE status lama dibuang |
+| `app/Controllers/DeliveryProduct.php` | kunci di awal, rebut di akhir |
+| `app/Services/ReturService.php` | kunci di awal, rebut di akhir bersama kolom pendampingnya |
+| `tests/database/DoublePostingTest.php` | baru — 13 test |
+
+#### Testnya menjaga kedua sisi
+
+Yang **tidak boleh** berulang memang ditolak; yang **memang berulang secara sah** tetap diterima.
+Sisi kedua bukan pelengkap — ia yang menjaga agar keunikannya tidak pernah dilebarkan sampai
+mematahkan port 23, 26, dan 32.
+
+Keduanya diuji dengan dirusak lebih dulu. Index dijatuhkan: tiga test "tidak boleh dua kali"
+gagal. Index diganti versi naif: test pembagian karantina gagal. Keduanya pulih setelah index yang
+benar dikembalikan.
+
+Tidak ada langkah deploy tambahan — cukup `php spark migrate`. Bila ia berhenti, pesannya
+menyebutkan persis baris mana yang perlu dibereskan lebih dulu.

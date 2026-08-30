@@ -235,6 +235,11 @@ final class ReturService
         $this->db->transBegin();
 
         try {
+            // Serialkan dua konfirmasi bersamaan di sini, sebelum satu pun
+            // mutasi stok diposting. Perebutan statusnya sendiri terjadi di
+            // akhir, setelah seluruh baris selesai diproses.
+            ServiceFactory::documentFinalityService()->lockDocument(DocumentType::RETUR, $returId);
+
             foreach ($lines as $line) {
                 $detailId = (int) $line['id'];
                 $sent     = $this->num($line['qty']);
@@ -286,13 +291,22 @@ final class ReturService
                 }
             }
 
-            $this->db->table('returs')->where('id', $returId)->update([
-                'status'       => 'confirm',
-                'confirmed_by' => $actorId,
-                'confirmed_at' => date('Y-m-d H:i:s'),
-                'approved_by'  => $actorId,
-                'updated_at'   => date('Y-m-d H:i:s'),
-            ]);
+            // §72, §102: statusnya DIREBUT, bukan disetel. `assertEditable()` di
+            // atas dibaca sebelum transaksi dibuka, jadi dua konfirmasi
+            // bersamaan sama-sama melewatinya dan sama-sama memposting stok.
+            // Di sini hanya satu yang mengubah baris; yang kalah membatalkan
+            // seluruh pekerjaannya bersama transaksi ini.
+            ServiceFactory::documentFinalityService()->claimFinal(
+                type: DocumentType::RETUR,
+                id: $returId,
+                finalState: 'confirm',
+                extra: [
+                    'confirmed_by' => $actorId,
+                    'confirmed_at' => date('Y-m-d H:i:s'),
+                    'approved_by'  => $actorId,
+                    'updated_at'   => date('Y-m-d H:i:s'),
+                ],
+            );
 
             $this->db->transCommit();
         } catch (\Throwable $e) {

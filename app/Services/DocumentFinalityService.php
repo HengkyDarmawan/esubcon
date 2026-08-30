@@ -114,6 +114,112 @@ final class DocumentFinalityService
         $this->assertEditable($type, $id, 'dihapus');
     }
 
+    /**
+     * Kunci baris dokumen sampai transaksi berjalan selesai (§72).
+     *
+     * Dipakai bila status BELUM dapat disetel di awal. `delivery_product`
+     * contohnya: `DeliveryProductDetailModel` menolak menyunting detail begitu
+     * induknya `confirm`, sehingga statusnya baru boleh berubah setelah seluruh
+     * qty diterima tersimpan. Tanpa kunci ini, dua permintaan akan mengerjakan
+     * seluruh isinya berdampingan dan baru bertabrakan di akhir.
+     *
+     * Dengan kunci ini permintaan kedua menunggu di sini, lalu `claimFinal()`
+     * di akhir menemukan dokumennya sudah final dan membatalkan pekerjaannya.
+     */
+    public function lockDocument(DocumentType $type, int $id): void
+    {
+        $this->db->query(
+            'SELECT id FROM ' . $this->db->protectIdentifiers($type->table()) . ' WHERE id = ? FOR UPDATE',
+            [$id],
+        );
+    }
+
+    /**
+     * Rebut dokumen ini menjadi final — tepat satu pemanggil yang berhasil (§72, §102).
+     *
+     * `assertEditable()` menjawab "apakah sudah final?" pada saat ditanya. Antara
+     * jawaban itu dan pekerjaan yang menyusulnya ada jeda, dan di jeda itulah
+     * permintaan kedua masuk. Keduanya membaca `pending`, keduanya lolos,
+     * keduanya memposting stok. Klik ganda sudah cukup.
+     *
+     * Yang dikerjakan di sini bukan bertanya lalu bertindak, melainkan **satu
+     * pernyataan yang sekaligus keduanya**:
+     *
+     *     UPDATE … SET status = 'confirm' WHERE id = ? AND status <> 'confirm'
+     *
+     * PostgreSQL mengunci barisnya untuk pernyataan itu. Permintaan kedua
+     * menunggu, lalu menilai ulang syaratnya setelah yang pertama commit —
+     * mendapati status sudah `confirm`, mengubah nol baris, dan gagal di sini.
+     * Karena pemanggilnya menjalankan ini di dalam transaksinya sendiri,
+     * seluruh pekerjaan si kalah ikut dibatalkan.
+     *
+     * Panggil SEBELUM mengerjakan efek sampingnya, bukan sesudah.
+     *
+     * @param string               $finalState keadaan tujuan; harus termasuk keadaan final jenis ini
+     * @param array<string, mixed> $extra      kolom lain yang ikut disetel dalam pernyataan
+     *                                         yang SAMA — mis. `confirmed_by`, `confirmed_at`.
+     *                                         Menulisnya terpisah akan membuka kembali jeda
+     *                                         yang baru saja ditutup.
+     *
+     * @throws BusinessRuleException bila dokumen sudah final, atau tidak ada
+     */
+    public function claimFinal(
+        DocumentType $type,
+        int $id,
+        string $finalState,
+        string $what = 'dikonfirmasi',
+        array $extra = [],
+    ): void {
+        $rule = self::FINAL_STATES[$type->value] ?? null;
+
+        if ($rule === null) {
+            throw BusinessRuleException::ruleViolation(
+                rule: sprintf('Jenis dokumen %s belum punya definisi keadaan final.', $type->value),
+                context: ['document_type' => $type->value],
+            );
+        }
+
+        if (! in_array($finalState, $rule['final'], true)) {
+            // Kekeliruan pemrogram, bukan kekeliruan pengguna: menyetel keadaan
+            // yang tidak diakui final akan membuat dokumen dapat direbut
+            // berkali-kali tanpa ada yang menyadarinya.
+            throw BusinessRuleException::ruleViolation(
+                rule: sprintf(
+                    "'%s' bukan keadaan final untuk %s. Keadaan final: %s.",
+                    $finalState,
+                    $type->value,
+                    implode(', ', $rule['final']),
+                ),
+                context: ['document_type' => $type->value, 'state' => $finalState],
+            );
+        }
+
+        $this->db->table($type->table())
+            ->where('id', $id)
+            ->whereNotIn($rule['column'], $rule['final'])
+            ->update($extra + [$rule['column'] => $finalState]);
+
+        if ($this->db->affectedRows() === 1) {
+            return;
+        }
+
+        // Nol baris berubah punya dua sebab, dan keduanya dibedakan supaya
+        // pesannya menjelaskan kejadian bisnisnya, bukan kegagalan teknis (§107).
+        $exists = $this->db->table($type->table())->where('id', $id)->countAllResults() > 0;
+
+        throw BusinessRuleException::ruleViolation(
+            rule: $exists
+                ? sprintf(
+                    '%s %s sudah %s oleh proses lain. Muat ulang halamannya untuk melihat keadaan terkini.',
+                    $type->label(),
+                    $this->codeOf($type, $id) ?? "#{$id}",
+                    $what,
+                )
+                : sprintf('%s #%d tidak ditemukan.', $type->label(), $id),
+            context: ['document_type' => $type->value, 'document_id' => $id, 'action' => $what],
+        );
+    }
+
     private function codeOf(DocumentType $type, int $id): ?string
     {
         $column = $type->codeColumn();

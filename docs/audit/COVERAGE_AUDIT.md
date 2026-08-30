@@ -93,7 +93,19 @@ login sama sekali**. Ini §5 + §74 + §109 sekaligus, dan ia meniadakan hasil p
 
 ---
 
-## 5. KRITIS — merusak data
+## 5. KRITIS — merusak data  ·  **sebagian ditutup port 35**
+
+> **Ditutup port 35:** penerimaan ganda, dan nomor dokumen kembar pada `transactions`,
+> `delivery_materials`, `delivery_products` (+ `transaction_services`).
+> `DocumentFinalityService::claimFinal()` mengganti bertanya-lalu-bertindak dengan satu
+> pernyataan yang merebut statusnya, dan sebuah partial unique index menjaganya di level
+> database. Bentuk balapan yang sama pada `DeliveryProduct::updateStatus()` dan
+> `ReturService::confirm()` ikut ditutup. Rinciannya di
+> [`BRANCH_COMPARISON.md`](BRANCH_COMPARISON.md) bagian Port 35.
+>
+> **Masih terbuka** di tabel di bawah: hapus permanen schedule, nomor lot `MAX+1`,
+> identitas pemeriksa dari POST, `subcon_id` dari sel Excel, kolom kepemilikan NULL,
+> dan pembagian dengan nol.
 
 | Temuan | Pasal | Bukti |
 |---|---|---|
