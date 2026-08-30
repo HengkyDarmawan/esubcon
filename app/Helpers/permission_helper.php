@@ -30,6 +30,20 @@ if (! function_exists('permission_options')) {
 use Config\Database;
 
 if (! function_exists('user_permission')) {
+    /**
+     * Apakah pengguna yang sedang masuk boleh melakukan `{menu}.{izin}`?
+     *
+     * Izin efektif adalah irisan dua hal (§5, §141):
+     *
+     *     hak role  ∩  sisi yang boleh menjalankannya
+     *
+     * Role menyatakan "pekerja jenis ini boleh menyetujui"; perusahaan
+     * menyatakan "dan hanya dari pihak pemberi kerja". Keduanya diperlukan dan
+     * tidak saling menggantikan — hak menempel pada ROLE, kedudukan menempel
+     * pada PERUSAHAAN, dan keduanya dapat berpisah kapan saja.
+     *
+     * @see \Config\CompanyPermissions
+     */
     function user_permission($can)
     {
         $db = Database::connect();
@@ -37,6 +51,29 @@ if (! function_exists('user_permission')) {
         $userId = session()->get('user_id');
         if (! $userId) {
             return false;
+        }
+
+        // §4, §114: sebagian izin hanya berlaku dari sisi pemberi kerja, dan
+        // itu diperiksa pada SAAT DIPAKAI — bukan dibekukan ke `role_permissions`
+        // saat migration. Pemberian yang dibekukan adalah snapshot: seorang
+        // pengguna subcon biasa yang esok diberi role sisi IRC akan memegang
+        // haknya tanpa ada yang memeriksa ulang.
+        if (config(\Config\CompanyPermissions::class)->isPrincipalOnly($can)) {
+            // Jawabannya di-cache per PENGGUNA, bukan lewat `ServiceFactory`.
+            // Memo di sana bertahan seumur proses, sehingga instance-nya akan
+            // menjawab untuk pengguna yang pertama kali dilihatnya — tidak
+            // terasa pada satu request web, tetapi salah pada proses yang
+            // melayani lebih dari satu pengguna.
+            static $principalByUser = [];
+
+            if (! array_key_exists($userId, $principalByUser)) {
+                $principalByUser[$userId] = (new \App\Services\CompanyScopeService(service('logger')))
+                    ->isPrincipal();
+            }
+
+            if (! $principalByUser[$userId]) {
+                return false;
+            }
         }
 
         $user = $db->table('users')
