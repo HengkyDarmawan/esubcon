@@ -3411,13 +3411,72 @@ pemeriksaannya belum dilakukan, padahal stoknya sudah terlanjur bergerak.
 boleh melebihi yang diterima. Invarian yang hanya dijaga kode akan bocor lewat jalur yang belum
 terjaga.
 
+### Port 33 — Peta 26 Kasus §101 (penutup) · selesai
+
+§101 adalah definisi **"cukup" menurut spesifikasinya sendiri**: dua puluh enam keadaan yang wajib
+diuji. Sampai sekarang tidak pernah ada yang memetakannya satu per satu ke test yang ada — yang
+diketahui hanya bahwa empat di antaranya belum tertutup (Case 6, 7, 22, 23, ditutup port 28).
+
+Pemetaannya dikerjakan terhadap suite, bukan terhadap ingatan.
+
+#### Hasilnya: 22 dari 26 sudah tertutup
+
+| # | Kasus | Tertutup oleh |
+|---|---|---|
+| 1 | No stock, no incoming, full shortage | `InventoryAvailabilityServiceTest` |
+| 2 | Enough physical stock, no request needed | `InventoryAvailabilityServiceTest` |
+| 3 | Physical shortage, incoming makes projected enough | `InventoryAvailabilityServiceTest::testPhysicalAndProjectedShortageAreDistinct` |
+| **4** | **Incoming arrives short, shortage active again** | **`EdgeCaseMatrixTest`** ← baru |
+| 5 | MOQ creates excess free stock | `MaterialRequestServiceTest` |
+| 6 | Same material used by two schedules | `SchedulePriorityAndFreeFgTest` (port 28) |
+| 7 | Earlier schedule priority | `SchedulePriorityAndFreeFgTest` (port 28) |
+| **8** | **Subcontract chooses later production transaction** | **`EdgeCaseMatrixTest`** ← baru |
+| 9 | Material Request combines schedules | `MaterialRequestServiceTest` |
+| **10** | **One Material Shipment combines multiple POs** | **`EdgeCaseMatrixTest`** ← baru |
+| 11 | One PO fulfilled by multiple shipments | `MaterialReceiptServiceTest::testOutstandingAccumulatesAcrossDeliveries` |
+| 12 | Shipment received less than shipped | `MaterialReceiptServiceTest::testShortReceiptIsRecordedAsVariance` |
+| 13 | Gram transaction priced per KG | `PricingServiceTest` |
+| 14 | KG transaction priced per gram | `PricingServiceTest` |
+| 15 | Unit master changed after final PO | `PricingServiceTest::testSnapshotSurvivesMasterConversionChange` |
+| 16 | BOM changed after old schedule | `BomSnapshotWiringTest` |
+| 17 | Multiple production runs | `CheckupProductionWiringTest` |
+| 18 | Production issue > recommended BOM | `MaterialIssueViewTest::testTheVarianceBetweenPlanAndRealityIsShown` |
+| 19 | Production material returned | `MaterialIssueServiceTest` |
+| 20 | QC stage revision | `CheckupStageRevisionTest` |
+| 21 | Different QC workflow per Subcon | `QualityWorkflowServiceTest` |
+| 22 | Overproduction → Free FG | `SchedulePriorityAndFreeFgTest` (port 28) |
+| 23 | Free FG used for new schedule | `SchedulePriorityAndFreeFgTest` (port 28) |
+| **24** | **FG shipment combines schedules/products** | **`EdgeCaseMatrixTest`** ← baru |
+| 25 | IRC receives less than shipment | `FgReceiptServiceTest` |
+| 26 | IRC physically receives all but rejects some | `FgReceiptServiceTest::testRejectedGoodsLandInQuarantineStock` |
+
+#### Empat yang belum tertutup — dan kenapa itu penting
+
+Keempatnya **berjalan benar hari ini**. Yang tidak ada adalah pernyataan bahwa keadaan itu memang
+yang diharapkan — dan perilaku yang benar tanpa test hanyalah perilaku yang belum sempat berubah.
+
+- **Case 4** pasangan Case 3, dan justru yang berbahaya: selama kiriman di jalan, Projected menutup
+  kebutuhannya dan §112 mengizinkan layar berkata "cukup setelah kiriman tiba". Begitu yang datang
+  lebih sedikit, ketenangan itu **harus hilang lagi** — termasuk `incoming` yang berhenti dihitung
+  setelah surat jalannya dikonfirmasi, karena kalau tidak ia terhitung dua kali.
+- **Case 8** §20 menutup pasalnya dengan pembedaan yang tegas: prioritas perencanaan **bukan**
+  larangan bagi subcon memilih transaksi lain untuk diproduksi. Keduanya menjawab pertanyaan yang
+  berbeda, dan menyamakannya akan membuat subcon tidak dapat mencatat produksi yang memang ia
+  kerjakan.
+- **Case 10 & 24** satu surat jalan memuat beberapa transaksi. Bentuknya sudah mendukung
+  (`transaction_id` per baris), tetapi tidak ada yang menjaga pemisahannya — dan pada Case 24
+  akibatnya lebih jauh: pemenuhan dihitung dari yang diterima baik (§56), sehingga satu surat jalan
+  yang salah dibagi akan menyatakan schedule lain selesai padahal belum.
+
 ### Ringkasan sejauh ini
 
 ```
 php spark routes                   → 313 rute
-vendor/bin/phpunit --no-coverage   → OK (450 tests, 962 assertions)
+vendor/bin/phpunit --no-coverage   → OK (454 tests, 981 assertions)
 php spark inventory:reconcile      → tidak ada selisih, pada setiap kondisi
 php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28)
+php spark documents:verify-hash    → belum ada PDF tercatat di database kerja
+                                     (belum ada dokumen yang diterbitkan di sana)
 ```
 
 | Temuan | Status di `port-foundation` |
@@ -3442,10 +3501,10 @@ php spark material:outstanding     → tidak berubah (regresi utama port 25 & 28
 | **§45/§49 alur & revisi QC** | **beres** — termasuk pembacaan dan penyusunan alurnya |
 | **§22/§58/§111 kondisi stok** | **beres** — termasuk jalur material |
 | **§34/§35/§37/§64 retur dua arah lintas transaksi** | **beres** |
+| **§101 matriks 26 kasus uji wajib** | **beres** — 26 dari 26 tertutup |
 
 ### Yang tersisa
 
 | Pekerjaan | Butuh |
 |---|---|
 | `materials.quantity` ke ledger | stok global tanpa pemilik — perlu keputusan siapa pemiliknya |
-| Peta 26 kasus §101 ke test yang ada | — |
