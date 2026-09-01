@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Database\Seeds;
+
+use CodeIgniter\Database\Seeder;
+
+class MainProductsSeeder extends Seeder
+{
+    public function run()
+    {
+        $data = [
+            [
+                'id' => '1',
+                'code' => 'FG-001',
+                'name' => 'FG-001',
+                'category' => 'FG',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:07:16',
+                'updated_at' => '2026-06-18 20:07:16',
+            ],
+            [
+                'id' => '2',
+                'code' => 'FG-002',
+                'name' => 'FG-002',
+                'category' => 'FG',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:07:30',
+                'updated_at' => '2026-06-18 20:07:30',
+            ],
+            [
+                'id' => '3',
+                'code' => 'MT-001',
+                'name' => 'MT-001',
+                'category' => 'Material',
+                'unit_id' => '5',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:07:50',
+                'updated_at' => '2026-06-18 20:07:50',
+            ],
+            [
+                'id' => '4',
+                'code' => 'MT-002',
+                'name' => 'MT-002',
+                'category' => 'Material',
+                'unit_id' => '5',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:08:05',
+                'updated_at' => '2026-06-18 20:08:05',
+            ],
+            [
+                'id' => '5',
+                'code' => 'MT-003',
+                'name' => 'MT-003',
+                'category' => 'Material',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => '1',
+                'created_at' => '2026-06-18 20:08:23',
+                'updated_at' => '2026-06-18 20:11:15',
+            ],
+            [
+                'id' => '6',
+                'code' => 'MT-004',
+                'name' => 'MT-004',
+                'category' => 'Material',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:11:06',
+                'updated_at' => '2026-06-18 20:11:06',
+            ],
+            [
+                'id' => '7',
+                'code' => 'FG-003',
+                'name' => 'FG-003',
+                'category' => 'FG',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:38:38',
+                'updated_at' => '2026-06-18 20:38:38',
+            ],
+            [
+                'id' => '8',
+                'code' => 'MT-005',
+                'name' => 'MT-005',
+                'category' => 'Material',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:39:05',
+                'updated_at' => '2026-06-18 20:39:05',
+            ],
+            [
+                'id' => '9',
+                'code' => 'MT-006',
+                'name' => 'MT-006',
+                'category' => 'Material',
+                'unit_id' => '3',
+                'quantity' => null,
+                'status' => '1',
+                'note' => '',
+                'created_by' => '1',
+                'updated_by' => null,
+                'created_at' => '2026-06-18 20:39:19',
+                'updated_at' => '2026-06-18 20:39:19',
+            ],
+        ];
+
+        $this->db->table('main_products')->insertBatch($data);
+
+        // Reset sequence so subsequent inserts continue past seeded ids
+        $this->db->query("SELECT setval(pg_get_serial_sequence('public.main_products','id'), COALESCE((SELECT MAX(id) FROM public.main_products), 1))");
+    }
+}

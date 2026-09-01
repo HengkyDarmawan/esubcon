@@ -1,0 +1,489 @@
+<?= $this->extend('layouts/dashboard') ?>
+
+<?= $this->section('content') ?>
+<div class="panel-header bg-primary-gradient">
+    <div class="page-inner py-5">
+        <div class="d-flex align-items-left align-items-md-center flex-column flex-md-row">
+            <div>
+                <h2 class="text-white pb-2 fw-bold">Main Detail Product <?= $main_product['code'] ?></h2>
+                <h5 class="text-white op-7 mb-2">Manage system main Detail Product</h5>
+            </div>
+        </div>
+        <div class="d-flex align-items-center">
+            <div class=" py-2 py-md-0">
+                <a href="<?= route('dashboard.main_product') ?>" class="btn btn-warning btn-border btn-round mr-2">
+                    <i class="fa fa-arrow-left"></i> Back to Product
+                </a>
+            </div>
+            <?php if (user_permission('mainproduct.create')) { ?>
+                <div class="ml-md-auto py-2 py-md-0">
+                    <?php if (user_permission('mainproduct.create')) { ?>
+                        <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
+                            <i class="fa fa-plus"></i> Add Data
+                        </button>
+                    <?php } ?>
+                </div>
+            <?php } ?>
+        </div>
+    </div>
+</div>
+
+<div class="page-inner mt--5">
+    <?php if (session()->getFlashdata('success')): ?>
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>Success!</strong> <?= session()->getFlashdata('success') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('warning')): ?>
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>Warning!</strong> <?= session()->getFlashdata('warning') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>Error!</strong> <?= session()->getFlashdata('error') ?>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('errors')): ?>
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <strong>Validation Errors:</strong>
+            <ul class="mb-0">
+                <?php foreach (session()->getFlashdata('errors') as $error): ?>
+                    <li><?= esc($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <?php if (session()->getFlashdata('import_errors')): ?>
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <strong>Import Errors:</strong>
+            <ul class="mb-0" style="max-height: 300px; overflow-y: auto;">
+                <?php foreach (session()->getFlashdata('import_errors') as $error): ?>
+                    <li><?= esc($error) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    <?php endif; ?>
+
+    <div class="row mt--2">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="card-title">Main Detail Product List</h4>
+                    <form action="" class="row mt-2 ml-0">
+                        <div class="form-group col-sm-3">
+                            <select class="form-control selectpicker" data-live-search="true" id="category" name="unit_id">
+                                <option value="All">Filter Subcons</option>
+                                <?php foreach ($subcons as $value): ?>
+                                    <option <?= service('request')->getGet('subcon_id') == $value['id'] ? 'selected' : '' ?> value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
+                                <?php endforeach ?>
+                            </select>
+                        </div>
+                        <div class="col-sm-1 d-flex align-items-center">
+                            <button type="submit" class="btn btn-dark ml-3">Filter</button>
+                        </div>
+                        <div class="col-sm-1 d-flex align-items-center">
+                            <a href="<?= base_url('dashboard/main_product_detail/').current_url(true)->getSegment(3) ?>" class="btn btn-secondary ml-3">Reset</a>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table id="productsTable" class="display table table-striped table-hover">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Subcon</th>
+                                    <!-- §111: rincian per kondisi. Satu angka "Quantity"
+                                         tidak dapat membedakan barang siap pakai dari
+                                         barang karantina yang menunggu keputusan, dan
+                                         perbedaan itulah yang menentukan apakah stoknya
+                                         boleh dijanjikan ke produksi (§22). -->
+                                    <th class="text-right">Baik</th>
+                                    <th class="text-right">Karantina</th>
+                                    <th class="text-right">Rusak</th>
+                                    <th class="text-right">Perbaikan</th>
+                                    <th class="text-right">Total Fisik</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php $counter = 1; ?>
+                                <?php foreach ($main_product_details as $product): ?>
+                                <tr class="product-row" data-level="1">
+                                    <td class="text-center"><?= $counter++ ?></td>
+                                    <td class="product-name-cell">
+                                        <span class="product-code"><?= esc($product['subcon_name']) ?></span>
+                                    </td>
+                                    <?php
+                                        // "Baik" tetap dibaca dari kolom `quantity` yang
+                                        // sama seperti dulu: artinya tidak berubah, dan
+                                        // itulah yang membuat seluruh perhitungan lama
+                                        // — Available, BOM, perencanaan — tetap benar.
+                                        $baik      = (float) ($product['quantity'] ?? 0);
+                                        $karantina = (float) ($product['quantity_quarantine'] ?? 0);
+                                        $rusak     = (float) ($product['quantity_damaged'] ?? 0);
+                                        $perbaikan = (float) ($product['quantity_rework'] ?? 0);
+                                    ?>
+                                    <td class="text-right"><?= number_format($baik, 2, ',', '.') ?></td>
+                                    <td class="text-right">
+                                        <?php if ($karantina > 0): ?>
+                                            <span class="badge badge-warning"><?= number_format($karantina, 2, ',', '.') ?></span>
+                                        <?php else: ?>
+                                            <?= number_format(0, 2, ',', '.') ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-right">
+                                        <?php if ($rusak > 0): ?>
+                                            <span class="badge badge-danger"><?= number_format($rusak, 2, ',', '.') ?></span>
+                                        <?php else: ?>
+                                            <?= number_format(0, 2, ',', '.') ?>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-right"><?= number_format($perbaikan, 2, ',', '.') ?></td>
+                                    <td class="text-right">
+                                        <b><?= number_format($baik + $karantina + $rusak + $perbaikan, 2, ',', '.') ?></b>
+                                    </td>
+                                    <td>
+                                        <div class="form-button-action">
+                                            <?php if (user_permission('mainproduct.edit')) { ?>
+                                                <button type="button" class="btn btn-link btn-primary btn-lg" 
+                                                        onclick="editProduct(
+                                                            <?= $product['id'] ?>, 
+                                                            '<?= esc($product['main_product_id']) ?>', 
+                                                            '<?= esc($product['subcon_id']) ?>',
+                                                        )" 
+                                                        data-original-title="Edit Detail Product"
+                                                        title="Edit Detail Product">
+                                                    <i class="fa fa-edit"></i>
+                                                </button>
+                                            <?php } ?>
+
+                                            <?php if (user_permission('mainproduct.delete')) { ?>
+                                                <button type="button" class="btn btn-link btn-danger" 
+                                                        onclick="deleteProduct(<?= $product['id'] ?>, '<?= esc($product['subcon_name']) ?>')" 
+                                                        data-original-title="Remove"
+                                                        title="Delete Detail Product">
+                                                    <i class="fa fa-trash"></i>
+                                                </button>
+                                            <?php } ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php if (user_permission('mainproduct.create')) { ?>
+    <div class="modal fade" id="addProductModal" tabindex="-1" role="dialog" aria-labelledby="addProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addProductModalLabel">Add New Detail Product</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= base_url('main_product_detail') ?>" method="post">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="main_product_id" value="<?= current_url(true)->getSegment(3) ?>">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="subcon_id">Subcon</label>
+                            <select class="form-control selectpicker" data-live-search="true" id="subcon_id" name="subcon_id" required>
+                                <option value="">Select Subcon</option>
+                                <?php foreach ($subcons as $val): ?>
+                                    <option value="<?= $val['id'] ?>"><?= esc($val['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Add Detail Product</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('mainproduct.edit')) { ?>
+    <div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editProductModalLabel">Edit Detail Product</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form id="editProductForm" method="post">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="main_product_id" value="<?= current_url(true)->getSegment(3) ?>">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="subcon_id">Subcon</label>
+                            <select class="form-control selectpicker" data-live-search="true" id="edit_subcon_id" name="subcon_id" required>
+                                <option value="">Select Subcon</option>
+                                <?php foreach ($subcons as $val): ?>
+                                    <option value="<?= $val['id'] ?>"><?= esc($val['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Update Detail Product</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('mainproduct.delete')) { ?>
+    <div class="modal fade" id="deleteProductModal" tabindex="-1" role="dialog" aria-labelledby="deleteProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteProductModalLabel">Delete Detail Product</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete Detail Product <strong id="deleteProductName"></strong>?</p>
+                    <p class="text-danger">This action cannot be undone!</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <a href="#" id="confirmDeleteBtn" class="btn btn-danger">Delete</a>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?php if (user_permission('mainproduct.import')) { ?>
+    <div class="modal fade" id="importProductModal" tabindex="-1" role="dialog" aria-labelledby="importProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="importProductModalLabel">Import Detail Products</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <form action="<?= route('mainproduct.import') ?>" method="post" enctype="multipart/form-data" id="importForm">
+                    <?= csrf_field() ?>
+                    <div class="modal-body">
+                        <div class="alert alert-info">
+                            <strong>Instructions:</strong>
+                            <ol class="mb-0 pl-3">
+                                <li>Download the template file first</li>
+                                <li>Fill in the Detail Product data according to the format</li>
+                                <li>Code is optional (auto-generated if empty)</li>
+                                <li>Name must be unique per subcon</li>
+                                <li>Unit ID and Service ID must be selected from dropdown</li>
+                                <li>Status: Active or Inactive</li>
+                                <li>Quantity is optional (default: 0)</li>
+                                <li>Upload the completed file below</li>
+                            </ol>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="import_file">Excel File <span class="text-danger">*</span></label>
+                            <div class="custom-file">
+                                <input type="file" class="custom-file-input" id="import_file" name="import_file" accept=".xlsx,.xls" required>
+                                <label class="custom-file-label" for="import_file">Choose file...</label>
+                            </div>
+                            <small class="form-text text-muted">Supported formats: .xlsx, .xls</small>
+                        </div>
+
+                        <div class="form-group">
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="confirm_import" required>
+                                <label class="custom-control-label" for="confirm_import">
+                                    I have reviewed the data
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="btnImport" disabled>
+                            <i class="fa fa-upload"></i> Import
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php } ?>
+
+<?= $this->endSection() ?>
+
+<?= $this->section('styles') ?>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
+    <style>
+        .tree-prefix {
+            font-family: monospace;
+            white-space: pre;
+            font-size: 14px;
+            color: #6c757d !important;
+        }
+
+        .product-name-cell {
+            min-width: 250px;
+        }
+
+        .product-row[data-level="1"] {
+            background-color: rgba(0, 123, 255, 0.05);
+        }
+
+        .product-row[data-level="2"] {
+            background-color: rgba(0, 123, 255, 0.08);
+        }
+
+        .product-row[data-level="3"] {
+            background-color: rgba(0, 123, 255, 0.12);
+        }
+    </style>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        var table = $('#productsTable').DataTable({
+            order: [],
+            columnDefs: [
+                {
+                    targets: 0,
+                    orderable: false
+                }
+            ]
+        });
+
+        table.on('order.dt search.dt draw.dt', function() {
+            let i = 1;
+            table.column(0, {search:'applied', order:'applied', page:'current'})
+                .nodes()
+                .each(function(cell) {
+                    cell.innerHTML = i++;
+                });
+        }).draw();
+    });
+
+    function editProduct(id, main_product_id, subcon_id) {
+        $('#edit_subcon_id').val(subcon_id);
+        $('#edit_subcon_id').selectpicker('refresh');
+        $('#editProductForm').attr('action', '<?= base_url('main_product_detail/update') ?>/' + id);
+        $('#editProductModal').modal('show');
+    }
+
+    function deleteProduct(id, name) {
+        $('#deleteProductName').text(name);
+        $('#confirmDeleteBtn').attr('href', '<?= base_url('main_product_detail/delete') ?>/' + id);
+        $('#deleteProductModal').modal('show');
+    }
+
+    function addBom(url) {
+        window.location.href = url;
+    }
+
+    function checkAction() {
+        setInterval(() => {
+            const button = $('.form-button-action').find('button');
+            if (button.length <= 0) {
+                $('.form-button-action').html('~');
+            }
+        }, 1000);
+    }
+    checkAction();
+</script>
+<script>
+$('#import_file').on('change', function() {
+    var fileName = $(this).val().split('\\').pop();
+    $(this).next('.custom-file-label').html(fileName);
+    
+    var ext = fileName.split('.').pop().toLowerCase();
+    if ($.inArray(ext, ['xlsx', 'xls']) == -1) {
+        alert('Please upload Excel file (.xlsx or .xls)');
+        $(this).val('');
+        $(this).next('.custom-file-label').html('Choose file...');
+    }
+});
+
+$('#confirm_import').on('change', function() {
+    if ($(this).is(':checked') && $('#import_file').val() !== '') {
+        $('#btnImport').prop('disabled', false);
+    } else {
+        $('#btnImport').prop('disabled', true);
+    }
+});
+
+$('#import_file').on('change', function() {
+    if ($(this).val() !== '' && $('#confirm_import').is(':checked')) {
+        $('#btnImport').prop('disabled', false);
+    } else {
+        $('#btnImport').prop('disabled', true);
+    }
+});
+
+$('#importForm').on('submit', function() {
+    $('#btnImport').html('<i class="fa fa-spinner fa-spin"></i> Importing...').prop('disabled', true);
+});
+
+$('#importProductModal').on('hidden.bs.modal', function () {
+    $('#importForm')[0].reset();
+    $('#import_file').next('.custom-file-label').html('Choose file...');
+    $('#confirm_import').prop('checked', false);
+    $('#btnImport').prop('disabled', true).html('<i class="fa fa-upload"></i> Import');
+    $('.selectpicker').selectpicker('refresh');
+});
+
+$(document).on('input', '[name="quantity"]', function () {
+    let val = $(this).val();
+
+    val = val.replace(/,/g, '.');
+    val = val.replace(/[^0-9.]/g, '');
+
+    const parts = val.split('.');
+    if (parts.length > 2) {
+        val = parts[0] + '.' + parts.slice(1).join('');
+    }
+
+    $(this).val(val);
+});
+
+</script>
+<?= $this->endSection() ?>

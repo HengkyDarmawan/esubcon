@@ -1,0 +1,28 @@
+# Port 34 — AUDIT_AND_REFACTOR.md §5, §74, §109
+#
+# Dokumen bisnis TIDAK lagi disimpan di sini. Akarnya `writable/documents/`,
+# di luar webroot, dan satu-satunya jalan menuju berkasnya adalah rute `pdf/*`
+# yang memeriksa kepemilikan subcon lebih dulu (`PdfController`).
+#
+# Berkas ini adalah lapis kedua, bukan yang pertama: bila suatu saat ada kode
+# yang kembali menulis PDF ke direktori ini, ia tetap tidak dapat diunduh.
+# Sebuah berkas statis yang disajikan web server tidak pernah melewati
+# aplikasi, sehingga tidak ada tempat untuk memeriksa siapa yang meminta.
+#
+# Yang tetap boleh diunduh hanyalah template impor: ia tidak memuat data
+# perusahaan mana pun.
+
+<IfModule mod_authz_core.c>
+    # Apache 2.4
+    <FilesMatch "\.(pdf|xls|csv)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+<IfModule !mod_authz_core.c>
+    # Apache 2.2
+    <FilesMatch "\.(pdf|xls|csv)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>

@@ -1,0 +1,453 @@
+<?php
+
+namespace App\Controllers;
+use Dompdf\Dompdf;
+use App\Models\ReturModel;
+use App\Models\SubconModel;
+use App\Models\Transactions;
+use App\Models\MaterialOrderModel;
+use App\Models\DeliveryProductModel;
+use App\Models\MaterialOrderDetailModel;
+use App\Models\DeliveryMaterialModel;
+
+class PdfController extends BaseController
+{
+    protected $transactionModel;
+    protected $materialOrderModel;
+    protected $materialOrderDetailModel;
+    protected $subconModel;
+    protected $deliveryProductModel;
+    protected $deliveryMaterialModel;
+    protected $returModel;
+
+    public function __construct(){
+        $this->transactionModel = new Transactions();
+        $this->materialOrderModel = new MaterialOrderModel();
+        $this->materialOrderDetailModel = new MaterialOrderDetailModel();
+        $this->subconModel = new SubconModel();
+        $this->deliveryProductModel = new DeliveryProductModel();
+        $this->deliveryMaterialModel = new DeliveryMaterialModel();
+        $this->returModel = new ReturModel();
+    }
+    /**
+     * Tolak permintaan dokumen milik subcon lain (§5, §109).
+     *
+     * Rute PDF sudah dijaga filter `auth`, tetapi itu hanya memastikan pengguna
+     * sudah login. Tanpa pemeriksaan ini, pengguna subcon mana pun masih dapat
+     * mengunduh dokumen subcon lain hanya dengan menebak ID — termasuk harga
+     * dan kuantitasnya.
+     *
+     * Penelusuran kepemilikannya sendiri ada di `CompanyScopeService`. Dulu ia
+     * empat method privat di sini, dan itulah sebabnya controller lain — yang
+     * tidak punya salinannya — akhirnya tidak memeriksa apa pun. Salah satunya
+     * bahkan membaca `session('subcon_id')` langsung, pola yang justru dibuat
+     * untuk dihapus oleh service itu.
+     */
+    private function denyUnlessOwnsDocument(string $documentType, int|string|null $id): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        return $this->denyUnlessOwns($documentType, $id, 'dashboard.transactions');
+    }
+
+    /**
+     * Satu rute melayani dua jenis surat jalan, jadi jenisnya ditentukan dari
+     * dokumen mana yang benar-benar ada. Bila tidak satu pun ada, penjagaannya
+     * tetap dijalankan supaya jawabannya sama dengan dokumen milik orang lain.
+     */
+    private function denyUnlessOwnsDelivery(int|string|null $id): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        foreach (['delivery_product', 'delivery_material'] as $type) {
+            if ($this->scope()->subconsOfDocument($type, $id) !== []) {
+                return $this->denyUnlessOwnsDocument($type, $id);
+            }
+        }
+
+        return $this->denyUnlessOwnsDocument('delivery_product', $id);
+    }
+
+    public function getNumber($id, $column){
+        $result = [
+            'no'   => '-',
+            'po'   => '-',
+            'so'   => '-',
+            'pr'   => '-',
+            'bob'  => '-',
+            'sj'   => '-',
+            'sjlc' => '-',
+            'pos'  => '-',
+            'sji'  => '-',
+            'grs'  => '-',
+            'poi'  => '-',
+            'sjs'  => '-',
+            'gri'  => '-',
+        ];
+
+        $prefix = [
+            'no'   => 'NO',
+            'po'   => 'PO',
+            'so'   => 'SO',
+            'pr'   => 'PR',
+            'bob'  => 'BOB',
+            'sj'   => 'SJ',
+            'sjlc' => 'SJLC',
+            'pos'  => 'POS',
+            'sji'  => 'SJI',
+            'grs'  => 'GRS',
+            'poi'  => 'POI',
+            'sjs'  => 'SJS',
+            'gri'  => 'GRI',
+        ];
+
+        $data = $this->transactionModel
+            ->where('status_cancel', 0)
+            ->where('EXTRACT(YEAR FROM '.$column.')', date('Y'), false)
+            ->get()
+            ->getResultArray();
+
+        foreach ($data as $i => $value) {
+            if ($value['id'] == $id) {
+
+                $date = strtotime($value[$column]);
+
+                $ymd = date('Ymd', $date);
+                $urutan = str_pad($i + 1, 3, '0', STR_PAD_LEFT);
+
+                foreach ($prefix as $key => $code) {
+                    $result[$key] = $code . $ymd . $urutan;
+                }
+
+                break;
+            }
+        }
+
+        return $result;
+    }
+
+
+    public function getNumberDelivery($id, $column){
+        return $this->buildDeliveryNumbers($id, $column, $this->deliveryProductModel);
+    }
+
+    public function getNumberDeliveryMaterial($id, $column){
+        return $this->buildDeliveryNumbers($id, $column, $this->deliveryMaterialModel);
+    }
+
+    private function buildDeliveryNumbers($id, $column, $model): array
+    {
+        $result = [
+            'no' => '-', 'po' => '-', 'so' => '-', 'pr' => '-',
+            'bob' => '-', 'sj' => '-', 'sjlc' => '-',
+        ];
+
+        $data = $model->where('EXTRACT(YEAR FROM ' . $column . ')', date('Y'), false)
+            ->get()->getResultArray();
+
+        foreach ($data as $i => $value) {
+            if ($value['id'] == $id) {
+                $ts     = strtotime($value[$column]);
+                $thn    = date('Y', $ts);
+                $bln    = date('m', $ts);
+                $tgl    = date('d', $ts);
+                $urutan = str_pad($i + 1, 3, '0', STR_PAD_LEFT);
+                $suffix = $thn . $bln . $tgl . $urutan;
+
+                $result = [
+                    'no'   => 'NO'   . $suffix,
+                    'po'   => 'PO'   . $suffix,
+                    'so'   => 'SO'   . $suffix,
+                    'pr'   => 'PR'   . $suffix,
+                    'bob'  => 'BOB'  . $suffix,
+                    'sj'   => 'SJ'   . $suffix,
+                    'sjlc' => 'SJLC' . $suffix,
+                ];
+                break;
+            }
+        }
+
+        return $result;
+    }
+
+    public function getNumberRetur($id, $column){
+        $no = "-";
+        $data_no = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_no as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $no = "NO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $po = "-";
+        $data_po = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_po as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $po = "PO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $so = "-";
+        $data_so = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_so as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $so = "SO".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $pr = "-";
+        $data_pr = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_pr as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $pr = "PR".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $bob = "-";
+        $data_bob = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_bob as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $bob = "BOB".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sj = "-";
+        $data_sj = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sj as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sj = "SJ".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        $sjlc = "-";
+        $data_sjlc = $this->returModel->where('EXTRACT(YEAR FROM '.$column.')',date('Y'), false)->get()->getResultArray();
+        foreach ($data_sjlc as $i => $value) {
+            if ($value['id'] == $id) {
+                $thn = date("Y",strtotime($value[$column]));
+                $bln = date("m",strtotime($value[$column]));
+                $tgl = date("d",strtotime($value[$column]));
+                $urutan = $code_padded = str_pad($i+1, 3, '0', STR_PAD_LEFT);
+                $sjlc = "SJLC".$thn.$bln.$tgl.$urutan;
+                break;
+            }
+        }
+
+        return [
+            'no' => $no,
+            'po' => $po,
+            'so' => $so,
+            'pr' => $pr,
+            'bob' => $bob,
+            'sj' => $sj,
+            'sjlc' => $sjlc,
+        ];
+    }
+
+    public function poFg($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
+            return $denied;
+        }
+
+        $service = \App\Support\ServiceFactory::poFgPdfService();
+        $path    = $service->saveToFile((int) $id);
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
+    }
+
+    public function poMaterial($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
+            return $denied;
+        }
+
+        $service = \App\Support\ServiceFactory::poMaterialPdfService();
+        $path    = $service->saveToFile((int) $id);
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
+    }
+
+    public function download_sj_mo($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
+            return $denied;
+        }
+
+        $service = \App\Support\ServiceFactory::sjMoPdfService();
+        $path    = $service->saveToFile((int) $id);
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
+    }
+
+    public function poGr($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction', $id)) {
+            return $denied;
+        }
+
+        $transaction = $this->transactionModel->getWithDetails($id);
+        $materialOrders = $this->materialOrderModel->getOrdersByPO($id);
+        $transaction_no = $this->getNumber($id,'created_at');
+        $irc = $this->subconModel->getMainForTransaction($transaction['main_subcon_id'] ?? null);
+
+        $data = [
+            'no_surat' => $transaction['code'],
+            'tanggal' => $transaction['date'],
+            'penerima_name' => $transaction['vendor'],
+            'items' => $materialOrders,
+            'total_qty' => 15,
+            'transaction' => $transaction,
+            'transaction_no' => $transaction_no,
+            'irc' => $irc,
+        ];
+
+        $html = view('pdf/po_gr', $data);
+
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($html);
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream('po_material_'.$data['no_surat'].'.pdf', ['Attachment' => false]);
+    }
+
+    public function deliverySj($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDelivery($id)) {
+            return $denied;
+        }
+
+        $isProduct = $this->deliveryProductModel->getWithDetails($id) !== null;
+        if ($isProduct) {
+            $path = \App\Support\ServiceFactory::deliveryProductSjPdfService()->saveToFile((int) $id);
+        } else {
+            $path = \App\Support\ServiceFactory::deliveryMaterialSjPdfService()->saveToFile((int) $id);
+        }
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
+    }
+
+    public function deliveryPoGr($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDelivery($id)) {
+            return $denied;
+        }
+
+        $isProduct = $this->deliveryProductModel->getWithDetails($id) !== null;
+        if ($isProduct) {
+            $path = \App\Support\ServiceFactory::deliveryProductPoGrPdfService()->saveToFile((int) $id);
+        } else {
+            $path = \App\Support\ServiceFactory::deliveryMaterialPoGrPdfService()->saveToFile((int) $id);
+        }
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
+    }
+    
+    /**
+     * Surat jalan retur (§37, §67).
+     *
+     * `$type` dipertahankan hanya agar tautan lama tidak putus; arah retur kini
+     * tersimpan pada dokumennya sendiri, jadi nilainya tidak lagi dipakai.
+     * Sebelum ini ia menentukan pengirim dan penerima — dan itulah sebabnya
+     * retur material dan retur barang jadi membaca kolom subcon yang berbeda.
+     */
+    public function returSj($type, $id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('retur', $id)) {
+            return $denied;
+        }
+
+        return $this->streamPdf(
+            \App\Support\ServiceFactory::returSjPdfService()->saveToFile((int) $id),
+        );
+    }
+
+    /**
+     * Bukti terima barang retur / GR-PO (§37, §67).
+     */
+    public function returPoGr($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('retur', $id)) {
+            return $denied;
+        }
+
+        return $this->streamPdf(
+            \App\Support\ServiceFactory::returGrPdfService()->saveToFile((int) $id),
+        );
+    }
+
+    /**
+     * PO jasa (§5, §109).
+     *
+     * Berbeda dari dokumen lain di controller ini, PDF-nya diterbitkan saat
+     * transaksi disimpan — dari data impor yang saat itu masih di session —
+     * bukan dirender ulang di sini. Karena itu bila berkasnya tidak ada, ia
+     * memang tidak dapat dibuat lagi dari titik ini, dan yang dikatakan adalah
+     * keadaan sebenarnya alih-alih menerbitkan dokumen yang isinya ditebak.
+     */
+    public function poService($id)
+    {
+        if ($denied = $this->denyUnlessOwnsDocument('transaction_service', $id)) {
+            return $denied;
+        }
+
+        $path = config('DocumentStorage')->pathFor('files/po_service/', 'po_service_' . (int) $id . '.pdf');
+
+        if (! is_file($path)) {
+            return redirect()->route('dashboard.transaction_service')
+                ->with('error', 'PDF PO Service belum pernah diterbitkan untuk transaksi ini.');
+        }
+
+        return $this->streamPdf($path);
+    }
+
+    /**
+     * Kirimkan PDF yang SUDAH tersimpan, bukan yang dirender ulang.
+     *
+     * Berkas yang di-stream tanpa disimpan tidak dapat disidik-jari, sehingga
+     * dokumen yang dicetak hari ini tidak dapat dibuktikan sama dengan yang
+     * dicetak kemarin untuk dokumen yang sama (§67).
+     */
+    private function streamPdf(string $path): \CodeIgniter\HTTP\ResponseInterface
+    {
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($path) . '"')
+            ->setBody((string) file_get_contents($path));
+    }
+}

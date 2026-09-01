@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Database\Seeds;
+
+use CodeIgniter\Database\Seeder;
+
+class ProductTransactionsSeeder extends Seeder
+{
+    public function run()
+    {
+        $data = [
+            [
+                'id' => '1',
+                'transaction_id' => '1',
+                'product_id' => '3',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 10:54:42',
+                'updated_at' => '2026-06-18 10:54:42',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '2',
+                'transaction_id' => '1',
+                'product_id' => '4',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 10:54:42',
+                'updated_at' => '2026-06-18 10:54:42',
+                'price' => '10000.00',
+            ],
+            [
+                'id' => '3',
+                'transaction_id' => '2',
+                'product_id' => '3',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 11:42:01',
+                'updated_at' => '2026-06-18 11:42:01',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '4',
+                'transaction_id' => '2',
+                'product_id' => '4',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 11:42:01',
+                'updated_at' => '2026-06-18 11:42:01',
+                'price' => '10000.00',
+            ],
+            [
+                'id' => '5',
+                'transaction_id' => '3',
+                'product_id' => '3',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 12:23:07',
+                'updated_at' => '2026-06-18 12:23:07',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '6',
+                'transaction_id' => '3',
+                'product_id' => '4',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 12:23:07',
+                'updated_at' => '2026-06-18 12:23:07',
+                'price' => '10000.00',
+            ],
+            [
+                'id' => '7',
+                'transaction_id' => '4',
+                'product_id' => '3',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 12:35:55',
+                'updated_at' => '2026-06-18 12:35:55',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '8',
+                'transaction_id' => '4',
+                'product_id' => '4',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 12:35:55',
+                'updated_at' => '2026-06-18 12:35:55',
+                'price' => '10000.00',
+            ],
+            [
+                'id' => '9',
+                'transaction_id' => '5',
+                'product_id' => '3',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 12:59:41',
+                'updated_at' => '2026-06-18 12:59:41',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '10',
+                'transaction_id' => '5',
+                'product_id' => '4',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 12:59:41',
+                'updated_at' => '2026-06-18 12:59:41',
+                'price' => '10000.00',
+            ],
+            [
+                'id' => '11',
+                'transaction_id' => '6',
+                'product_id' => '3',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 14:01:29',
+                'updated_at' => '2026-06-18 14:01:29',
+                'price' => '16000.00',
+            ],
+            [
+                'id' => '12',
+                'transaction_id' => '6',
+                'product_id' => '4',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 14:01:29',
+                'updated_at' => '2026-06-18 14:01:29',
+                'price' => '10000.00',
+            ],
+            [
+                'id' => '13',
+                'transaction_id' => '1',
+                'product_id' => '1',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 20:28:03',
+                'updated_at' => '2026-06-18 20:28:03',
+                'price' => '12000.00',
+            ],
+            [
+                'id' => '14',
+                'transaction_id' => '1',
+                'product_id' => '2',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 20:28:03',
+                'updated_at' => '2026-06-18 20:28:03',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '15',
+                'transaction_id' => '2',
+                'product_id' => '7',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 20:44:58',
+                'updated_at' => '2026-06-18 20:44:58',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '16',
+                'transaction_id' => '3',
+                'product_id' => '1',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 21:19:43',
+                'updated_at' => '2026-06-18 21:19:43',
+                'price' => '12000.00',
+            ],
+            [
+                'id' => '17',
+                'transaction_id' => '3',
+                'product_id' => '2',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 21:19:43',
+                'updated_at' => '2026-06-18 21:19:43',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '18',
+                'transaction_id' => '4',
+                'product_id' => '1',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 23:14:05',
+                'updated_at' => '2026-06-18 23:14:05',
+                'price' => '12000.00',
+            ],
+            [
+                'id' => '19',
+                'transaction_id' => '4',
+                'product_id' => '2',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-18 23:14:05',
+                'updated_at' => '2026-06-18 23:14:05',
+                'price' => '15000.00',
+            ],
+            [
+                'id' => '20',
+                'transaction_id' => '5',
+                'product_id' => '1',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-19 17:41:56',
+                'updated_at' => '2026-06-19 17:41:56',
+                'price' => '12000.00',
+            ],
+            [
+                'id' => '21',
+                'transaction_id' => '5',
+                'product_id' => '2',
+                'quantity' => '0.00',
+                'created_at' => '2026-06-19 17:41:56',
+                'updated_at' => '2026-06-19 17:41:56',
+                'price' => '15000.00',
+            ],
+        ];
+
+        $this->db->table('product_transactions')->insertBatch($data);
+
+        // Reset sequence so subsequent inserts continue past seeded ids
+        $this->db->query("SELECT setval(pg_get_serial_sequence('public.product_transactions','id'), COALESCE((SELECT MAX(id) FROM public.product_transactions), 1))");
+    }
+}
