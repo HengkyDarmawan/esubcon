@@ -703,23 +703,35 @@ $routes->group('transaction_service', ['filter' => 'auth'], function ($routes) {
 });
 
 // Material Orders Routes
+//
+// §4/§141: grup ini sebelumnya hanya berfilter `auth`, sehingga lapis pertama
+// otorisasi — "apa pekerjaan orang ini?" — tidak dipasang sama sekali pada
+// kedua belas rutenya. Siapa pun yang berhasil login dapat memanggil
+// `update`, `delete`, maupun `save-receipt`. Pembagiannya mengikuti grup
+// `delivery-material` di atas: baca `view`, tulis `material`, hapus `delete`.
+//
+// Catatan: `PermissionFilter` hanya membaca argumen pertama, jadi ia tidak
+// dapat menyatakan kondisi ATAU. Tombol Edit di `transaction_material/material.php`
+// justru ber-ATAU (`approve` ATAU `create` ATAU `material`); dengan hibah yang
+// berlaku sekarang keduanya dipegang `penjahit` dan `principal`, jadi tidak ada
+// peran yang terkunci.
 $routes->group('dashboard/material-orders', ['namespace' => 'App\Controllers', 'filter' => 'auth'], function($routes) {
-    $routes->get('/', 'MaterialOrder::index', ['as' => 'dashboard.material_orders']);
-    $routes->get('view/(:num)', 'MaterialOrder::view/$1', ['as' => 'dashboard.material_orders.view']);
-    $routes->get('edit/(:num)', 'MaterialOrder::edit/$1', ['as' => 'dashboard.material_orders.edit']);
-    $routes->post('update/(:num)', 'MaterialOrder::update/$1', ['as' => 'dashboard.material_orders.update']);
-    $routes->post('update_receive/(:num)', 'MaterialOrder::update_receive/$1', ['as' => 'dashboard.material_orders.update_receive']);
-    $routes->post('update-status/(:num)', 'MaterialOrder::updateStatus/$1', ['as' => 'dashboard.material_orders.updateStatus']);
-    $routes->post('delete/(:num)', 'MaterialOrder::delete/$1', ['as' => 'dashboard.material_orders.delete']);
-    
+    $routes->get('/', 'MaterialOrder::index', ['as' => 'dashboard.material_orders', 'filter' => 'permission:transaction_material.view']);
+    $routes->get('view/(:num)', 'MaterialOrder::view/$1', ['as' => 'dashboard.material_orders.view', 'filter' => 'permission:transaction_material.view']);
+    $routes->get('edit/(:num)', 'MaterialOrder::edit/$1', ['as' => 'dashboard.material_orders.edit', 'filter' => 'permission:transaction_material.view']);
+    $routes->post('update/(:num)', 'MaterialOrder::update/$1', ['as' => 'dashboard.material_orders.update', 'filter' => 'permission:transaction_material.material']);
+    $routes->post('update_receive/(:num)', 'MaterialOrder::update_receive/$1', ['as' => 'dashboard.material_orders.update_receive', 'filter' => 'permission:transaction_material.material']);
+    $routes->post('update-status/(:num)', 'MaterialOrder::updateStatus/$1', ['as' => 'dashboard.material_orders.updateStatus', 'filter' => 'permission:transaction_material.material']);
+    $routes->post('delete/(:num)', 'MaterialOrder::delete/$1', ['as' => 'dashboard.material_orders.delete', 'filter' => 'permission:transaction_material.delete']);
+
     // Receipt routes
-    $routes->get('create-receipt/(:num)', 'MaterialOrder::createReceipt/$1', ['as' => 'dashboard.material_orders.createReceipt']);
-    $routes->post('save-receipt/(:num)', 'MaterialOrder::saveReceipt/$1', ['as' => 'dashboard.material_orders.saveReceipt']);
-    $routes->get('view-receipt/(:num)', 'MaterialOrder::viewReceipt/$1', ['as' => 'dashboard.material_orders.viewReceipt']);
-    
+    $routes->get('create-receipt/(:num)', 'MaterialOrder::createReceipt/$1', ['as' => 'dashboard.material_orders.createReceipt', 'filter' => 'permission:transaction_material.material']);
+    $routes->post('save-receipt/(:num)', 'MaterialOrder::saveReceipt/$1', ['as' => 'dashboard.material_orders.saveReceipt', 'filter' => 'permission:transaction_material.material']);
+    $routes->get('view-receipt/(:num)', 'MaterialOrder::viewReceipt/$1', ['as' => 'dashboard.material_orders.viewReceipt', 'filter' => 'permission:transaction_material.view']);
+
     // Reports
-    $routes->get('reports', 'MaterialOrder::reports', ['as' => 'dashboard.material_orders.reports']);
-    $routes->get('get-unit-conversions', 'MaterialOrder::getUnitConversions', ['as' => 'dashboard.material_orders.get_unit_conversions']);
+    $routes->get('reports', 'MaterialOrder::reports', ['as' => 'dashboard.material_orders.reports', 'filter' => 'permission:transaction_material.view']);
+    $routes->get('get-unit-conversions', 'MaterialOrder::getUnitConversions', ['as' => 'dashboard.material_orders.get_unit_conversions', 'filter' => 'permission:transaction_material.view']);
 });
 
 // Checkups

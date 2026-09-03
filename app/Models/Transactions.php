@@ -98,6 +98,23 @@ class Transactions extends Model
 
         foreach ($data['details'] as $no => $value) {
             $today = date("Y-m-d");
+
+            // Dua tambahan pada select di bawah, keduanya untuk menyatakan
+            // SATUAN dari harga (§11):
+            //
+            //   `pricing_unit_name`  satuan harga master. Hanya sumber inilah
+            //                        yang satuannya tercatat — harga snapshot
+            //                        di `product_transactions` tidak menyimpan
+            //                        satuan di mana pun.
+            //   `price_snapshot`     supaya pemanggil tahu SUMBER MANA yang
+            //                        menang di COALESCE `grand_total_price_per_pcs`.
+            //                        Tanpa itu satuan master bisa terbawa ke
+            //                        harga yang datang dari snapshot, dan
+            //                        tebakan berubah menjadi klaim.
+            //
+            // Penjelasan ini TIDAK boleh masuk ke dalam string select: query
+            // builder memecahnya per koma, sehingga komentar SQL di sana
+            // diperlakukan sebagai nama kolom dan query-nya gagal.
             $product = $this->db->table('main_product_details')->select("
                 main_product_details.*, 
                 main_product_details.id as main_product_details_id,
@@ -108,12 +125,15 @@ class Transactions extends Model
                 COALESCE(product_transactions.price, main_pricelist_details.total_price, 0) as grand_total_price_per_pcs,
                 COALESCE(product_transactions.quantity, main_product_details.quantity, 0) as quantity,
                 main_pricelists.number as pricelists_code,
-                main_pricelist_details.total_price
+                main_pricelist_details.total_price,
+                pricing_unit.name as pricing_unit_name,
+                product_transactions.price as price_snapshot
             ")
             ->join('main_products', 'main_products.id = main_product_details.main_product_id', 'left')
             ->join('units', 'units.id = main_products.unit_id', 'left')
             ->join('main_pricelist_details', 'main_pricelist_details.id = '.(int) ($value['fix_main_pricelist_detail_id'] ?? 0), 'left')
             ->join('main_pricelists', 'main_pricelists.id = main_pricelist_details.main_pricelist_id', 'left')
+            ->join('units pricing_unit', 'pricing_unit.id = main_pricelist_details.pricing_unit_id', 'left')
             ->join('product_transactions', 'main_product_details.id = product_transactions.product_id AND product_transactions.transaction_id = '.$id, 'left')
             ->where('main_product_details.id', $value['product_id'])
             ->get()->getFirstRow('array');

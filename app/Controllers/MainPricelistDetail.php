@@ -24,6 +24,42 @@ class MainPricelistDetail extends BaseController
         $this->unitModel = new UnitModel();
     }
     
+    /**
+     * Satuan harga dari form, atau null bila tidak dipilih.
+     *
+     * Idiom `> 0 ? : null` dipakai sama seperti
+     * `Pricelist::withServerComputedPrices()` (app/Controllers/Pricelist.php:240):
+     * string kosong dari `<select>` tidak boleh menjadi `0`, karena `0` bukan id
+     * satuan yang sah dan akan ditolak FK `mpd_pricing_unit_id_foreign`.
+     */
+    private function pricingUnitId(): ?int
+    {
+        $id = (int) $this->request->getPost('pricing_unit_id');
+
+        return $id > 0 ? $id : null;
+    }
+
+    /**
+     * Nama satuan -> id, untuk import Excel.
+     *
+     * Orang mengetik `kg` di spreadsheet, bukan angka 3. Pencocokan tidak
+     * memandang besar-kecil huruf maupun spasi di tepi; nama yang tidak dikenal
+     * mengembalikan null supaya pemanggil dapat MENGGAGALKAN barisnya — bukan
+     * menyimpannya tanpa satuan diam-diam.
+     *
+     * @return array<string, int> nama satuan huruf kecil => id
+     */
+    private function unitIdsByName(): array
+    {
+        $map = [];
+
+        foreach ($this->unitModel->findAll() as $unit) {
+            $map[mb_strtolower(trim((string) $unit['name']))] = (int) $unit['id'];
+        }
+
+        return $map;
+    }
+
     public function create()
     {
         $validationRules = [
@@ -31,12 +67,16 @@ class MainPricelistDetail extends BaseController
             'main_product_id' => 'required',
             'total_price' => 'required',
             'status' => 'required',
+            // §11: satuan harga WAJIB untuk baris baru. Harga tanpa satuan
+            // tidak dapat dikonversi, sehingga subtotalnya hanya bisa ditebak
+            // — dan §149 melarang menebak angka yang dipakai settlement.
+            'pricing_unit_id' => 'required|is_natural_no_zero',
         ];
-        
+
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
-        
+
         $data = [
             'main_pricelist_id'         => $this->request->getPost('main_pricelist_id'),
             'main_product_id'         => $this->request->getPost('main_product_id'),
@@ -50,6 +90,7 @@ class MainPricelistDetail extends BaseController
             'harga_oh_cost'         => 0,
             'grand_total_price'         => 0,
             'total_price'         => $this->request->getPost('total_price'),
+            'pricing_unit_id' => $this->pricingUnitId(),
             'status'         => $this->request->getPost('status'),
             'created_by'      => session()->get('user_id'),
         ];
@@ -86,8 +127,12 @@ class MainPricelistDetail extends BaseController
             'main_product_id' => 'required',
             'total_price' => 'required',
             'status' => 'required',
+            // Sengaja `permit_empty`, bukan `required`: baris lama belum
+            // bersatuan, dan §146 menuntut baris yang sudah ada tetap dapat
+            // disunting. Satuannya diisi ketika operator memang tahu jawabannya.
+            'pricing_unit_id' => 'permit_empty|is_natural_no_zero',
         ];
-        
+
         if (!$this->validate($validationRules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
@@ -105,6 +150,7 @@ class MainPricelistDetail extends BaseController
             'harga_oh_cost'         => 0,
             'grand_total_price'         => 0,
             'total_price'         => $this->request->getPost('total_price'),
+            'pricing_unit_id' => $this->pricingUnitId(),
             'status'         => $this->request->getPost('status'),
             'updated_by'      => session()->get('user_id'),
         ];
@@ -162,6 +208,7 @@ class MainPricelistDetail extends BaseController
             $successCount = 0;
             $errorCount = 0;
             $errors = [];
+            $unitIds = $this->unitIdsByName();
 
             foreach ($rows as $index => $row) {
                 $rowNumber = $index + 2;
@@ -173,6 +220,7 @@ class MainPricelistDetail extends BaseController
                 $main_pricelist_id = (int) filter_var(trim($row[0]), FILTER_SANITIZE_NUMBER_INT);
                 $main_product_id = (int) filter_var(trim($row[1]), FILTER_SANITIZE_NUMBER_INT);
                 $total_price = $row[2];
+                $unit_name = isset($row[3]) ? trim((string) $row[3]) : '';
                 // $status = $row[3];
                 // $compound_price = $row[4];
                 // $berat_bahan = $row[5];
@@ -206,10 +254,29 @@ class MainPricelistDetail extends BaseController
                     continue;
                 }
 
+                // §11: satuan harga wajib, dan nama yang tidak dikenal
+                // MENGGAGALKAN barisnya. Menyimpannya sebagai null akan
+                // menghasilkan baris berharga tanpa satuan — persis keadaan yang
+                // sedang diperbaiki.
+                if ($unit_name === '') {
+                    $errors[] = "Row {$rowNumber}: satuan harga is required";
+                    $errorCount++;
+                    continue;
+                }
+
+                $pricingUnitId = $unitIds[mb_strtolower($unit_name)] ?? null;
+
+                if ($pricingUnitId === null) {
+                    $errors[] = "Row {$rowNumber}: satuan harga '{$unit_name}' tidak dikenal";
+                    $errorCount++;
+                    continue;
+                }
+
                 $data = [
                     'main_pricelist_id' => $main_pricelist_id,
                     'main_product_id' => $main_product_id,
                     'total_price' => $total_price,
+                    'pricing_unit_id' => $pricingUnitId,
                     'status' => 1,
                     'compound_price' => 0,
                     'berat_bahan' => 0,
@@ -273,6 +340,9 @@ class MainPricelistDetail extends BaseController
             'Main pricelist',
             'Main product',
             'Total price',
+            // §11: harga tidak berarti apa-apa tanpa satuannya. Diisi dengan
+            // NAMA satuan (mis. `kg`), sesuai apa yang diketik orang di Excel.
+            'Satuan harga',
             // 'Status',
             // 'Compound price',
             // 'Berat bahan',
@@ -291,7 +361,7 @@ class MainPricelistDetail extends BaseController
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '4472C4']],
             'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER]
         ];
-        $sheet->getStyle('A1:C1')->applyFromArray($headerStyle);
+        $sheet->getStyle('A1:D1')->applyFromArray($headerStyle);
 
         $mainPricelists = $this->mainPricelistModel->findAll();
         $mainPricelistList = array_map(function($mainPricelist) {
@@ -302,6 +372,12 @@ class MainPricelistDetail extends BaseController
         $mainProductList = array_map(function($mainProduct) {
             return $mainProduct['id'] . ' - ' . $mainProduct['code'];
         }, $mainProducts);
+
+        // Nama apa adanya, tanpa awalan id: itulah yang dicocokkan
+        // `unitIdsByName()` saat berkasnya diimpor kembali.
+        $unitList = array_map(static function (array $unit): string {
+            return (string) $unit['name'];
+        }, $this->unitModel->orderBy('name', 'ASC')->findAll());
 
         $hiddenSheet = $spreadsheet->createSheet();
         $hiddenSheet->setTitle('Data');
@@ -315,6 +391,12 @@ class MainPricelistDetail extends BaseController
         $row = 1;
         foreach ($mainProductList as $mainProduct) {
             $hiddenSheet->setCellValue('B' . $row, $mainProduct);
+            $row++;
+        }
+
+        $row = 1;
+        foreach ($unitList as $unitName) {
+            $hiddenSheet->setCellValue('C' . $row, $unitName);
             $row++;
         }
 
@@ -352,16 +434,37 @@ class MainPricelistDetail extends BaseController
             $sheet->getCell('B' . $i)->setDataValidation(clone $mainProductValidation);
         }
 
+        // Satuan harga dipilih dari daftar, bukan diketik bebas — mengetik
+        // sendiri adalah cara tercepat menghasilkan baris yang ditolak import.
+        if ($unitList !== []) {
+            $unitValidation = $sheet->getCell('D2')->getDataValidation();
+            $unitValidation->setType(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::TYPE_LIST);
+            $unitValidation->setErrorStyle(\PhpOffice\PhpSpreadsheet\Cell\DataValidation::STYLE_INFORMATION);
+            $unitValidation->setAllowBlank(false);
+            $unitValidation->setShowInputMessage(true);
+            $unitValidation->setShowErrorMessage(true);
+            $unitValidation->setShowDropDown(true);
+            $unitValidation->setErrorTitle('Invalid satuan harga');
+            $unitValidation->setError('Please select a satuan from the list');
+            $unitValidation->setPromptTitle('Select satuan harga');
+            $unitValidation->setPrompt('Harga ini untuk satuan apa? Pilih dari daftar.');
+            $unitValidation->setFormula1('Data!$C$1:$C$' . count($unitList));
+            for ($i = 2; $i <= 1000; $i++) {
+                $sheet->getCell('D' . $i)->setDataValidation(clone $unitValidation);
+            }
+        }
+
+        $exampleUnit = $unitList[0] ?? '';
         $exampleData = [
-            [$mainPricelistList[0], $mainProductList[0], '11'],
-            [$mainPricelistList[0], $mainProductList[0], '22'],
+            [$mainPricelistList[0], $mainProductList[0], '11', $exampleUnit],
+            [$mainPricelistList[0], $mainProductList[0], '22', $exampleUnit],
         ];
         $sheet->fromArray($exampleData, null, 'A2');
 
         $sheet->getColumnDimension('A')->setWidth(30);
         $sheet->getColumnDimension('B')->setWidth(30);
         $sheet->getColumnDimension('C')->setWidth(20);
-        // $sheet->getColumnDimension('D')->setWidth(20);
+        $sheet->getColumnDimension('D')->setWidth(20);
         // $sheet->getColumnDimension('E')->setWidth(20);
         // $sheet->getColumnDimension('F')->setWidth(20);
         // $sheet->getColumnDimension('G')->setWidth(20);

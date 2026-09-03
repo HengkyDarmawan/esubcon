@@ -114,6 +114,7 @@
                                     <th>#</th>
                                     <td>FG/Material</td>
                                     <td>Total Price</td>
+                                    <td>Satuan Harga</td>
                                     <th>Status</th>
                                     <th>Action</th>
                                 </tr>
@@ -128,6 +129,15 @@
                                     </td>
                                     <td>
                                         <span class="badge badge-primary rounded-pill"><?= number_format($product['total_price'], 0, ',', '.') ?></span>
+                                    </td>
+                                    <td>
+                                        <?php if (($product['pricing_unit_name'] ?? null) !== null): ?>
+                                            <span class="badge badge-info">per <?= esc($product['pricing_unit_name']) ?></span>
+                                        <?php else: ?>
+                                            <?php /* Bukan tanda hubung: harga tanpa satuan adalah data yang belum
+                                                      lengkap, dan menyamarkannya membuat orang menyangka sudah beres. */ ?>
+                                            <span class="badge badge-warning" title="Harga ini belum menyatakan satuannya. Isi lewat tombol Edit.">belum diisi</span>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <?php if ($product['status'] == 1): ?>
@@ -155,7 +165,8 @@
                                                             '<?= $product['grand_total_price'] ?>',
                                                             '<?= $product['total_price'] ?>',
                                                             '<?= $product['status'] ?>',
-                                                        )" 
+                                                            '<?= $product['pricing_unit_id'] ?>',
+                                                        )"
                                                         data-original-title="Edit Detail Pricelist"
                                                         title="Edit Detail Pricelist">
                                                     <i class="fa fa-edit"></i>
@@ -202,7 +213,10 @@
                             <select class="form-control selectpicker" data-live-search="true" id="main_product_id" name="main_product_id" required>
                                 <option value="">Select Material</option>
                                 <?php foreach ($main_products as $unit): ?>
-                                    <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
+                                    <?php /* `data-unit-id`: satuan stok produk, dipakai untuk MENGUSULKAN
+                                             satuan harga saat produk dipilih. Usulan, bukan keputusan —
+                                             operator tetap bisa menggantinya sebelum menyimpan. */ ?>
+                                    <option value="<?= $unit['id'] ?>" data-unit-id="<?= $unit['unit_id'] ?? '' ?>"><?= esc($unit['code']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -245,6 +259,16 @@
                         <div class="form-group">
                             <label for="total_price">Total price</label>
                             <input type="text" class="form-control" id="total_price" name="total_price" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="pricing_unit_id">Satuan Harga <span class="text-danger">*</span></label>
+                            <select class="form-control" id="pricing_unit_id" name="pricing_unit_id" required>
+                                <option value="">-- Pilih Satuan --</option>
+                                <?php foreach ($units as $u): ?>
+                                    <option value="<?= $u['id'] ?>"><?= esc($u['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <small class="text-muted">Harga di atas berlaku untuk 1 satuan ini.</small>
                         </div>
                         <div class="form-group">
                             <label for="status">Status</label>
@@ -326,6 +350,18 @@
                         <div class="form-group">
                             <label for="total_price">Total price</label>
                             <input type="text" class="form-control" id="edit_total_price" name="total_price" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_pricing_unit_id">Satuan Harga</label>
+                            <?php /* Tanpa `required`: baris lama belum bersatuan dan harus tetap
+                                     dapat disunting (§146). Wajibnya hanya untuk baris baru. */ ?>
+                            <select class="form-control" id="edit_pricing_unit_id" name="pricing_unit_id">
+                                <option value="">-- Belum diisi --</option>
+                                <?php foreach ($units as $u): ?>
+                                    <option value="<?= $u['id'] ?>"><?= esc($u['name']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <small class="text-muted">Harga di atas berlaku untuk 1 satuan ini.</small>
                         </div>
                         <div class="form-group">
                             <label for="status">Status</label>
@@ -460,7 +496,7 @@
         }).draw();
     });
 
-    function editProduct(id, main_pricelist_id, main_product_id, compound_price, berat_bahan, harga_material, harga_proses, harga_check, harga_pack, harga_reject, harga_oh_cost, grand_total_price, total_price, status) {
+    function editProduct(id, main_pricelist_id, main_product_id, compound_price, berat_bahan, harga_material, harga_proses, harga_check, harga_pack, harga_reject, harga_oh_cost, grand_total_price, total_price, status, pricing_unit_id) {
         $('#edit_main_pricelist_id').val(main_pricelist_id);
         $('#edit_main_product_id').val(main_product_id);
         $('#edit_main_product_id').selectpicker('refresh');
@@ -474,11 +510,24 @@
         $('#edit_harga_oh_cost').val(harga_oh_cost);
         $('#edit_grand_total_price').val(grand_total_price);
         $('#edit_total_price').val(total_price);
+        // Kosong bila baris ini belum bersatuan — biarkan kosong, jangan
+        // diisi tebakan. Operator yang memilih, dan pilihannya yang tercatat.
+        $('#edit_pricing_unit_id').val(pricing_unit_id || '');
         $('#edit_status').val(status);
         $('#edit_status').selectpicker('refresh');
         $('#editProductForm').attr('action', '<?= base_url('main_pricelist_detail/update') ?>/' + id);
         $('#editProductModal').modal('show');
     }
+
+    // Saat produk dipilih, usulkan satuan harga = satuan stok produk itu.
+    // Hanya mengisi kolom yang MASIH KOSONG, supaya pilihan yang sudah dibuat
+    // operator tidak ditimpa diam-diam.
+    $(document).on('change', '#main_product_id', function () {
+        var unitId = $(this).find(':selected').data('unit-id');
+        if (unitId && !$('#pricing_unit_id').val()) {
+            $('#pricing_unit_id').val(String(unitId));
+        }
+    });
 
     function deleteProduct(id, name) {
         $('#deleteProductName').text(name);

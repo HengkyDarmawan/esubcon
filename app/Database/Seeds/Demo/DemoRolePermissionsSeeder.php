@@ -31,8 +31,9 @@ use RuntimeException;
  * tanggung jawab §4, bukan dari dump. Peran `admin` tetap menerima seluruh
  * katalog, sama seperti sebelumnya.
  *
- * Kedua peran QC sengaja diberi hibah IDENTIK. Beda tahap 2 dan 3 adalah urusan
- * data (`quality_workflows`, §45), bukan sesuatu yang pantas dikunci di peran.
+ * Kedua peran QC hanya berbeda pada satu hak: `checkups.process2` menaikkan
+ * status 1 -> 2 dan `checkups.process` menaikkan 2 -> 3
+ * (app/Views/dashboards/checkup.php:177 dan 215). Selebihnya sama.
  * ---------------------------------------------------------------------------
  */
 final class DemoRolePermissionsSeeder extends Seeder
@@ -75,6 +76,8 @@ final class DemoRolePermissionsSeeder extends Seeder
         'retur.view', 'retur.create', 'retur.edit', 'retur.delete', 'retur.process', 'retur.approve',
         'checkups.view', 'master_checkups.view',
         'subcons.view', 'units.view', 'employees.view', 'machines.view',
+        // §114: IRC yang menyetujui permintaan material dan menerapkan MOQ.
+        'material_requests.view', 'material_requests.approve',
     ];
 
     /**
@@ -92,20 +95,40 @@ final class DemoRolePermissionsSeeder extends Seeder
         'deliverymaterials.view', 'deliverymaterials.process',
         'deliveryproducts.view', 'deliveryproducts.create', 'deliveryproducts.edit',
         'deliveryproducts.delete',
-        'checkups.view', 'checkups.create', 'checkups.process',
+        // `checkups.process` sengaja TIDAK diberikan: migration
+        // 2026-06-30-000003 mencabutnya dari penjahit karena penaikan tahap
+        // adalah wewenang QC, bukan pelaksana produksi.
+        'checkups.view', 'checkups.create',
         'retur.view', 'retur.process',
         'services.view', 'master_checkups.view',
+        // §28: subcon yang mengajukan permintaan material.
+        'material_requests.view', 'material_requests.create', 'material_requests.edit',
     ];
 
     /**
      * Pengguna QC sebuah subcon (§4 baris 330-334): hanya menjalankan tahap QC
      * yang ditugaskan padanya. Tidak ada hak master, tidak ada hak administrasi.
+     *
+     * Hak menaikkan tahap ditambahkan terpisah per peran; lihat self::QC_STAGE.
      */
-    private const QC = [
+    private const QC_BASE = [
         'dashboard.view', 'schedules.view', 'reports.view',
-        'checkups.view', 'checkups.create', 'checkups.edit', 'checkups.process',
+        'checkups.view', 'checkups.create', 'checkups.edit',
         'master_checkups.view',
         'transactions.view', 'products.view', 'deliveryproducts.view',
+    ];
+
+    /**
+     * Hak menaikkan status pemeriksaan, satu per tahap.
+     *
+     * Pembagian ini bukan karangan: `checkup.php:177` memakai `checkups.process2`
+     * untuk status 1 -> 2 dan `checkup.php:215` memakai `checkups.process` untuk
+     * status 2 -> 3, dan migration `2026-06-30-000003_FixCheckupPermissions`
+     * memang memindahkan admin_checkup2 ke `process2`.
+     */
+    private const QC_STAGE = [
+        'admin_checkup2' => 'checkups.process2',
+        'admin_checkup3' => 'checkups.process',
     ];
 
     public function run(): void
@@ -136,8 +159,8 @@ final class DemoRolePermissionsSeeder extends Seeder
             'admin'          => array_keys($catalog), // SUPER_ADMIN: seluruh katalog
             'principal'      => self::PRINCIPAL,
             'penjahit'       => self::SUBCON,
-            'admin_checkup2' => self::QC,
-            'admin_checkup3' => self::QC,
+            'admin_checkup2' => [...self::QC_BASE, self::QC_STAGE['admin_checkup2']],
+            'admin_checkup3' => [...self::QC_BASE, self::QC_STAGE['admin_checkup3']],
         ];
 
         $unknown = [];

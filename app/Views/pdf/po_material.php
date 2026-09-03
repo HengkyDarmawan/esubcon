@@ -286,6 +286,28 @@
                     $total_qty = $quantity_ordered*$grand_total_price_per_pcs;
                 }
 
+                // Harga satuan dinyatakan dalam satuan yang BENAR-BENAR tampil
+                // di kolom SATUAN, bukan dalam satuan harga.
+                //
+                // Sebelumnya keduanya bisa berbeda: QTY tampil 12 kg sementara
+                // UNIT PRICE tertulis Rp20/gram, sehingga barisnya tidak pernah
+                // cocok — 12 x 20 bukan 240.000. Angkanya diturunkan dari
+                // AMOUNT dan QTY yang sudah tersimpan, bukan dikonversi ulang
+                // lewat master, supaya nilai dokumen tidak berubah ketika
+                // `unit_conversions` kelak disunting (§14, §67).
+                $display_unit  = ($row['quantity_ordered2'] != 0 && $row['unit2'] != null)
+                    ? $row['unit2']
+                    : ($row['unit1'] ?? $row['unit_name'] ?? '');
+                $display_price = $grand_total_price_per_pcs;
+
+                if ((float) $quantity_ordered > 0) {
+                    $display_price = $total_qty / (float) $quantity_ordered;
+                } else {
+                    // Qty nol tidak dapat dibagi; harga snapshot ditampilkan apa
+                    // adanya beserta satuan harganya sendiri.
+                    $display_unit = $pricing_unit !== '' ? $pricing_unit : $display_unit;
+                }
+
                 $grand_total_qty += $total_qty;
             ?>
             <tr>
@@ -300,10 +322,7 @@
               <td class="center"><?= esc($quantity_ordered ?? '-') ?></td>
               <td class="center"><?= esc(($row['quantity_ordered2'] != 0 && $row['unit2'] != null) ? $row['unit2'] : ($row['unit1'] ?? '-')) ?></td>
               <td class="left">
-                Rp <?= number_format($grand_total_price_per_pcs, 2, ',', '.') ?><?php if ($pricing_unit !== ''): ?> / <?= esc($pricing_unit) ?><?php endif ?>
-                <?php if ($pricing_qty !== null): ?>
-                  <br><span style="font-size:9px;">(<?= rtrim(rtrim($pricing_qty, '0'), '.') ?> <?= esc($pricing_unit) ?>)</span>
-                <?php endif ?>
+                Rp <?= number_format($display_price, 2, ',', '.') ?><?php if ($display_unit !== ''): ?> / <?= esc($display_unit) ?><?php endif ?>
               </td>
               <td class="left">Rp <?= number_format($total_qty, 2, ',', '.') ?></td>
             </tr>

@@ -1167,9 +1167,13 @@ class Dashboard extends BaseController
         
         $title = '- Main Pricelist Detail';
         $allData = $this->mainPricelistDetailModel
-            ->select('main_pricelist_details.*, main_products.code as main_product_code, main_products.name as main_product_name, main_pricelists.number as main_pricelist_number')
+            ->select('main_pricelist_details.*, main_products.code as main_product_code, main_products.name as main_product_name, main_pricelists.number as main_pricelist_number, pricing_unit.name as pricing_unit_name')
             ->join('main_products', 'main_products.id = main_pricelist_details.main_product_id', 'left')
             ->join('main_pricelists', 'main_pricelists.id = main_pricelist_details.main_pricelist_id', 'left')
+            // §11: satuan dari harga. Tanpa ini layar hanya menampilkan angka
+            // tanpa menyatakan "per apa" — dan Rp150 bisa berarti per gram atau
+            // per kg, dua hal yang berselisih seribu kali.
+            ->join('units pricing_unit', 'pricing_unit.id = main_pricelist_details.pricing_unit_id', 'left')
             ->where('main_pricelist_details.main_pricelist_id', $id);
 
         if ($main_product_id != null && $main_product_id != 'All') {
@@ -1189,8 +1193,12 @@ class Dashboard extends BaseController
         $main_pricelist = $this->mainPricelistModel
             ->where('id', $id)
             ->first();
-    
-        return view('dashboards/main_pricelist_detail', compact('title', 'main_pricelist_details', 'main_products', 'main_pricelists', 'main_pricelist'));
+
+        // Pilihan satuan harga. Diurut menurut nama supaya operator mencarinya
+        // di tempat yang sama setiap kali, bukan menurut urutan pembuatan.
+        $units = $this->unitModel->orderBy('name', 'ASC')->findAll();
+
+        return view('dashboards/main_pricelist_detail', compact('title', 'main_pricelist_details', 'main_products', 'main_pricelists', 'main_pricelist', 'units'));
     }
 
     public function main_pricelist_service()

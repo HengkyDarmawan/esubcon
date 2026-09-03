@@ -131,7 +131,7 @@ final class MaterialRequest extends BaseController
     /** Serahkan ke IRC (§70). */
     public function submit(int $id): RedirectResponse
     {
-        if ($denied = $this->denyUnlessOwns($id)) {
+        if ($denied = $this->denyUnlessOwns('material_request', $id, self::ROUTE_INDEX)) {
             return $denied;
         }
 
@@ -149,7 +149,7 @@ final class MaterialRequest extends BaseController
      */
     public function approve(int $id): RedirectResponse
     {
-        if ($denied = $this->denyUnlessOwns($id)) {
+        if ($denied = $this->denyUnlessOwns('material_request', $id, self::ROUTE_INDEX)) {
             return $denied;
         }
 
@@ -221,23 +221,6 @@ final class MaterialRequest extends BaseController
         $subconId = $this->scope()->subconId();
 
         return $subconId === null ? null : (int) $subconId;
-    }
-
-    private function denyUnlessOwns(int $id): ?RedirectResponse
-    {
-        $row = db_connect()->table('material_requests')
-            ->select('subcon_id')
-            ->where('id', $id)
-            ->get()->getFirstRow('array');
-
-        // Pesan yang sama untuk "tidak ada" dan "bukan milik Anda", supaya
-        // keberadaan dokumen subcon lain tidak dapat diintip lewat ID (C-04).
-        if ($row === null) {
-            return redirect()->route(self::ROUTE_INDEX)
-                ->with('error', 'Data tidak ditemukan atau Anda tidak memiliki akses.');
-        }
-
-        return $this->denyUnlessSubcon($row['subcon_id'], self::ROUTE_INDEX);
     }
 
     private function actorId(): ?int

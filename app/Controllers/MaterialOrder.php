@@ -136,20 +136,28 @@ class MaterialOrder extends BaseController
 
     public function update($id)
     {
-
-        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
-        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
-            return $denied;
-        }
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
 
         // $id = material_order_details.id (satu header bisa punya banyak detail).
         // Fallback ke header id untuk kompatibilitas view lama.
+        //
+        // §5: barisnya diselesaikan LEBIH DULU, karena yang datang dari URL
+        // adalah id BARIS — bukan id dokumen. Memeriksanya sebagai
+        // `material_order` menelusuri kepemilikan di ruang id yang salah:
+        // `material_order_details.id` dicocokkan ke `material_orders.id`, yang
+        // menolak pemilik yang sah dan — bila kedua id kebetulan bertabrakan —
+        // dapat meloloskan dokumen subcon lain. Pola ini mengikuti
+        // `TransactionMaterial::deleteOthersLine()`.
         $materialOrderDetail = $this->resolveOrderDetail($id);
-        if (!$materialOrderDetail) {
-            return redirect()->back()->with('error', 'Material order detail not found');
+
+        if ($denied = $this->denyUnlessOwns(
+            'material_order',
+            $materialOrderDetail['material_order_id'] ?? null,
+            'dashboard.material_orders',
+        )) {
+            return $denied;
         }
 
         $materialOrder = $this->materialOrderModel->find((int) $materialOrderDetail['material_order_id']);
@@ -214,12 +222,49 @@ class MaterialOrder extends BaseController
 
                 $price2 = $factor != 0.0 ? $materialTransactionPrice / $factor : $materialTransactionPrice;
 
+                // Hanya baris LEGACY (belum bersnapshot) yang membaca `price2`
+                // — lihat `app/Views/pdf/po_material.php`. Untuk baris
+                // bersnapshot, nilai komersialnya datang dari blok re-quote di
+                // bawah, dan kolom ini tidak dipakai sama sekali.
                 $this->materialTransactionModel
                     ->where('transaction_id', $materialOrder['purchase_order_id'])
                     ->where('material_id', $materialOrderDetail['material_id'])
                     ->set(['price2' => $price2])
                     ->update();
             }
+        }
+
+        // Nilai komersial dihitung ulang atas kuantitas yang BARU.
+        //
+        // Tanpa ini `pricing_qty` dan `total_price` tertinggal pada kuantitas
+        // lama, sehingga PDF menampilkan QTY baru bersama AMOUNT lama — baris
+        // yang tidak pernah cocok dengan dirinya sendiri.
+        //
+        // Yang dihitung ulang HANYA baris yang masih draft: `$statusSj >= 1` di
+        // atas sudah menolak semua penyuntingan setelah PO tersimpan, jadi
+        // dokumen yang sudah terbit tetap tidak tersentuh (§14, §67).
+        //
+        // Satuan harga (`pricing_unit_id`) dan harga satuannya
+        // (`unit_price_snapshot`) DIPERTAHANKAN apa adanya: mengganti satuan
+        // tampilan bukan alasan untuk mengubah kesepakatan harga. Satuan
+        // transaksinya pun tetap `unit1` — `unit2` hanya satuan tampilan dan
+        // `quantity_ordered2` semata turunannya.
+        $pricingUnitId = $materialOrderDetail['pricing_unit_id'] ?? null;
+        $snapshotPrice = $materialOrderDetail['unit_price_snapshot'] ?? null;
+
+        if ($pricingUnitId !== null && $snapshotPrice !== null) {
+            $repriced = \App\Support\ServiceFactory::materialOrderDetailRepository()->priceLine(
+                materialId: (int) $materialOrderDetail['material_id'],
+                quantityOrdered: (float) $qtyOrdered,
+                unitName: (string) ($materialOrderDetail['unit1'] ?? ''),
+                unitPrice: (float) $snapshotPrice,
+                pricingUnitId: (int) $pricingUnitId,
+            );
+
+            // Kosong berarti konversinya gagal dan kegagalannya sudah dicatat
+            // repository. Nilai lama dibiarkan — lebih baik angka lama yang
+            // jelas asalnya daripada angka baru yang belum tentu benar.
+            $updated_data += $repriced;
         }
 
         try {
@@ -235,19 +280,20 @@ class MaterialOrder extends BaseController
 
     public function update_receive($id)
     {
-
-        // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
-        if ($denied = $this->denyUnlessOwns('material_order', $id, 'dashboard.material_orders')) {
-            return $denied;
-        }
         if ($this->request->getMethod() != 'POST') {
             return redirect()->back()->with('error', 'Invalid request method');
         }
 
         // $id = material_order_details.id (fallback ke header id untuk view lama).
+        // §5: barisnya diselesaikan lebih dulu — lihat catatan di `update()`.
         $materialOrderDetail = $this->resolveOrderDetail($id);
-        if (!$materialOrderDetail) {
-            return redirect()->back()->with('error', 'Material receive not found');
+
+        if ($denied = $this->denyUnlessOwns(
+            'material_order',
+            $materialOrderDetail['material_order_id'] ?? null,
+            'dashboard.material_orders',
+        )) {
+            return $denied;
         }
 
         $updated_data['quantity_received'] = $this->request->getPost('quantity_received');

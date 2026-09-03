@@ -116,9 +116,28 @@
     </tr>
         <?php 
             $grand_total_qty = 0;
-            foreach ($transaction['details'] as $i => $row): 
+            foreach ($transaction['details'] as $i => $row):
             $total_qty = $row['qty']*$row['product']['grand_total_price_per_pcs'];
             $grand_total_qty += $total_qty;
+
+            // AUDIT_AND_REFACTOR.md §11, §149 — satuan harga dinyatakan hanya
+            // bila BENAR-BENAR diketahui.
+            //
+            // Kolom "HARGA SATUAN / PRICE UNIT" bersebelahan dengan kolom
+            // "SATUAN / UNIT" yang berisi satuan STOK produk, sehingga
+            // susunannya menyiratkan harga itu per satuan tersebut. Sirat itu
+            // tidak pernah dibuktikan: harganya bisa per pcs sementara stoknya
+            // dalam kg.
+            //
+            // Satuan hanya boleh ditulis bila harga efektifnya datang dari
+            // pricelist master (`price_snapshot` kosong, sehingga COALESCE di
+            // `Transactions::getWithDetails()` memakai `total_price`) DAN
+            // pricelist itu bersatuan. Harga snapshot `product_transactions`
+            // tidak menyimpan satuannya di mana pun, jadi melabelinya berarti
+            // menebak — dan ini dokumen yang dikirim ke subcon.
+            $pricing_unit = (($row['product']['price_snapshot'] ?? null) === null)
+                ? ($row['product']['pricing_unit_name'] ?? null)
+                : null;
         ?>
             <tr>
                 <td><?= esc($row['product_code'] ?? '-') ?></td>
@@ -137,7 +156,7 @@
                     }
                     echo date('t/m/Y', $ts);
                 ?></td>
-                <td class="left">Rp <?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?></td>
+                <td class="left">Rp <?= number_format($row['product']['grand_total_price_per_pcs'], 0, ',', '.') ?><?php if ($pricing_unit !== null && $pricing_unit !== ''): ?> / <?= esc($pricing_unit) ?><?php endif ?></td>
                 <td class="left">Rp <?= number_format($total_qty, 0, ',', '.') ?></td>
             </tr>
         <?php endforeach; ?>

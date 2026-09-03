@@ -108,9 +108,15 @@ final class MaterialOrderDetailRepository extends BaseRepository
      * oleh masalah master data, tetapi juga tidak menyimpan angka yang mengaku
      * benar padahal belum tentu.
      *
-     * @return array<string, mixed>
+     * Publik karena dipakai dua kali: saat baris PO dibuat (`recordLine()`) dan
+     * saat qty-nya DIUBAH selagi PO masih draft (`MaterialOrder::update()`).
+     * Sebelumnya penyuntingan tidak menghitung ulang apa pun, sehingga
+     * `pricing_qty` dan `unit_price_snapshot` tertinggal pada nilai lama dan
+     * PDF menampilkan jumlah yang tidak cocok dengan kuantitasnya sendiri.
+     *
+     * @return array<string, mixed> kosong bila nilainya tidak dapat dihitung
      */
-    private function priceLine(
+    public function priceLine(
         int $materialId,
         float $quantityOrdered,
         string $unitName,

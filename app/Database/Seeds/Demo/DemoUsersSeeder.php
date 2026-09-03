@@ -23,12 +23,26 @@ use CodeIgniter\Database\Seeder;
  *    `CompanyScopeService::resolve()` (baris 260-271) memaksa `subcon_id = null`
  *    dan memperlakukan pengguna sebagai tidak berhak — gagal tertutup.
  *
- * 3. `subcon_users.status` harus 'active' (CHECK IN ('active','banned')), dan
+ * 3. `subcon_users.status` harus 'active' atau 'banned' (CHECK), dan
  *    `users.telp` NOT NULL.
  *
  * Kata sandi seragam supaya dataset ini gampang dipakai; di-hash saat seeder
  * jalan dengan algoritma yang sama seperti `User::create()`
  * (app/Controllers/User.php:41) dan diverifikasi `password_verify()` di login.
+ *
+ * ---------------------------------------------------------------------------
+ * DUA PENGGUNA YANG SENGAJA "RUSAK"
+ *
+ * `subcon.banned` dan `user.dihapus` ada untuk menguji jalur penolakan, dan
+ * keduanya menyoroti hal yang sama: `CompanyScopeService::resolve()`
+ * (baris 460-466) menggabung `subcon_users` dan `users` TANPA menyaring
+ * `su.status` maupun `u.deleted_at`. Artinya keanggotaan yang dibekukan dan
+ * pengguna yang sudah dihapus masih menghasilkan `subcon_id` yang sah di lapisan
+ * scope; penolakannya — bila ada — bergantung sepenuhnya pada `Auth::login()`.
+ *
+ * Keduanya disediakan justru supaya perilaku itu dapat diperiksa dengan mata,
+ * bukan dikira-kira.
+ * ---------------------------------------------------------------------------
  */
 final class DemoUsersSeeder extends Seeder
 {
@@ -36,16 +50,30 @@ final class DemoUsersSeeder extends Seeder
 
     public const PASSWORD = 'password123';
 
-    /** [username, role, kode subcon atau null bila tanpa perusahaan] */
+    private const ACTIVE = 'active';
+    private const BANNED = 'banned';
+
+    /** [username, peran, kode subcon atau null, status keanggotaan, dihapus?] */
     private const USERS = [
-        ['superadmin',    'admin',          null],
-        ['principal.irc', 'principal',      'IRC'],
-        ['subcon.wki',    'penjahit',       'WKI'],
-        ['qc1.wki',       'admin_checkup2', 'WKI'],
-        ['qc2.wki',       'admin_checkup3', 'WKI'],
-        ['subcon.nexa',   'penjahit',       'NEXA'],
-        ['qc1.nexa',      'admin_checkup2', 'NEXA'],
-        ['qc2.nexa',      'admin_checkup3', 'NEXA'],
+        ['superadmin',     'admin',          null,                self::ACTIVE, false],
+
+        // Sisi pemberi kerja. Dua pengguna pada perusahaan yang sama menguji
+        // bahwa lingkup data mengikuti PERUSAHAAN, bukan orangnya.
+        ['principal.irc',  'principal',      DemoScenario::IRC,   self::ACTIVE, false],
+        ['principal.irc2', 'principal',      DemoScenario::IRC,   self::ACTIVE, false],
+        ['qc.irc',         'admin_checkup3', DemoScenario::IRC,   self::ACTIVE, false],
+
+        // Sisi penerima kerja.
+        ['subcon.wki',     'penjahit',       DemoScenario::WKI,   self::ACTIVE, false],
+        ['qc1.wki',        'admin_checkup2', DemoScenario::WKI,   self::ACTIVE, false],
+        ['qc2.wki',        'admin_checkup3', DemoScenario::WKI,   self::ACTIVE, false],
+        ['subcon.nexa',    'penjahit',       DemoScenario::NEXA,  self::ACTIVE, false],
+        ['qc1.nexa',       'admin_checkup2', DemoScenario::NEXA,  self::ACTIVE, false],
+        ['qc2.nexa',       'admin_checkup3', DemoScenario::NEXA,  self::ACTIVE, false],
+
+        // Dua kasus penolakan — lihat docblock kelas.
+        ['subcon.banned',  'penjahit',       DemoScenario::NEXA,  self::BANNED, false],
+        ['user.dihapus',   'penjahit',       DemoScenario::WKI,   self::ACTIVE, true],
     ];
 
     /**
@@ -64,7 +92,7 @@ final class DemoUsersSeeder extends Seeder
         $now      = $this->now();
         $password = password_hash(self::PASSWORD, PASSWORD_DEFAULT);
 
-        foreach (self::USERS as $i => [$username, $roleName, $subconCode]) {
+        foreach (self::USERS as $i => [$username, $roleName, $subconCode, $status, $deleted]) {
             $userId = $this->upsert('users', ['username' => $username], [
                 'role_id'     => $this->idOf('roles', ['name' => $roleName]),
                 'email'       => $username . '@demo.test',
@@ -73,7 +101,10 @@ final class DemoUsersSeeder extends Seeder
                 'reset_token' => null,
                 'created_at'  => $now,
                 'updated_at'  => $now,
-                'deleted_at'  => null,
+                // Soft delete ditetapkan di sini, bukan di seeder soft-delete
+                // tersendiri: pengguna yang dihapus adalah bagian dari susunan
+                // akun, dan memisahkannya membuat daftar di atas berbohong.
+                'deleted_at' => $deleted ? $now : null,
             ]);
 
             // Buang keanggotaan lama supaya aturan (2) tetap terjaga saat
@@ -87,7 +118,7 @@ final class DemoUsersSeeder extends Seeder
             $this->db->table('subcon_users')->insert([
                 'user_id'    => $userId,
                 'subcon_id'  => $this->idOf('subcons', ['code' => $subconCode]),
-                'status'     => 'active',
+                'status'     => $status,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
