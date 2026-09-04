@@ -10,9 +10,16 @@ class EmployeeModel extends Model
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;
     protected $returnType       = 'array';
-    protected $useSoftDeletes   = false;
+    // Karyawan berhenti bekerja; lotnya tidak. `checkups.employee_id` dan
+    // `checkup_stages.employee_id` menunjuk baris ini, jadi penghapusan keras
+    // akan menghilangkan keterangan siapa yang memeriksa (§64).
+    protected $useSoftDeletes   = true;
     protected $protectFields    = true;
-    protected $allowedFields    = ['code', 'name', 'position', 'notes','created_by','updated_by'];
+    protected $allowedFields    = [
+        'subcon_id', 'user_id',
+        'code', 'name', 'position', 'notes',
+        'created_by', 'updated_by',
+    ];
 
     protected bool $allowEmptyInserts = false;
     protected bool $updateOnlyChanged = true;

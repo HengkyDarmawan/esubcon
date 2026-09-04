@@ -62,6 +62,7 @@ use App\Services\DocumentCodeService;
 use App\Services\InventoryAvailabilityService;
 use App\Services\AuditService;
 use App\Services\BomRevisionService;
+use App\Services\BulkUpdateService;
 use App\Services\DocumentReferenceService;
 use App\Services\DocumentPdfService;
 use App\Services\DocumentFinalityService;
@@ -76,6 +77,8 @@ use App\Services\MaterialIssueService;
 use App\Services\MaterialRequestService;
 use App\Services\PricingService;
 use App\Services\CheckupStageService;
+use App\Services\EmployeeAccountService;
+use App\Services\QcStageAssignmentService;
 use App\Services\QualityWorkflowService;
 use App\Services\ReturService;
 use App\Services\ReturSjPdfService;
@@ -569,6 +572,44 @@ final class ServiceFactory
             QualityWorkflowService::class,
             fn (): QualityWorkflowService => new QualityWorkflowService(self::logger()),
         );
+    }
+
+    /**
+     * Menerbitkan dan mencabut akun login seorang karyawan (§4, §5).
+     */
+    public static function employeeAccountService(): EmployeeAccountService
+    {
+        return self::memo(
+            EmployeeAccountService::class,
+            fn (): EmployeeAccountService => new EmployeeAccountService(self::logger()),
+        );
+    }
+
+    /**
+     * Siapa boleh menjalankan tahap QC yang mana (§4, §45).
+     */
+    public static function qcStageAssignmentService(): QcStageAssignmentService
+    {
+        return self::memo(
+            QcStageAssignmentService::class,
+            fn (): QcStageAssignmentService => new QcStageAssignmentService(self::logger()),
+        );
+    }
+
+    /**
+     * Ubah-massal master data (§5, §69).
+     *
+     * Menerima `CompanyScopeService` dan `AuditService` lewat konstruktor,
+     * bukan mengambilnya sendiri, supaya scope yang dipakai sama persis dengan
+     * yang dipakai controller pada request yang sama.
+     */
+    public static function bulkUpdateService(): BulkUpdateService
+    {
+        return self::memo(BulkUpdateService::class, fn (): BulkUpdateService => new BulkUpdateService(
+            self::logger(),
+            self::companyScopeService(),
+            self::auditService(),
+        ));
     }
 
     /**

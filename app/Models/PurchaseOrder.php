@@ -105,56 +105,17 @@ class PurchaseOrder extends Model
         return $data;
     }
 
-    public function getPOWithDetails($id)
-    {
-        $today = date("Y-m-d");
-        $builder = $this->db->table('purchase_orders po')
-            ->select('po.*,
-                    pod.id as detail_id,
-                    pod.quantity,
-                    pod.delivery_schedule,
-                    pod.status as detail_status,
-                    p.name as product_name,
-                    p.code as product_code,
-                    prd.total_price as unit_price,
-                    (pod.quantity * prd.total_price) as total_price,
-                    u.name as unit_name')
-            ->join('purchase_order_details pod', 'pod.purchase_order_id = po.id', 'left')
-            // ->join('products p', 'p.id = pod.product_id', 'left')
-            // ->join('pricelists pr', 'pr.id = p.pricelist_id', 'left')
-
-           ->join('main_product_details pd', 'pd.id = pod.product_id','left')
-           ->join('main_products p', 'p.id = pd.main_product_id','left')
-           ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
-           ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
-                   
-            ->join('units u', 'u.id = p.unit_id', 'left')
-            ->where('po.id', $id);
-
-        $rows = $builder->get()->getResultArray();
-
-        if (empty($rows)) {
-            return null;
-        }
-
-        $transaction = $rows[0];
-
-        $transaction['details'] = array_map(function ($row) {
-            return [
-                'detail_id'        => $row['detail_id'],
-                'product_code'     => $row['product_code'],
-                'product_name'     => $row['product_name'],
-                'unit_name'        => $row['unit_name'],
-                'quantity'         => $row['quantity'],
-                'delivery_schedule'=> $row['delivery_schedule'],
-                'unit_price'       => $row['unit_price'],
-                'total_price'      => $row['total_price'],
-                'status'           => $row['detail_status'],
-            ];
-        }, $rows);
-
-        return $transaction;
-    }
+    /*
+     * `getPOWithDetails()` DIHAPUS.
+     *
+     * Ia menghitung `(pod.quantity * prd.total_price) as total_price` — perkalian
+     * mentah tanpa konversi satuan (§12) — dan tidak dipanggil satu tempat pun.
+     * Yang membuatnya layak dibuang bukan sekadar tidak terpakai, melainkan
+     * bentuknya yang meyakinkan: ia menyusun `details` lengkap dengan
+     * `unit_price` dan `total_price`, sehingga siapa pun yang menemukannya akan
+     * mengira nilainya siap dipakai. Subtotal yang benar dihitung
+     * `PricingService` lewat `material_order_details`.
+     */
 
     public function getPOStats($startDate = null, $endDate = null)
     {

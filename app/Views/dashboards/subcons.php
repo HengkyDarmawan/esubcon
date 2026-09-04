@@ -10,6 +10,12 @@
             </div>
             <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
                 <?php if (!$showDeleted): ?>
+                    <?php if (user_permission('subcons.process')) { ?>
+                        <a href="<?= route_to('bulk_edit.link.form', 'subcon_users') ?>"
+                           class="btn btn-white btn-border btn-round mr-2">
+                            <i class="fa fa-users"></i> Assign User Massal
+                        </a>
+                    <?php } ?>
                     <?php if (user_permission('subcons.create')) { ?>
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addSubconModal">
                             <i class="fa fa-plus"></i> Add Company

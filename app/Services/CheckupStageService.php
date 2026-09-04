@@ -70,6 +70,24 @@ final class CheckupStageService
         $step  = $this->stepOrFail($qc->stepsFor($subconId), $sequence, $subconId);
         $final = $qc->finalStepFor($subconId);
 
+        // §4: "can only perform QC stages assigned to their user/employee/
+        // company configuration".
+        //
+        // Sampai sekarang tidak ada satu baris pun yang memeriksanya. Pembedaan
+        // tahap sepenuhnya bergantung pada dua nama role dan dua nama izin —
+        // dan `checkup.php` membuka tombolnya bila penggunanya punya SALAH SATU
+        // dari keduanya, sehingga QC tahap akhir dapat menutup tahap kedua
+        // tanpa ada yang menghalangi.
+        //
+        // Diperiksa di sini, bukan di controller: `confirm()` juga dipanggil
+        // dari pembuatan lot dan dari seeder, dan gerbang yang hanya berdiri di
+        // satu pintu bukan gerbang (§2.2).
+        ServiceFactory::qcStageAssignmentService()->assertMayPerform(
+            stepId: $step['id'],
+            userId: $actorId,
+            stageName: $step['stage_name'],
+        );
+
         $this->assertPreviousStagesRecorded($qc, $checkupId, $subconId, $sequence);
 
         $this->db->transBegin();
@@ -129,6 +147,173 @@ final class CheckupStageService
         }
 
         return null;
+    }
+
+    /**
+     * Bolehkah pengguna ini menutup tahap BERIKUTNYA dari tiap lot?
+     *
+     * Dipakai layar daftar checkup untuk memutuskan tombol Process muncul atau
+     * tidak. Sebelumnya layar itu hanya memeriksa izin, sehingga QC tahap akhir
+     * melihat tombol pada lot yang baru menunggu tahap kedua — dan menekannya
+     * berhasil, karena di sisi server pun tidak ada yang memeriksa.
+     *
+     * Ditulis sebagai operasi borongan dengan sengaja. Menanyakannya satu per
+     * satu berarti tiga query per baris pada halaman yang biasa memuat ratusan
+     * lot (§122).
+     *
+     * @param  list<int> $checkupIds
+     * @return array<int, bool> checkup id => boleh atau tidak
+     */
+    public function processableBy(array $checkupIds, ?int $userId): array
+    {
+        return array_map(
+            static fn (array $row): bool => $row['allowed'],
+            $this->stageStatusFor($checkupIds, $userId),
+        );
+    }
+
+    /**
+     * Keadaan tahap tiap lot: sudah sampai mana, menunggu apa, dan kalau tidak
+     * dapat diproses — KENAPA.
+     *
+     * Sebab penolakan dibedakan karena tindak lanjutnya berbeda, dan layar yang
+     * hanya menyembunyikan tombol tanpa mengatakan sebabnya membuat orang
+     * menyangka aplikasinya rusak (§107):
+     *
+     *   `done`       seluruh tahap sudah dicatat;
+     *   `unassigned` tahap berikutnya belum punya petugas — lot BERHENTI di
+     *                sini sampai seseorang menetapkannya di layar Alur QC;
+     *   `not_yours`  tahap berikutnya milik orang lain;
+     *   `no_flow`    perusahaannya belum punya alur QC sama sekali.
+     *
+     * @param  list<int> $checkupIds
+     * @return array<int, array{allowed:bool, sequence:int|null, total:int, stage_name:string|null, reason:string}>
+     */
+    public function stageStatusFor(array $checkupIds, ?int $userId): array
+    {
+        $checkupIds = array_values(array_unique(array_map('intval', $checkupIds)));
+
+        if ($checkupIds === []) {
+            return [];
+        }
+
+        $qc          = ServiceFactory::qualityControlService();
+        $assignments = ServiceFactory::qcStageAssignmentService();
+
+        $subconOf   = $this->subconOfCheckups($checkupIds);
+        $recordedTo = $this->lastRecordedSequence($checkupIds);
+
+        $stepsBySubcon = [];
+        $status        = [];
+
+        foreach ($checkupIds as $checkupId) {
+            $subconId = $subconOf[$checkupId] ?? null;
+            $cacheKey = $subconId === null ? 'default' : (string) $subconId;
+
+            if (! array_key_exists($cacheKey, $stepsBySubcon)) {
+                try {
+                    $stepsBySubcon[$cacheKey] = $qc->stepsFor($subconId);
+                } catch (BusinessRuleException) {
+                    // Perusahaan tanpa alur sama sekali. Layarnya tidak boleh
+                    // menawarkan tombol yang pasti gagal.
+                    $stepsBySubcon[$cacheKey] = [];
+                }
+            }
+
+            $steps = $stepsBySubcon[$cacheKey];
+            $total = count($steps);
+
+            // Tahap dicatat berurutan — `assertPreviousStagesRecorded()` yang
+            // menjamin, jadi tahap berikutnya adalah yang tercatat terakhir + 1.
+            $nextSequence = ($recordedTo[$checkupId] ?? 0) + 1;
+            $next         = null;
+
+            foreach ($steps as $step) {
+                if ($step['sequence'] === $nextSequence) {
+                    $next = $step;
+
+                    break;
+                }
+            }
+
+            if ($steps === []) {
+                $status[$checkupId] = [
+                    'allowed' => false, 'sequence' => null, 'total' => 0,
+                    'stage_name' => null, 'reason' => 'no_flow',
+                ];
+
+                continue;
+            }
+
+            if ($next === null) {
+                $status[$checkupId] = [
+                    'allowed' => false, 'sequence' => null, 'total' => $total,
+                    'stage_name' => null, 'reason' => 'done',
+                ];
+
+                continue;
+            }
+
+            $allowed = $assignments->mayPerform($next['id'], $userId, $next['sequence']);
+
+            $status[$checkupId] = [
+                'allowed'    => $allowed,
+                'sequence'   => $next['sequence'],
+                'total'      => $total,
+                'stage_name' => $next['stage_name'],
+                'reason'     => match (true) {
+                    $allowed => 'ok',
+                    $assignments->assigneesOf($next['id']) === [] => 'unassigned',
+                    default  => 'not_yours',
+                },
+            ];
+        }
+
+        return $status;
+    }
+
+    /**
+     * @param  list<int> $checkupIds
+     * @return array<int, int|null> checkup id => subcon id
+     */
+    private function subconOfCheckups(array $checkupIds): array
+    {
+        $rows = $this->db->table('checkups c')
+            ->select('c.id, t.subcon_id')
+            ->join('transactions t', 't.id = c.transaction_id', 'left')
+            ->whereIn('c.id', $checkupIds)
+            ->get()
+            ->getResultArray();
+
+        $map = [];
+
+        foreach ($rows as $row) {
+            $map[(int) $row['id']] = $row['subcon_id'] === null ? null : (int) $row['subcon_id'];
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  list<int> $checkupIds
+     * @return array<int, int> checkup id => sequence tertinggi yang sudah tercatat
+     */
+    private function lastRecordedSequence(array $checkupIds): array
+    {
+        $rows = $this->db->table('checkup_stages')
+            ->select('checkup_id, MAX(sequence) AS max_sequence')
+            ->whereIn('checkup_id', $checkupIds)
+            ->groupBy('checkup_id')
+            ->get()
+            ->getResultArray();
+
+        $map = [];
+
+        foreach ($rows as $row) {
+            $map[(int) $row['checkup_id']] = (int) $row['max_sequence'];
+        }
+
+        return $map;
     }
 
     /**

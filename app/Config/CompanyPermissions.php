@@ -58,6 +58,17 @@ class CompanyPermissions extends BaseConfig
         // menilai barang masuk adalah pihak yang menerimanya, bukan pihak yang
         // mengerjakannya.
         'deliveryproducts.process',
+
+        // §4, §12: menerbitkan PO material dan menetapkan harga Others Material
+        // yang belum bertarif. Yang membayar menentukan nilainya — pelaksana
+        // mencatat apa dan berapa banyak, bukan berapa harganya.
+        //
+        // Perannya sendiri sudah dibatasi: `penjahit` tidak memegang izin ini
+        // sejak peta akses disusun. Yang ditambahkan di sini adalah lapis
+        // kedua — kedudukan perusahaan diperiksa SAAT DIPAKAI, sehingga seorang
+        // pengguna subcon yang esok diberi peran principal tidak seketika dapat
+        // menetapkan harga bagi perusahaan lain.
+        'transaction_material.approve',
     ];
 
     /**

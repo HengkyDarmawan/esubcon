@@ -93,11 +93,11 @@ final class DemoCheckupsSeeder extends Seeder
 
         // Pemeriksa berbeda per tahap: tahap 1 operator produksi, tahap 2 dan 3
         // inspektur QC. Kolom `employee_id2`/`employee_id3` memang untuk itu.
-        $operators = [
-            1 => $this->idOf('employees', ['code' => 'EMP-001']),
-            2 => $this->idOf('employees', ['code' => 'EMP-003']),
-            3 => $this->idOf('employees', ['code' => 'EMP-004']),
-        ];
+        //
+        // Diambil per PERUSAHAAN, bukan satu daftar untuk semua. Sejak
+        // `employees.subcon_id` ada, karyawan milik perusahaannya masing-masing
+        // — dan mencatat pemeriksa dari perusahaan lain persis kekeliruan yang
+        // dicegah kolom itu (§5).
 
         foreach (self::LOTS as $index => [$scheduleCode, $fgCode, $day, $production, $stageResults, $ngReasonCode]) {
             $transactionId = $this->idOf('transactions', ['code' => $scheduleCode]);
@@ -111,7 +111,7 @@ final class DemoCheckupsSeeder extends Seeder
                 date: $date,
                 production: $production,
                 machineId: $machine,
-                employeeId: $operators[1],
+                employeeId: $this->inspectorFor($subconId, 1),
                 codes: $codes,
                 now: $now,
             );
@@ -124,7 +124,7 @@ final class DemoCheckupsSeeder extends Seeder
                     sequence: $sequence,
                     good: $good,
                     ng: $ng,
-                    employeeId: $operators[$sequence],
+                    employeeId: $this->inspectorFor($subconId, $sequence),
                     note: sprintf('Pemeriksaan tahap %d lot %s.', $sequence, $fgCode),
                     actorId: $this->qcActorFor($subconId, $sequence),
                 );
@@ -133,7 +133,7 @@ final class DemoCheckupsSeeder extends Seeder
             }
 
             if ($index === self::REVISED_LOT_INDEX) {
-                $this->reviseFirstStage($checkupId, $operators[1], $subconId);
+                $this->reviseFirstStage($checkupId, $this->inspectorFor($subconId, 1), $subconId);
             }
         }
     }
@@ -258,11 +258,43 @@ final class DemoCheckupsSeeder extends Seeder
     /**
      * Siapa yang menaikkan tahap ini.
      *
-     * §4 dan `DemoRolePermissionsSeeder`: `admin_checkup2` memegang
-     * `checkups.process2` (tahap 1 -> 2) dan `admin_checkup3` memegang
-     * `checkups.process` (tahap 2 -> 3). Mencatat aktor yang sesuai membuat
-     * `confirm{n}_by` di layar cocok dengan peran yang sebenarnya berwenang.
+     * Keduanya berperan `qc` — yang membedakan adalah PENUGASAN tahap di
+     * `DemoQcAssignmentsSeeder`: `qc1.*` memegang tahap 2, `qc2.*` memegang
+     * tahap akhir. `CheckupStageService::confirm()` menolak aktor yang tidak
+     * ditugaskan, jadi pemetaan di bawah bukan sekadar kerapian pencatatan —
+     * salah aktor berarti seeder ini gagal, dan memang seharusnya begitu.
+     *
+     * Tahap 1 dicatat pelaksana produksi dan tidak ditugaskan kepada siapa pun,
+     * sehingga `qc1.*` pun diterima di sana.
      */
+    /**
+     * Karyawan yang memeriksa tahap ini, dari perusahaan lot itu sendiri.
+     *
+     * Urutannya sejajar dengan `DemoEmployeesSeeder`: karyawan pertama tiap
+     * perusahaan operator produksi, berikutnya QC tahap 2, lalu QC akhir. Bila
+     * tahapnya melebihi jumlah karyawan, yang terakhir dipakai ulang — dataset
+     * tidak perlu satu orang per tahap untuk membuktikan apa pun.
+     */
+    private function inspectorFor(int $subconId, int $sequence): int
+    {
+        $rows = $this->db->table('employees')
+            ->select('id')
+            ->where('subcon_id', $subconId)
+            ->where('deleted_at', null)
+            ->orderBy('code', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        if ($rows === []) {
+            throw new \RuntimeException(
+                "DemoCheckupsSeeder: subcon {$subconId} belum punya karyawan. "
+                . 'Pastikan DemoEmployeesSeeder sudah jalan.',
+            );
+        }
+
+        return (int) $rows[min($sequence, count($rows)) - 1]['id'];
+    }
+
     private function qcActorFor(int $subconId, int $sequence): int
     {
         $suffix = strtolower($this->codeOfSubcon($subconId));

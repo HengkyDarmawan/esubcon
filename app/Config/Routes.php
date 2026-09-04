@@ -318,6 +318,16 @@ $routes->group('employee', ['filter' => 'auth'], function($routes) {
     $routes->post('', 'Employees::create', ['as' => 'employees.create', 'filter' => 'permission:employees.create']);
     $routes->post('update/(:num)', 'Employees::update/$1', ['as' => 'employees.update', 'filter' => 'permission:employees.edit']);
     $routes->get('delete/(:num)', 'Employees::delete/$1', ['as' => 'employees.delete', 'filter' => 'permission:employees.delete']);
+
+    // Akun login karyawan. Digerbangi `employees.manage`, BUKAN `users.create`:
+    // yang memakai layar ini PRINCIPAL, dan `users.create` akan membuatnya
+    // dapat menerbitkan akun SUPER_ADMIN lewat layar Users (§4).
+    $routes->post('grant-login/(:num)', 'Employees::grantLogin/$1', [
+        'as' => 'employees.grant_login', 'filter' => 'permission:employees.manage',
+    ]);
+    $routes->post('revoke-login/(:num)', 'Employees::revokeLogin/$1', [
+        'as' => 'employees.revoke_login', 'filter' => 'permission:employees.manage',
+    ]);
 });
 
 // Pricelist
@@ -370,8 +380,8 @@ $routes->group('main_product_detail', ['filter' => 'auth'], function($routes) {
     $routes->post('update/(:num)', 'MainProductDetail::update/$1', ['as' => 'main_product_detail.update', 'filter' => 'permission:mainproduct.manage']);
     $routes->get('delete/(:num)', 'MainProductDetail::delete/$1', ['as' => 'main_product_detail.delete', 'filter' => 'permission:mainproduct.manage']);
     
-    $routes->post('import', 'MainProductDetail::import', ['as' => 'main_product_detail.import', 'filter' => 'permission:MainProduct.import']);
-    $routes->get('template', 'MainProductDetail::downloadTemplate', ['as' => 'main_product_detail.template', 'filter' => 'permission:MainProduct.import']);
+    $routes->post('import', 'MainProductDetail::import', ['as' => 'main_product_detail.import', 'filter' => 'permission:mainproduct.import']);
+    $routes->get('template', 'MainProductDetail::downloadTemplate', ['as' => 'main_product_detail.template', 'filter' => 'permission:mainproduct.import']);
 });
 
 // Main Bom
@@ -413,6 +423,13 @@ $routes->group('main_pricelist_detail', ['filter' => 'auth'], function($routes) 
     $routes->post('', 'MainPricelistDetail::create', ['as' => 'main_pricelist_detail.create', 'filter' => 'permission:mainpricelist.manage']);
     $routes->post('update/(:num)', 'MainPricelistDetail::update/$1', ['as' => 'main_pricelist_detail.update', 'filter' => 'permission:mainpricelist.manage']);
     $routes->get('delete/(:num)', 'MainPricelistDetail::delete/$1', ['as' => 'main_pricelist_detail.delete', 'filter' => 'permission:mainpricelist.manage']);
+
+    // Mengisi satuan harga yang masih kosong. Digerbangi izin yang SAMA dengan
+    // menyunting baris (`manage`) — ia memang menyunting baris, hanya beberapa
+    // sekaligus, jadi tidak pantas lebih murah.
+    $routes->post('fill-units/(:num)', 'MainPricelistDetail::fillMissingUnits/$1', [
+        'as' => 'main_pricelist_detail.fill_units', 'filter' => 'permission:mainpricelist.manage',
+    ]);
     
     $routes->post('import', 'MainPricelistDetail::import', ['as' => 'main_pricelist_detail.import', 'filter' => 'permission:mainpricelist.import']);
     $routes->get('template', 'MainPricelistDetail::downloadTemplate', ['as' => 'main_pricelist_detail.template', 'filter' => 'permission:mainpricelist.import']);
@@ -662,6 +679,18 @@ $routes->group('transaction_material', ['filter' => 'auth'], function($routes) {
         'as' => 'transaction_material.deleteOthersLine',
         'filter' => 'permission:transaction_material.material'
     ]);
+
+    // Menetapkan harga baris Others Material yang belum berharga.
+    //
+    // Digerbangi `transaction_material.approve`, BUKAN `.material` seperti
+    // tetangganya: menambah dan menghapus baris adalah pekerjaan pelaksana,
+    // sedangkan menetapkan nilainya adalah keputusan pemberi kerja (§4). Izin
+    // itu juga terdaftar `principalOnly`, jadi kedudukan perusahaannya ikut
+    // diperiksa saat dipakai (§141).
+    $routes->post('price-others-line/(:num)', 'TransactionMaterial::priceOthersLine/$1', [
+        'as' => 'transaction_material.priceOthersLine',
+        'filter' => 'permission:transaction_material.approve'
+    ]);
 });
 
 // Transaction Service
@@ -884,3 +913,24 @@ $routes->group('jurnal-penutup', ['filter' => 'auth'], function ($routes) {
 
 
 
+
+/*
+ * Ubah-massal master data.
+ *
+ * Tidak ada `'filter' => 'permission:...'` di sini, dan itu disengaja: izin yang
+ * berlaku berbeda per modul dan baru diketahui setelah segmennya dibaca
+ * (`products.edit` untuk Products, `subcons.process` untuk keanggotaan company).
+ * Pemeriksaannya dikerjakan `BulkUpdateService::assertPermitted()` — di dalam
+ * mesin yang menulis, sehingga tidak ada jalur tulis yang dapat melewatinya.
+ *
+ * Segmen tetap (`fields`, `apply`, `link`, `unlink`) mendahului nama modul
+ * supaya tidak ada rute yang saling menutupi.
+ */
+$routes->group('bulk-edit', ['filter' => 'auth'], function ($routes) {
+    $routes->get('fields/(:segment)', 'BulkEdit::fields/$1', ['as' => 'bulk_edit.fields']);
+    $routes->post('apply/(:segment)', 'BulkEdit::apply/$1', ['as' => 'bulk_edit.apply']);
+
+    $routes->get('link/(:segment)', 'BulkEdit::linkForm/$1', ['as' => 'bulk_edit.link.form']);
+    $routes->post('link/(:segment)', 'BulkEdit::link/$1', ['as' => 'bulk_edit.link']);
+    $routes->post('unlink/(:segment)', 'BulkEdit::unlink/$1', ['as' => 'bulk_edit.unlink']);
+});

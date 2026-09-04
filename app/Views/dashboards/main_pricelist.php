@@ -8,8 +8,12 @@
                 <h2 class="text-white pb-2 fw-bold">Main Pricelist Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system main Pricelist</h5>
             </div>
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'main_pricelists'; $bulkTable = '#productsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+            </div>
             <?php if (user_permission('mainpricelist.import') || user_permission('mainpricelist.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+                <div class="py-2 py-md-0 ml-2">
                     <?php if (user_permission('mainpricelist.import')) { ?>
                         <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importPricelistModal">
                             <i class="fa fa-upload"></i> Import Pricelist
@@ -113,6 +117,7 @@
                         <table id="productsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Number</th>
                                     <th>Subcon</th>
@@ -126,6 +131,7 @@
                                 <?php $counter = 1; ?>
                                 <?php foreach ($main_pricelists as $product): ?>
                                 <tr class="product-row" data-level="1">
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $product['id'] ?>"></td>
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td><?= esc($product['number']) ?></td>
                                     <td><?= esc($product['subcon_name']) ?></td>
@@ -184,7 +190,7 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('mainpricelist.process')) { ?>
+                                            <?php if (user_permission('products.process')) { ?>
                                                 <button type="button" class="btn btn-link btn-success" 
                                                         onclick="addData('<?= route('dashboard.product.pricelists', $product['id']) ?>')" 
                                                         data-original-title="Pricelist"
@@ -253,6 +259,18 @@
                         <table class="table table-detail-pricelist">
                             <tr>
                                 <td>FG/Material</td>
+                                <?php
+                                    /*
+                                     * §12: harga selalu punya satuan.
+                                     *
+                                     * Form ini satu-satunya jalur tulis yang dulu tidak
+                                     * menanyakannya, sehingga barisnya tersimpan dengan
+                                     * `pricing_unit_id` kosong dan tidak dapat dipakai
+                                     * menghitung PO. Ketiga jalur lain (Detail -> Add,
+                                     * Import Excel, Pricelist material) sudah mewajibkannya.
+                                     */
+                                ?>
+                                <td>Satuan Harga</td>
                                 <td>Total Price</td>
                                 <td>Opsi</td>
                             </tr>
@@ -260,8 +278,17 @@
                                 <td>
                                     <select class="form-control main_product_id" data-live-search="true" name="main_product_id[]" >
                                         <option value="">Select FG/Material</option>
-                                        <?php foreach ($main_products as $unit): ?>
-                                            <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
+                                        <?php foreach ($main_products as $p): ?>
+                                            <?php /* `data-unit-id`: satuan stok produk, dipakai MENGUSULKAN satuan harga. */ ?>
+                                            <option value="<?= $p['id'] ?>" data-unit-id="<?= $p['unit_id'] ?? '' ?>"><?= esc($p['code']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </td>
+                                <td>
+                                    <select class="form-control pricing_unit_id" name="pricing_unit_id[]">
+                                        <option value="">Pilih satuan</option>
+                                        <?php foreach ($units as $u): ?>
+                                            <option value="<?= $u['id'] ?>"><?= esc($u['name']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </td>
@@ -278,8 +305,17 @@
                                 <td>
                                     <select class="form-control main_product_id" data-live-search="true" name="main_product_id[]" >
                                         <option value="">Select FG/Material</option>
-                                        <?php foreach ($main_products as $unit): ?>
-                                            <option value="<?= $unit['id'] ?>"><?= esc($unit['code']) ?></option>
+                                        <?php foreach ($main_products as $p): ?>
+                                            <?php /* `data-unit-id`: satuan stok produk, dipakai MENGUSULKAN satuan harga. */ ?>
+                                            <option value="<?= $p['id'] ?>" data-unit-id="<?= $p['unit_id'] ?? '' ?>"><?= esc($p['code']) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </td>
+                                <td>
+                                    <select class="form-control pricing_unit_id" name="pricing_unit_id[]">
+                                        <option value="">Pilih satuan</option>
+                                        <?php foreach ($units as $u): ?>
+                                            <option value="<?= $u['id'] ?>"><?= esc($u['name']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </td>
@@ -529,7 +565,8 @@
             order: [],
             columnDefs: [
                 {
-                    targets: 0,
+                    // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                     orderable: false
                 }
             ]
@@ -537,7 +574,7 @@
 
         table.on('order.dt search.dt draw.dt', function() {
             let i = 1;
-            table.column(0, {search:'applied', order:'applied', page:'current'})
+            table.column(1, {search:'applied', order:'applied', page:'current'})
                 .nodes()
                 .each(function(cell) {
                     cell.innerHTML = i++;
@@ -624,6 +661,33 @@ $('#importProductModal').on('hidden.bs.modal', function () {
     $('.selectpicker').selectpicker('refresh');
 });
 
+/*
+ * Saat produk dipilih, usulkan satuan harga = satuan stok produk itu.
+ *
+ * Tiga hal yang menentukan bentuknya, dan ketiganya berbeda dari layar Detail
+ * yang menjadi contohnya (`main_pricelist_detail.php:525`):
+ *
+ *  - didelegasikan ke `document`, karena barisnya digandakan setelah halaman
+ *    dimuat oleh `.btn-add-row`;
+ *  - satuannya dicari DI DALAM BARIS YANG SAMA (`closest('tr')`), bukan lewat
+ *    id global — id yang sama pada banyak baris baru terlihat salah setelah
+ *    baris kedua ditambahkan;
+ *  - hanya mengisi yang MASIH KOSONG, supaya pilihan yang sudah dibuat operator
+ *    tidak ditimpa diam-diam ketika ia mengganti produknya.
+ */
+$(document).on('change', '.main_product_id', function () {
+    var unitId = $(this).find(':selected').data('unit-id');
+    var target = $(this).closest('tr').find('.pricing_unit_id');
+
+    if (unitId && target.length && !target.val()) {
+        target.val(String(unitId));
+
+        if (target.hasClass('selectpicker')) {
+            target.selectpicker('refresh');
+        }
+    }
+});
+
 $(document).on('click', '.btn-add-row', function () {
     let html_detail = $('.html-pricelist-detail').first().clone();
 
@@ -641,6 +705,7 @@ $(document).on('click','.btn-delete-row', function() {
 });
 
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>
 
 

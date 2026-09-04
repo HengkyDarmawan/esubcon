@@ -78,9 +78,21 @@
                                         <th>#</th>
                                         <th>Kode Produk</th>
                                         <th>Nama Produk</th>
-                                        <th class="text-right" style="min-width:100px">Qty</th>
-                                        <th class="text-right" style="min-width:130px">Harga Finishing</th>
-                                        <th class="text-right" style="min-width:140px">Total Harga</th>
+                                        <?php
+                                            /*
+                                             * Satuannya dinyatakan, bukan disimpulkan.
+                                             *
+                                             * `transaction_service_details` tidak punya kolom
+                                             * satuan sama sekali: harga jasa memang selalu per
+                                             * pcs. Selama itu tidak tertulis, "Harga Finishing"
+                                             * bisa dibaca sebagai harga per lot — dan §11
+                                             * justru memisahkan satuan harga dari satuan
+                                             * transaksi karena keduanya sering berbeda.
+                                             */
+                                        ?>
+                                        <th class="text-right" style="min-width:100px">Qty (pcs)</th>
+                                        <th class="text-right" style="min-width:130px">Harga Finishing / pcs</th>
+                                        <th class="text-right" style="min-width:140px">Total (qty &times; harga/pcs)</th>
                                         <th>Keterangan</th>
                                     </tr>
                                 </thead>
@@ -107,8 +119,21 @@
                                                        data-index="<?= $i ?>">
                                             </td>
                                             <td class="text-right">
+                                                <?php
+                                                    /*
+                                                     * BCMath, bukan `*` float (§13).
+                                                     *
+                                                     * Angka ini dibandingkan mata dengan yang
+                                                     * dihitung ulang server saat simpan
+                                                     * (`TransactionService::store()`), jadi
+                                                     * keduanya harus memakai aritmetika yang
+                                                     * sama — kalau tidak, selisih pembulatan
+                                                     * membuat layar dan dokumen berbeda tanpa
+                                                     * ada yang salah ketik.
+                                                     */
+                                                ?>
                                                 <span class="total-price" id="total-<?= $i ?>">
-                                                    <?= number_format($row['qty'] * $row['price'], 0, ',', '.') ?>
+                                                    <?= number_format((float) bcmul((string) $row['qty'], (string) $row['price'], 2), 0, ',', '.') ?>
                                                 </span>
                                             </td>
                                             <td><?= esc($row['keterangan']) ?></td>
@@ -120,8 +145,16 @@
                                         <td colspan="5" class="text-right">Grand Total</td>
                                         <td class="text-right" id="grand-total">
                                             <?php
-                                            $grandTotal = array_sum(array_map(fn($r) => $r['qty'] * $r['price'], $data['details']));
-                                            echo number_format($grandTotal, 0, ',', '.');
+                                            $grandTotal = array_reduce(
+                                                $data['details'],
+                                                static fn (string $carry, array $r): string => bcadd(
+                                                    $carry,
+                                                    bcmul((string) $r['qty'], (string) $r['price'], 2),
+                                                    2,
+                                                ),
+                                                '0',
+                                            );
+                                            echo number_format((float) $grandTotal, 0, ',', '.');
                                             ?>
                                         </td>
                                         <td></td>
@@ -186,7 +219,7 @@
                                     <td><?= esc($row['product_name']) ?></td>
                                     <td class="text-right"><?= number_format($row['qty'], 0, ',', '.') ?></td>
                                     <td class="text-right"><?= number_format($row['price'], 0, ',', '.') ?></td>
-                                    <td class="text-right"><?= number_format($row['qty'] * $row['price'], 0, ',', '.') ?></td>
+                                    <td class="text-right"><?= number_format((float) bcmul((string) $row['qty'], (string) $row['price'], 2), 0, ',', '.') ?></td>
                                     <td><?= esc($row['keterangan']) ?></td>
                                 </tr>
                             <?php endforeach ?>
@@ -195,7 +228,15 @@
                             <tr class="font-weight-bold">
                                 <td colspan="5" class="text-right">Grand Total</td>
                                 <td class="text-right">
-                                    <?= number_format(array_sum(array_map(fn($r) => $r['qty'] * $r['price'], $data['details'])), 0, ',', '.') ?>
+                                    <?= number_format((float) array_reduce(
+                                        $data['details'],
+                                        static fn (string $carry, array $r): string => bcadd(
+                                            $carry,
+                                            bcmul((string) $r['qty'], (string) $r['price'], 2),
+                                            2,
+                                        ),
+                                        '0',
+                                    ), 0, ',', '.') ?>
                                 </td>
                                 <td></td>
                             </tr>

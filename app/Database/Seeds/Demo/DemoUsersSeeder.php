@@ -61,15 +61,17 @@ final class DemoUsersSeeder extends Seeder
         // bahwa lingkup data mengikuti PERUSAHAAN, bukan orangnya.
         ['principal.irc',  'principal',      DemoScenario::IRC,   self::ACTIVE, false],
         ['principal.irc2', 'principal',      DemoScenario::IRC,   self::ACTIVE, false],
-        ['qc.irc',         'admin_checkup3', DemoScenario::IRC,   self::ACTIVE, false],
+        ['qc.irc',         'qc',             DemoScenario::IRC,   self::ACTIVE, false],
 
-        // Sisi penerima kerja.
+        // Sisi penerima kerja. Kedua QC tiap subcon memakai peran yang SAMA;
+        // yang membedakan tahapnya adalah penugasan di `DemoQcAssignmentsSeeder`
+        // — qc1 memegang tahap 2, qc2 memegang tahap akhir.
         ['subcon.wki',     'penjahit',       DemoScenario::WKI,   self::ACTIVE, false],
-        ['qc1.wki',        'admin_checkup2', DemoScenario::WKI,   self::ACTIVE, false],
-        ['qc2.wki',        'admin_checkup3', DemoScenario::WKI,   self::ACTIVE, false],
+        ['qc1.wki',        'qc',             DemoScenario::WKI,   self::ACTIVE, false],
+        ['qc2.wki',        'qc',             DemoScenario::WKI,   self::ACTIVE, false],
         ['subcon.nexa',    'penjahit',       DemoScenario::NEXA,  self::ACTIVE, false],
-        ['qc1.nexa',       'admin_checkup2', DemoScenario::NEXA,  self::ACTIVE, false],
-        ['qc2.nexa',       'admin_checkup3', DemoScenario::NEXA,  self::ACTIVE, false],
+        ['qc1.nexa',       'qc',             DemoScenario::NEXA,  self::ACTIVE, false],
+        ['qc2.nexa',       'qc',             DemoScenario::NEXA,  self::ACTIVE, false],
 
         // Dua kasus penolakan — lihat docblock kelas.
         ['subcon.banned',  'penjahit',       DemoScenario::NEXA,  self::BANNED, false],

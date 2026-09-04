@@ -8,7 +8,11 @@
                 <h2 class="text-white pb-2 fw-bold">Company Users Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage users for <?= esc($subcon['name']) ?> (<?= esc($subcon['code']) ?>)</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0">
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'subcon_users'; $bulkTable = '#subconUsersTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+            </div>
+            <div class="py-2 py-md-0 ml-2">
                 <a href="<?= route('dashboard.subcons') ?>" class="btn btn-white btn-border btn-round mr-2">
                     <i class="fa fa-arrow-left"></i> Back to Company
                 </a>
@@ -98,6 +102,7 @@
                         <table id="subconUsersTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Username</th>
                                     <th>Email</th>
@@ -109,6 +114,7 @@
                             <tbody>
                                 <?php foreach ($subconUsers as $subconUser): ?>
                                 <tr>
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $subconUser['subcon_user_id'] ?>"></td>
                                     <td></td>
                                     <td><?= esc($subconUser['username']) ?></td>
                                     <td><?= esc($subconUser['email']) ?></td>
@@ -265,7 +271,8 @@ $(document).ready(function() {
         order: [],
         columnDefs: [
             {
-                targets: 0,
+                // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                 orderable: false
             }
         ]
@@ -273,7 +280,7 @@ $(document).ready(function() {
 
     table.on('order.dt search.dt draw.dt', function() {
         let i = 1;
-        table.column(0, {search:'applied', order:'applied', page:'current'})
+        table.column(1, {search:'applied', order:'applied', page:'current'})
              .nodes()
              .each(function(cell) {
                  cell.innerHTML = i++;
@@ -294,4 +301,5 @@ function deleteSubconUser(subconUserId, userName) {
     $('#deleteSubconUserModal').modal('show');
 }
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

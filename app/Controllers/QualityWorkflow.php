@@ -43,9 +43,39 @@ final class QualityWorkflow extends BaseController
         }
 
         return view('quality_workflows/index', [
-            'title'     => '- Alur QC',
-            'workflows' => $rows,
+            'title'      => '- Alur QC',
+            'workflows'  => $rows,
+            // Kandidat petugas per perusahaan, untuk penyunting tahap.
+            // Dikirim dari sini dan bukan dicari view: §5 menentukan siapa yang
+            // boleh muncul sebagai pilihan, dan keputusan seperti itu tidak
+            // tinggal di template.
+            'candidates' => $this->qcCandidates($rows),
         ]);
+    }
+
+    /**
+     * Pengguna QC yang boleh ditugaskan, dikelompokkan per perusahaan.
+     *
+     * @param  list<array<string, mixed>> $rows
+     * @return array<string, list<array{id:int, username:string}>>
+     */
+    private function qcCandidates(array $rows): array
+    {
+        $service    = ServiceFactory::qcStageAssignmentService();
+        $candidates = [];
+
+        foreach ($rows as $row) {
+            // Alur bawaan (`subcon_id` null) sengaja tidak punya kandidat: ia
+            // dipakai bersama setiap subcon yang belum punya alur sendiri,
+            // sehingga petugas di sana akan menggerbangi lot perusahaan lain.
+            if ($row['subcon_id'] === null) {
+                continue;
+            }
+
+            $candidates[(string) $row['subcon_id']] = $service->candidatesFor((int) $row['subcon_id']);
+        }
+
+        return $candidates;
     }
 
     /** Riwayat revisi satu alur — yang lama tetap terbaca (§68). */
@@ -72,15 +102,17 @@ final class QualityWorkflow extends BaseController
      * Terbitkan revisi berikutnya.
      *
      * Tahapnya dikirim sebagai deret sejajar `stage_name[]`, dan yang ditandai
-     * akhir disebut lewat urutannya.
+     * akhir disebut lewat urutannya. Petugas tiap tahap menyertainya sebagai
+     * `assignees[i][]`, sejajar pada indeks yang sama.
      */
     public function save(): RedirectResponse
     {
         $subconId = $this->request->getPost('subcon_id');
         $subconId = $subconId === null || $subconId === '' ? null : (int) $subconId;
 
-        $names   = $this->request->getPost('stage_name') ?? [];
-        $finalAt = (int) $this->request->getPost('final_index');
+        $names     = $this->request->getPost('stage_name') ?? [];
+        $assignees = (array) ($this->request->getPost('assignees') ?? []);
+        $finalAt   = (int) $this->request->getPost('final_index');
 
         $steps = [];
 
@@ -92,6 +124,14 @@ final class QualityWorkflow extends BaseController
             $steps[] = [
                 'stage_name' => (string) $name,
                 'is_final'   => $i === $finalAt,
+
+                // Larik kosong dan ketiadaan kunci BEDA artinya di
+                // `QualityWorkflowService::normalize()`: yang pertama berarti
+                // "tidak ada petugas", yang kedua "pertahankan yang sekarang".
+                // Layar ini selalu menampilkan kolomnya, jadi ia selalu
+                // berbicara — sekalipun jawabannya kosong karena tidak satu pun
+                // dipilih (select multiple tanpa pilihan tidak mengirim apa-apa).
+                'assignees' => array_map('intval', (array) ($assignees[$i] ?? [])),
             ];
         }
 

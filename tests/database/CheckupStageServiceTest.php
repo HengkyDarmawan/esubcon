@@ -49,6 +49,9 @@ final class CheckupStageServiceTest extends CIUnitTestCase
     private int $stockId;
     private int $fourStageStockId;
 
+    /** Petugas QC fixture — ditugaskan pada setiap tahap kedua ke atas. */
+    private int $qcUserId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -189,6 +192,7 @@ final class CheckupStageServiceTest extends CIUnitTestCase
             good: '90',
             ng: '5',
             revisionReason: 'Salah hitung saat pencatatan pertama',
+            actorId: $this->qcUserId,
         );
 
         $this->assertSame(
@@ -211,6 +215,7 @@ final class CheckupStageServiceTest extends CIUnitTestCase
             good: '93',
             ng: '2',
             revisionReason: 'Tiga unit terlewat dihitung',
+            actorId: $this->qcUserId,
         );
 
         $this->assertSame(0, bccomp('93', $this->stock($this->stockId), 6));
@@ -272,7 +277,14 @@ final class CheckupStageServiceTest extends CIUnitTestCase
 
     // ------------------------------------------------------------- bantuan
 
-    /** @return array{stage_id:int, is_final:bool, movement_id:int|null} */
+    /**
+     * @return array{stage_id:int, is_final:bool, movement_id:int|null}
+     *
+     * Aktornya petugas QC fixture. Sejak tahap tanpa petugas berhenti terbuka
+     * (§4), sebuah alur baru sah bila petugas tiap tahapnya sudah ditetapkan —
+     * jadi menyertakan aktor di sini bukan melunakkan pengujian, melainkan
+     * membuat fixture-nya menggambarkan konfigurasi yang benar-benar mungkin.
+     */
     private function confirm(int $sequence, string $good, string $ng): array
     {
         return $this->stages->confirm(
@@ -280,6 +292,7 @@ final class CheckupStageServiceTest extends CIUnitTestCase
             sequence: $sequence,
             good: $good,
             ng: $ng,
+            actorId: $this->qcUserId,
         );
     }
 
@@ -291,6 +304,7 @@ final class CheckupStageServiceTest extends CIUnitTestCase
             sequence: $sequence,
             good: $good,
             ng: $ng,
+            actorId: $this->qcUserId,
         );
     }
 
@@ -318,6 +332,12 @@ final class CheckupStageServiceTest extends CIUnitTestCase
             $subconIds[] = (int) $db->insertID();
         }
         [$this->subconId, $this->fourStageSubconId] = $subconIds;
+
+        // Petugas QC dibuat lebih dulu; `addWorkflow()` menugaskannya pada tiap
+        // tahap kedua ke atas. Tanpa itu alurnya tidak sah menurut §4 — tahap
+        // tanpa petugas tidak dapat dijalankan siapa pun, dan lot berhenti di
+        // sana.
+        $this->qcUserId = $this->addQcUser();
 
         $this->addWorkflow($this->subconId, [
             [1, 'Initial Checkup', false, 1],
@@ -358,7 +378,53 @@ final class CheckupStageServiceTest extends CIUnitTestCase
                  VALUES (?, ?, ?, ' . ($isFinal ? 'true' : 'false') . ', ?, NOW(), NOW())',
                 [$workflowId, $sequence, $name, $slot],
             );
+
+            // Tahap pertama sengaja dibiarkan tanpa petugas: ia dicatat
+            // pelaksana produksi saat membuat lot, bukan oleh QC.
+            if ($sequence > 1) {
+                $stepId = (int) $db->query(
+                    'SELECT id FROM quality_workflow_steps WHERE quality_workflow_id = ? AND sequence = ?',
+                    [$workflowId, $sequence],
+                )->getFirstRow('array')['id'];
+
+                $db->table('quality_workflow_step_users')->insert([
+                    'workflow_step_id' => $stepId,
+                    'user_id'          => $this->qcUserId,
+                    'created_at'       => $now,
+                ]);
+            }
         }
+    }
+
+    /**
+     * Seorang pengguna berkedudukan QC, anggota kedua perusahaan fixture.
+     *
+     * Dibuat langsung, bukan lewat `EmployeeAccountService`: yang diuji berkas
+     * ini adalah aritmetika tahap, dan fixture yang ikut menjalankan penerbitan
+     * akun akan gagal karena sebab yang tidak ada hubungannya dengan itu.
+     */
+    private function addQcUser(): int
+    {
+        $db  = db_connect();
+        $now = date('Y-m-d H:i:s');
+
+        $role = $db->table('roles')
+            ->select('id')
+            ->where('role_type', 'QC')
+            ->where('deleted_at', null)
+            ->get(1)->getFirstRow('array');
+
+        $db->table('users')->insert([
+            'role_id'    => (int) $role['id'],
+            'username'   => 'CSSTEST-QC',
+            'email'      => 'csstest-qc@example.test',
+            'password'   => password_hash('x', PASSWORD_DEFAULT),
+            'telp'       => '0',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return (int) $db->insertID();
     }
 
     /** @return array{0:int,1:int} id checkup dan id baris stok FG-nya */
@@ -422,8 +488,10 @@ final class CheckupStageServiceTest extends CIUnitTestCase
         $db->query("DELETE FROM main_products WHERE code LIKE 'CSSTEST-%'");
         $db->query("DELETE FROM machines WHERE code LIKE 'CSSTEST-%'");
         $db->query("DELETE FROM employees WHERE code LIKE 'CSSTEST-%'");
+        $db->query("DELETE FROM quality_workflow_step_users WHERE workflow_step_id IN (SELECT id FROM quality_workflow_steps WHERE quality_workflow_id IN (SELECT id FROM quality_workflows WHERE name = 'CSSTEST Workflow'))");
         $db->query("DELETE FROM quality_workflow_steps WHERE quality_workflow_id IN (SELECT id FROM quality_workflows WHERE name = 'CSSTEST Workflow')");
         $db->query("DELETE FROM quality_workflows WHERE name = 'CSSTEST Workflow'");
         $db->query("DELETE FROM subcons WHERE code LIKE 'CSSTEST-%'");
+        $db->query("DELETE FROM users WHERE username = 'CSSTEST-QC'");
     }
 }

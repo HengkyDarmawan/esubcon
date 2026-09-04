@@ -56,24 +56,13 @@ class TransactionDetail extends Model
     protected $beforeDelete   = [];
     protected $afterDelete    = [];
 
-    public function getDetailsWithProducts($purchaseOrderId)
-    {
-        $today = date("Y-m-d");
-        return $this->from('purchase_order_details pod')
-                    ->select('pod.*, 
-                             p.name as product_name,
-                             p.code as product_code,
-                             COALESCE(prd.total_price, 0) as product_price,
-                             u.name as product_unit,
-                             u.name as unit_name,
-                             (pod.quantity * prd.total_price) as line_total')
-                   ->join('main_product_details pd', 'pd.id = pod.product_id','left')
-                   ->join('main_products p', 'p.id = pd.main_product_id','left')
-                   ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
-                   ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id AND '$today' BETWEEN pr.start_date AND pr.end_date", 'left')
-                   ->join('units u', 'u.id = p.unit_id', 'left')
-                   ->where('pod.purchase_order_id', $purchaseOrderId)
-                   ->orderBy('pod.id', 'ASC')
-                   ->findAll();
-    }
+    /*
+     * `getDetailsWithProducts()` DIHAPUS.
+     *
+     * Ia menghitung `(pod.quantity * prd.total_price) as line_total` — perkalian
+     * mentah tanpa konversi satuan (§12) — dan tidak dipanggil satu tempat pun.
+     * Namanya sama persis dengan method hidup di `PurchaseOrderDetail`, sehingga
+     * mudah dikira jalur yang dipakai; justru itu yang membuatnya perlu dibuang,
+     * bukan dibiarkan. Subtotal yang benar dihitung `PricingService`.
+     */
 }

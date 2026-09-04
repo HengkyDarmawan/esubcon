@@ -6,8 +6,10 @@
 > dan aturan isolasi perusahaan.
 >
 > Sumber sahih seluruh isi berkas ini adalah kode: `DemoUsersSeeder::USERS`
-> (`app/Database/Seeds/Demo/DemoUsersSeeder.php:57-77`). Bila keduanya berselisih,
-> kode yang benar dan dokumen ini yang harus diperbarui.
+> untuk akunnya, `Config\AccessMap` untuk hak aksesnya, dan
+> `DemoQcAssignmentsSeeder::ASSIGNMENTS` untuk penugasan tahap QC. Bila dokumen
+> ini berselisih dengan ketiganya, kode yang benar dan dokumen ini yang harus
+> diperbarui.
 
 ---
 
@@ -57,13 +59,13 @@ lewat email (baris 110).
 | `superadmin` | `admin` | SUPER_ADMIN | — *(sengaja tanpa perusahaan)* | administrasi sistem |
 | `principal.irc` | `principal` | PRINCIPAL | PT IRC INOAC INDONESIA (`main = 1`) | pengguna operasional induk |
 | `principal.irc2` | `principal` | PRINCIPAL | PT IRC INOAC INDONESIA | orang kedua di perusahaan yang sama |
-| `qc.irc` | `admin_checkup3` | QC | PT IRC INOAC INDONESIA | QC sisi induk |
+| `qc.irc` | `qc` | QC | PT IRC INOAC INDONESIA | QC sisi induk, ditugaskan pada tahap akhir |
 | `subcon.wki` | `penjahit` | SUBCON | PT WASA KHARISMA INDONESIA | pelaksana produksi |
-| `qc1.wki` | `admin_checkup2` | QC | PT WASA KHARISMA INDONESIA | naikkan lot 1 → 2 |
-| `qc2.wki` | `admin_checkup3` | QC | PT WASA KHARISMA INDONESIA | naikkan lot 2 → 3 |
+| `qc1.wki` | `qc` | QC | PT WASA KHARISMA INDONESIA | ditugaskan pada tahap 2 |
+| `qc2.wki` | `qc` | QC | PT WASA KHARISMA INDONESIA | ditugaskan pada tahap 3 (akhir) |
 | `subcon.nexa` | `penjahit` | SUBCON | PT NEXA MANDIRI SENTOSA | pelaksana produksi |
-| `qc1.nexa` | `admin_checkup2` | QC | PT NEXA MANDIRI SENTOSA | naikkan lot 1 → 2 |
-| `qc2.nexa` | `admin_checkup3` | QC | PT NEXA MANDIRI SENTOSA | naikkan lot 2 → 3 |
+| `qc1.nexa` | `qc` | QC | PT NEXA MANDIRI SENTOSA | ditugaskan pada tahap 2 |
+| `qc2.nexa` | `qc` | QC | PT NEXA MANDIRI SENTOSA | ditugaskan pada tahap 3 (akhir) |
 | `subcon.banned` | `penjahit` | SUBCON | PT NEXA MANDIRI SENTOSA | keanggotaan diblokir — lihat bagian 5 |
 | `user.dihapus` | `penjahit` | SUBCON | PT WASA KHARISMA INDONESIA | pengguna terhapus — lihat bagian 5 |
 
@@ -133,26 +135,128 @@ disediakan supaya celah tersebut dapat dilihat dengan mata, bukan dikira-kira.
 ## 6. Hak per peran, sekilas
 
 Rinciannya di [`audit/PERMISSION_MATRIX.md`](audit/PERMISSION_MATRIX.md) dan
-`DemoRolePermissionsSeeder`; tabel ini hanya untuk memilih akun mana yang dipakai
+`app/Config/AccessMap.php`; tabel ini hanya untuk memilih akun mana yang dipakai
 saat menguji sesuatu.
 
 | role | role_type | pegang apa |
 |---|---|---|
 | `admin` | SUPER_ADMIN | seluruh katalog permission (`array_keys($catalog)`), termasuk `users`, `roles`, `menu`, `force_delete`, `restore` |
 | `principal` | PRINCIPAL | master produk/BOM/pricelist, rilis jadwal, setujui permintaan material, terbitkan PO material, kirim material, terima FG, retur. **Tanpa** administrasi sistem dan tanpa `force_delete`/`restore` |
-| `penjahit` | SUBCON | jadwalnya sendiri, ajukan permintaan material, tambah Other Material, terima material, jalankan produksi, kirim FG. **Tanpa** `checkups.process*` — menaikkan tahap adalah wewenang QC |
-| `admin_checkup2` | QC | tahap QC saja + `checkups.process2` (status 1 → 2) |
-| `admin_checkup3` | QC | tahap QC saja + `checkups.process` (status 2 → 3) |
+| `penjahit` | SUBCON | jadwalnya sendiri, ajukan permintaan material, keluarkan material ke produksi, terima material, jalankan produksi, kirim FG. **Tanpa** `checkups.process` — menaikkan tahap adalah wewenang QC |
+| `qc` | QC | tahap QC saja, plus `checkups.process`. **Tahap mana** yang boleh dijalankannya bukan urusan peran — lihat bagian 7 |
 
-Kedua peran QC hanya berbeda pada satu hak itu; selebihnya identik
-(`DemoRolePermissionsSeeder::QC_BASE` dan `QC_STAGE`). Hibah ini disusun dari
-tanggung jawab §4, **bukan** disalin dari dump lama — di dump, `admin_checkup3`
-memegang 117 dari 144 permission dan `penjahit` memegang `mainbom.*`, yang
-membuat dataset tidak berguna untuk membuktikan hal yang justru ingin diuji.
+`principal` juga memegang `employees.*` termasuk `employees.manage`: PT IRC yang
+mendata karyawan tiap subcon dan menerbitkan akun QC-nya. Ia sengaja **tidak**
+diberi `users.create` — lihat bagian 7.
+
+Hibah ini disusun dari tanggung jawab §4, **bukan** disalin dari dump lama — di
+dump, `admin_checkup3` memegang 117 dari 144 permission dan `penjahit` memegang
+`mainbom.*`, yang membuat dataset tidak berguna untuk membuktikan hal yang
+justru ingin diuji.
+
+Sumber sahihnya kini satu berkas: `app/Config/AccessMap.php`, dikunci
+`roles.role_type`. Seeder demo dan migration `ApplyAccessMap` sama-sama
+membacanya, dan `php spark access:audit` membuktikan database tidak menyimpang
+darinya.
 
 ---
 
-## 7. Akun seeder dump lama tidak dicantumkan
+## 7. Tahap QC: ditentukan penugasan, bukan nama peran
+
+Hanya ada **satu** peran QC (`qc`). Yang membedakan "siapa pegang tahap berapa"
+adalah baris di `quality_workflow_step_users` — satu baris berarti *pengguna ini
+boleh menutup tahap ini*.
+
+Sebelumnya pembedaan itu dipahat pada nama peran: `admin_checkup2` untuk tahap
+1→2 dan `admin_checkup3` untuk tahap 2→3. Cara itu tidak dapat menyatakan tahap
+keempat, tidak dapat berbeda antar perusahaan, dan — yang paling penting — sudah
+tidak menegakkan apa pun: layar checkup membuka tombol Process bila penggunanya
+punya **salah satu** dari kedua izin, dan di sisi server tidak ada satu baris pun
+yang memeriksa tahap.
+
+### Cara menyiapkan seorang QC
+
+Semuanya dari **satu layar**, oleh PT IRC (peran `principal`) — tidak perlu
+SUPER_ADMIN, dan tidak perlu menyentuh layar Users:
+
+1. **Master Data → Employees → Add Employee.** Isi nama dan posisi, pilih
+   **perusahaannya**, lalu centang **"Beri akun login sebagai QC"** dan isi
+   username, email, kata sandinya.
+2. **Master Data → Alur QC** → pilih perusahaan itu → pada tahap yang dimaksud,
+   centang nama karyawan tadi di kolom **Petugas** → simpan.
+3. Perlu tahap keempat? Tambah tahapnya di layar yang sama lalu centang
+   petugasnya. Tanpa peran baru, tanpa izin baru, tanpa menyentuh kode.
+
+Karyawan yang sudah terdata tetapi belum punya akun cukup ditekan tombol
+**"Beri akun"** di kolom Akun login. Untuk mencabutnya, tombol **"cabut"** di
+baris yang sama.
+
+Akun yang terbit **selalu** berperan QC dan langsung menjadi anggota perusahaan
+karyawan itu. Perannya ditetapkan server (`EmployeeAccountService`), bukan
+dikirim dari layar — principal karena itu tidak dapat menerbitkan akun
+SUPER_ADMIN lewat pintu ini, dan memang tidak diberi izin `users.create`.
+
+Layar Employees bergerbang `employees.create`/`employees.manage` dan layar Alur
+QC bergerbang `quality_workflows.edit` — ketiganya dipegang PRINCIPAL (§45, §51).
+
+### Aturan yang berlaku
+
+- **Tahap tanpa petugas tidak dapat dijalankan siapa pun** — termasuk
+  superadmin. Lot berhenti di sana sampai petugasnya ditetapkan, dan layar
+  daftar checkup mengatakan alasannya (*"berhenti: tahap ini belum ada
+  petugasnya"*) alih-alih sekadar menyembunyikan tombol.
+- **Kecuali tahap pertama.** Ia dicatat pelaksana produksi saat membuat lot,
+  bukan oleh QC, jadi memang dibiarkan tanpa petugas.
+- Yang dapat ditugaskan hanyalah **karyawan perusahaan itu yang punya akun
+  login**. Karyawan tanpa akun tidak muncul sebagai pilihan.
+- Penegakannya di **server**, pada `CheckupStageService::confirm()` — bukan
+  sekadar tombol yang disembunyikan. Menekan POST langsung pun ditolak.
+- Menyimpan revisi alur **membawa serta** penugasannya, dicocokkan lewat urutan
+  tahap. Tahap yang dihapus pada revisi baru kehilangan petugasnya.
+- Mencabut akun seorang karyawan ikut melepas penugasannya, dan **memberi tahu**
+  bila itu membuat sebuah tahap kehilangan seluruh petugasnya.
+- `php spark access:audit` melaporkan tahap tanpa petugas, petugas yang sudah
+  tidak berhak, dan karyawan yang belum punya perusahaan.
+
+### Melihat hasil tiap tahap
+
+Tombol **Detail** pada daftar checkup menampilkan rincian per tahap — untuk
+berapa pun jumlah tahapnya, bukan tiga:
+
+| # | Tahap | Pemeriksa | Tanggal | Masuk | OK | NG | Rev |
+|---|---|---|---|---|---|---|---|
+| 1 | Pemeriksaan Awal | Siti Rahmawati | 04/09 | 520 | 512 | 8 | 0 |
+| 2 | QC Tahap 2 | Budi Santoso | 04/09 | 512 | 508 | 4 | 0 |
+| 3 | QC Akhir *(akhir)* | Agus Prasetyo | 04/09 | 508 | 500 | 8 | 0 |
+
+Baris pertama "Masuk" adalah jumlah yang diproduksi; tiap tahap berikutnya
+menerima OK tahap sebelumnya (§48). Sumbernya `checkup_stages` — sama dengan
+yang dibaca modal Process, jadi kedua layar tidak dapat menunjukkan angka yang
+berbeda.
+
+### Susunan pada dataset demo
+
+Tiap perusahaan punya karyawannya sendiri, sebagian berakun dan sebagian tidak
+(`DemoEmployeesSeeder`):
+
+| perusahaan | karyawan | akun | tahap yang dipegang |
+|---|---|---|---|
+| IRC | Dewi Lestari | `qc.irc` | 2 dan 3 |
+| IRC | Rina Kusumawati | — | — |
+| WKI | Siti Rahmawati | — | — |
+| WKI | Budi Santoso | `qc1.wki` | 2 |
+| WKI | Agus Prasetyo | `qc2.wki` | 3 (akhir) |
+| NEXA | Sri Wahyuni | — | — |
+| NEXA | Joko Purnomo | `qc1.nexa` | 2 |
+| NEXA | Lilis Suryani | `qc2.nexa` | 3 (akhir) |
+
+Penugasannya ada di `DemoQcAssignmentsSeeder::ASSIGNMENTS`. Perhatikan Dewi
+memegang **dua** tahap sekaligus: satu orang boleh memegang lebih dari satu
+tahap — yang tidak boleh adalah tahap tanpa petugas.
+
+---
+
+## 8. Akun seeder dump lama tidak dicantumkan
 
 `app/Database/Seeds/UsersSeeder.php` (`admin`, `adminwki`, `penjahit2`,
 `admincheckup2`, …) berasal dari dump database lama dan hanya menyimpan **hash
@@ -167,7 +271,7 @@ berisi lima pengguna.
 
 ---
 
-## 8. Peringatan
+## 9. Peringatan
 
 Kredensial di atas untuk dataset **demo/pengembangan**. Satu kata sandi seragam
 dipakai dua belas akun, dan nilainya tertulis terang di dalam repositori — jangan

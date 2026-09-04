@@ -41,6 +41,8 @@ use App\Models\DeliveryProductDetailModel;
 use App\Models\DeliveryMaterialDetailModel;
 use App\Models\MasterCheckupModel;
 use App\Models\NgCheckupModel;
+use App\Services\CompanyScopeService;
+use App\Support\ServiceFactory;
 
 class Dashboard extends BaseController
 {
@@ -222,165 +224,444 @@ class Dashboard extends BaseController
         }
     }
 
+    /**
+     * Dashboard, satu blok per kedudukan (AUDIT_AND_REFACTOR.md §4, §5).
+     *
+     * ---------------------------------------------------------------------
+     * DUA HAL YANG DIPERBAIKI DI SINI
+     *
+     * **1. `principal` tidak punya dashboard sama sekali.** Method ini dulu
+     * menghitung ~20 metrik untuk SETIAP pengguna, lalu view membuang yang tak
+     * terpakai dengan bercabang pada `session('role')` — dan cabangnya hanya
+     * ada tiga: `admin`, `admin_checkup2/3`, `penjahit`. Role `principal` lahir
+     * belakangan dan tidak pernah mendapat cabang, sehingga pengguna
+     * operasional PT IRC melihat halaman kosong.
+     *
+     * Sebabnya bukan kelalaian, melainkan bentuknya: nama role adalah DATA yang
+     * dapat diubah lewat layar Roles, sedangkan cabangnya kode. Sekarang
+     * cabangnya `role_type` — dinyatakan `CompanyScopeService`, dibaca dari
+     * database, dan tidak berubah saat seseorang mengganti nama sebuah peran.
+     * Kedudukan yang belum dikenal pun mendapat halaman, bukan layar kosong.
+     *
+     * **2. Angkanya tidak terkurung perusahaan.** `totalUsers`, `totalSubcons`,
+     * `getLowStockMaterials()`, `getMaterialStockChartData()`, dan daftar
+     * `$subcon` yang menyuapi grafik semuanya menghitung SELURUH sistem.
+     * Seorang subcon karena itu membaca angka perusahaan lain di halaman
+     * pertamanya — §5 dilanggar di tempat yang paling terlihat.
+     *
+     * Penyaringannya kini lewat `CompanyScopeService::applySubconFilter()`,
+     * bukan `where()` yang ditulis ulang di tiap query dan terlupa di
+     * separuhnya.
+     * ---------------------------------------------------------------------
+     * Tiap blok hanya menghitung miliknya sendiri. Itu sekaligus menghapus
+     * pekerjaan yang selama ini terbuang: QC tidak lagi membayar empat grafik
+     * yang tidak pernah ia lihat (§122).
+     */
     public function index()
     {
-        $title = '- Dashboard';
-        $year = date("Y");
-        
-        $dateFrom = $this->request->getGet('date-from') ?: date('Y-m-01');
-        $dateTo = $this->request->getGet('date-to') ?: date('Y-m-t');
+        $dateFrom  = $this->request->getGet('date-from') ?: date('Y-m-01');
+        $dateTo    = $this->request->getGet('date-to') ?: date('Y-m-t');
         $monthYear = $this->request->getGet('month_year') ?: date('Y-m');
 
-        $days           = range(1, (int) date('t'));
-        $month_filter   = explode('-', $monthYear)[1];
-        $year_filter    = explode('-', $monthYear)[0];
-        $mySubconId     = $this->scope()->subconId();
+        $roleType = $this->scope()->roleType();
 
-        // §122: keempat grafik di bawah dulu disusun di dalam perulangan —
-        // satu query per HARI, lalu satu set query per SUBCON. Pada bulan
-        // 31 hari dengan lima subcon itu berarti sekitar 120 query untuk satu
-        // pemuatan dashboard, masing-masing memindai tabel penuh karena
-        // `EXTRACT()` tidak dapat memakai indeks.
-        //
-        // Sekarang tiap grafik satu query beragregasi. Semantiknya
-        // DIPERTAHANKAN apa adanya, termasuk `COUNT` yang di beberapa tempat
-        // mungkin dimaksudkan `SUM` — mengubah arti angka sekaligus dengan
-        // mengubah cara menghitungnya akan membuat keduanya tidak dapat
-        // dibandingkan (§146).
+        $data = [
+            'title'       => '- Dashboard',
+            'dateFrom'    => $dateFrom,
+            'dateTo'      => $dateTo,
+            'monthYear'   => $monthYear,
+            'roleType'    => $roleType,
+            'companyName' => $this->companyLabel(),
 
-        $checkupChart  = $this->buildDailyChart($days, $month_filter, $year_filter);
-        $penjahitChart = $this->buildDailySubconChart($days, $month_filter, $year_filter, $mySubconId);
+            // Dipakai semua blok; keduanya sudah menghormati scope.
+            'totalPO'       => $this->getTotalPO($dateFrom, $dateTo),
+            'totalDelivery' => $this->getTotalDelivery($dateFrom, $dateTo),
+        ];
 
-        $subcon        = $this->subconModel->get()->getResultArray();
-        $checkup2Chart = $this->buildSubconYearChart($subcon, $year);
-        $adminChart    = $this->buildSubconMonthChart($subcon, $month_filter, $year_filter, $year);
+        $data['totalDifference'] = $data['totalPO'] - $data['totalDelivery'];
 
-        $delivery_pending = $this->deliveryProductModel
-            ->where('status', 'pending')
-            ->where('created_at >=', $dateFrom)
-            ->where('created_at <=', $dateTo)
-            ->countAllResults();
-        $delivery_confirm = $this->deliveryProductModel
-            ->where('status', 'confirm')
-            ->where('created_at >=', $dateFrom)
-            ->where('created_at <=', $dateTo)
-            ->countAllResults();
-        // Retur memakai kosakata yang sama dengan pengiriman: draft lalu
-        // confirm. Nama lamanya ('confirmed'/'approved') menghitung dua keadaan
-        // yang tidak pernah ada, sehingga kedua angka ini selalu nol.
-        $retur_confirm = $this->returModel
-            ->where('status', 'confirm')
-            ->where('created_at >=', $dateFrom)
-            ->where('created_at <=', $dateTo)
-            ->countAllResults();
-        $retur_approve = $this->returModel
-            ->where('status', 'draft')
-            ->where('created_at >=', $dateFrom)
-            ->where('created_at <=', $dateTo)
-            ->countAllResults();
-        $checkup2 = $this->checkupModel
-            ->where('status',1)
-            ->where('confirm1_at >=', $dateFrom)
-            ->where('confirm1_at <=', $dateTo)
-            ->countAllResults();
-        $checkup3 = $this->checkupModel
-            ->where('status',2)
-            ->where('confirm2_at >=', $dateFrom)
-            ->where('confirm2_at <=', $dateTo)
-            ->countAllResults();
-        $total_production = $this->checkupModel
-            ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-            ->where('transactions.subcon_id', $this->scope()->subconId())
-            ->where('checkups.created_at >=', $dateFrom)
-            ->where('checkups.created_at <=', $dateTo)
-            ->countAllResults();
-        $total_delivery = $this->deliveryProductModel
-            ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-            ->where('transactions.subcon_id', $this->scope()->subconId())
-            ->where('delivery_products.created_at >=', $dateFrom)
-            ->where('delivery_products.created_at <=', $dateTo)
-            ->countAllResults();
+        $data += match ($roleType) {
+            CompanyScopeService::ROLE_SUPER_ADMIN => $this->adminDashboard($dateFrom, $dateTo, $monthYear),
+            CompanyScopeService::ROLE_PRINCIPAL   => $this->principalDashboard($dateFrom, $dateTo, $monthYear),
+            CompanyScopeService::ROLE_SUBCON      => $this->subconDashboard($dateFrom, $dateTo, $monthYear),
+            CompanyScopeService::ROLE_QC          => $this->qcDashboard($monthYear),
+            // Kedudukan yang belum punya blok tetap mendapat halaman. Dulu ia
+            // mendapat layar kosong tanpa satu pun keterangan.
+            default => [],
+        };
 
-        $product_qty_delivery = $this->productModel
-            ->select("
-                products.name,
-                products.quantity,
-                SUM(delivery_product_details.qty) as quantity_delivery
-            ")
-            ->join('delivery_product_details', 'products.id = delivery_product_details.product_id', 'left')
-            ->where('products.subcon_id', $this->scope()->subconId())
-            ->groupBy('products.id')
+        return view('dashboards/index', $data);
+    }
+
+    /** Perusahaan tempat pengguna ini bernaung, untuk kepala tiap dashboard. */
+    private function companyLabel(): string
+    {
+        if ($this->scope()->isSuperAdmin()) {
+            return 'Seluruh perusahaan';
+        }
+
+        $subconId = $this->scope()->subconId();
+
+        if ($subconId === null) {
+            return 'Tanpa perusahaan';
+        }
+
+        $row = $this->subconModel->select('name')->where('id', $subconId)->get()->getRowArray();
+
+        return $row['name'] ?? 'Tanpa perusahaan';
+    }
+
+    /**
+     * Dashboard SUPER_ADMIN: keadaan sistem, lintas perusahaan.
+     *
+     * @return array<string, mixed>
+     */
+    private function adminDashboard(string $dateFrom, string $dateTo, string $monthYear): array
+    {
+        [$month, $year] = explode('-', $monthYear) + [1 => date('m')];
+
+        return [
+            'delivery_pending' => $this->deliveryCount('pending', $dateFrom, $dateTo),
+            'delivery_confirm' => $this->deliveryCount('confirm', $dateFrom, $dateTo),
+            // Retur memakai kosakata yang sama dengan pengiriman: draft lalu
+            // confirm. Nama lamanya ('confirmed'/'approved') menghitung dua
+            // keadaan yang tidak pernah ada, sehingga kedua angka selalu nol.
+            'retur_confirm'    => $this->returCount('confirm', $dateFrom, $dateTo),
+            'retur_approve'    => $this->returCount('draft', $dateFrom, $dateTo),
+
+            'totalUsers'    => $this->userModel->countAllResults(),
+            'totalSubcons'  => $this->subconModel->countAllResults(),
+            'totalProducts' => $this->scopedProducts()->where('products.is_active', true)->countAllResults(),
+
+            'product_ots' => $this->productOutstanding($dateFrom, $dateTo),
+            'adminChart'  => $this->buildSubconMonthChart($this->visibleSubcons(), $month, $year, date('Y')),
+        ];
+    }
+
+    /**
+     * Dashboard PRINCIPAL: apa yang menunggu KEPUTUSAN sisi pemberi kerja.
+     *
+     * Bukan salinan dashboard admin. §4 menempatkan principal sebagai pengguna
+     * operasional: yang ia butuhkan adalah antrean pekerjaannya — permintaan
+     * material yang menunggu disetujui, PO yang belum tiba, FG yang menunggu
+     * diterima, barang tolak yang belum diputus. Angka-angka sistem seperti
+     * jumlah pengguna bukan urusannya.
+     *
+     * @return array<string, mixed>
+     */
+    private function principalDashboard(string $dateFrom, string $dateTo, string $monthYear): array
+    {
+        [$month, $year] = explode('-', $monthYear) + [1 => date('m')];
+
+        return [
+            'scheduleStatus' => $this->scheduleStatusCounts(),
+
+            // §114: permintaan yang menunggu persetujuan IRC.
+            'pendingRequests' => $this->scopedTable('material_requests')
+                ->where('status', 'SUBMITTED')
+                ->countAllResults(),
+
+            'openMaterialOrders' => $this->openMaterialOrders(),
+
+            // §56-§58: FG yang sudah dikirim subcon tetapi belum diterima, dan
+            // barang tolak yang belum diputus nasibnya.
+            'fgAwaitingReceipt' => $this->deliveryCount('pending', $dateFrom, $dateTo),
+            'undecidedRejections' => $this->undecidedRejections(),
+
+            'retur_confirm' => $this->returCount('confirm', $dateFrom, $dateTo),
+            'retur_approve' => $this->returCount('draft', $dateFrom, $dateTo),
+
+            'product_ots' => $this->productOutstanding($dateFrom, $dateTo),
+            'adminChart'  => $this->buildSubconMonthChart($this->visibleSubcons(), $month, $year, date('Y')),
+        ];
+    }
+
+    /**
+     * Dashboard SUBCON: pekerjaan perusahaannya sendiri.
+     *
+     * @return array<string, mixed>
+     */
+    private function subconDashboard(string $dateFrom, string $dateTo, string $monthYear): array
+    {
+        [$month, $year] = explode('-', $monthYear) + [1 => date('m')];
+
+        $days       = range(1, (int) date('t'));
+        $mySubconId = $this->scope()->subconId();
+
+        return [
+            'total_production' => $this->scopedCheckups()
+                ->where('checkups.created_at >=', $dateFrom)
+                ->where('checkups.created_at <=', $dateTo)
+                ->countAllResults(),
+
+            'total_delivery' => $this->scopedDeliveryProducts()
+                ->where('delivery_products.created_at >=', $dateFrom)
+                ->where('delivery_products.created_at <=', $dateTo)
+                ->countAllResults(),
+
+            // Material yang sudah dikirim IRC tetapi belum dikonfirmasi tiba.
+            'incomingMaterials' => $this->incomingMaterials(),
+
+            'penjahitChart' => $this->buildDailySubconChart($days, $month, $year, $mySubconId),
+
+            'product_qty_delivery' => $this->productModel
+                ->select('products.name, products.quantity, SUM(delivery_product_details.qty) as quantity_delivery')
+                ->join('delivery_product_details', 'products.id = delivery_product_details.product_id', 'left')
+                ->where('products.subcon_id', $mySubconId)
+                ->groupBy('products.id')
+                ->get()
+                ->getResultArray(),
+
+            'allProducts' => $this->productModel
+                ->select('products.name, products.quantity, units.name as unit_name')
+                ->join('units', 'products.unit_id = units.id', 'left')
+                ->where('products.subcon_id', $mySubconId)
+                ->get()
+                ->getResultArray(),
+        ];
+    }
+
+    /**
+     * Dashboard QC: lot yang menunggu TAHAP YANG DITUGASKAN kepadanya.
+     *
+     * Angka lamanya `checkups.status == 1` dan `== 2` — dua cabang mati yang
+     * tidak dapat menyatakan tahap keempat, dan yang berhenti bergerak begitu
+     * `status` mentok di 3 padahal alurnya belum selesai (§70, §71). Yang
+     * dihitung sekarang diturunkan dari catatan tahap, lewat jalan yang sama
+     * dengan tombol Process pada layar checkup — jadi keduanya tidak dapat
+     * berselisih.
+     *
+     * @return array<string, mixed>
+     */
+    private function qcDashboard(string $monthYear): array
+    {
+        [$month, $year] = explode('-', $monthYear) + [1 => date('m')];
+
+        $days = range(1, (int) date('t'));
+
+        $checkupIds = array_map(
+            static fn (array $row): int => (int) $row['id'],
+            $this->scopedCheckups()->select('checkups.id')->get()->getResultArray(),
+        );
+
+        $processable = ServiceFactory::checkupStageService()->processableBy(
+            $checkupIds,
+            (int) (session()->get('user_id') ?? 0) ?: null,
+        );
+
+        return [
+            'lotsAwaitingMe' => count(array_filter($processable)),
+            'lotsTotal'      => count($checkupIds),
+            'myStages'       => $this->myQcStages(),
+            'penjahitChart'  => $this->buildDailySubconChart($days, $month, $year, $this->scope()->subconId()),
+        ];
+    }
+
+    /**
+     * Nama tahap yang ditugaskan kepada pengguna ini — supaya dashboard
+     * menjawab "tugas saya apa", bukan hanya "berapa".
+     *
+     * @return list<string>
+     */
+    private function myQcStages(): array
+    {
+        $userId = (int) (session()->get('user_id') ?? 0);
+
+        if ($userId === 0) {
+            return [];
+        }
+
+        $rows = $this->db->table('quality_workflow_step_users a')
+            ->select('s.stage_name')
+            ->join('quality_workflow_steps s', 's.id = a.workflow_step_id')
+            ->join('quality_workflows w', 'w.id = s.quality_workflow_id')
+            ->where('a.user_id', $userId)
+            ->where('w.status', 'active')
+            ->orderBy('s.sequence', 'ASC')
             ->get()
             ->getResultArray();
 
-        $product_ots = $this->productModel
-            ->select("
-                products.name,
-                products.quantity,
-                SUM(checkups.total_production) as total_production,
-                SUM(checkups.total_ng1) as total_ng1,
-                SUM(checkups.total_ng2) as total_ng2,
-                SUM(checkups.total_ng3) as total_ng3
-            ")
+        return array_column($rows, 'stage_name');
+    }
+
+    // ------------------------------------------------- metrik yang dipakai bersama
+
+    /**
+     * Sebaran status schedule.
+     *
+     * Statusnya DITURUNKAN, bukan disimpan (§19, §70) — jadi tabel ini
+     * sekaligus membuktikan dokumen turunannya benar-benar terbentuk.
+     *
+     * @return array<string, int>
+     */
+    private function scheduleStatusCounts(): array
+    {
+        $rows = $this->scopedTable('transactions')
+            ->select('transactions.id')
+            ->where('transactions.deleted_at', null)
+            ->get()
+            ->getResultArray();
+
+        if ($rows === []) {
+            return [];
+        }
+
+        $statuses = ServiceFactory::scheduleLifecycleService()->statusFor(
+            array_map(static fn (array $r): int => (int) $r['id'], $rows),
+        );
+
+        $counts = [];
+
+        foreach ($statuses as $status) {
+            $counts[$status->value] = ($counts[$status->value] ?? 0) + 1;
+        }
+
+        ksort($counts);
+
+        return $counts;
+    }
+
+    private function openMaterialOrders(): int
+    {
+        return (int) $this->scope()->applySubconFilter(
+            $this->db->table('material_orders mo')
+                ->join('transactions t', 't.id = mo.purchase_order_id', 'left')
+                ->whereIn('mo.status', ['pending', 'ordered']),
+            't.subcon_id',
+        )->countAllResults();
+    }
+
+    private function undecidedRejections(): int
+    {
+        return (int) $this->scope()->applySubconFilter(
+            $this->db->table('fg_rejections fr')
+                ->join('delivery_product_details d', 'd.id = fr.delivery_product_detail_id')
+                ->join('delivery_products dp', 'dp.id = d.delivery_product_id')
+                ->join('transactions t', 't.id = dp.transaction_id', 'left')
+                ->where('fr.decided_at', null),
+            't.subcon_id',
+        )->countAllResults();
+    }
+
+    private function incomingMaterials(): int
+    {
+        return (int) $this->scope()->applySubconFilter(
+            $this->db->table('delivery_materials dm')
+                ->join('transactions t', 't.id = dm.transaction_id', 'left')
+                ->where('dm.status', 'pending'),
+            't.subcon_id',
+        )->countAllResults();
+    }
+
+    private function deliveryCount(string $status, string $dateFrom, string $dateTo): int
+    {
+        return (int) $this->scopedDeliveryProducts()
+            ->where('delivery_products.status', $status)
+            ->where('delivery_products.created_at >=', $dateFrom)
+            ->where('delivery_products.created_at <=', $dateTo)
+            ->countAllResults();
+    }
+
+    /**
+     * Retur menyentuh DUA perusahaan (§34, §35) — yang mengirim dan yang
+     * menerima. Sebuah retur karena itu terlihat oleh keduanya, dan menyaring
+     * hanya salah satu kolom akan menyembunyikan separuh retur dari pihak yang
+     * justru harus menindaklanjutinya.
+     */
+    private function returCount(string $status, string $dateFrom, string $dateTo): int
+    {
+        $builder = $this->db->table('returs')
+            ->where('status', $status)
+            ->where('created_at >=', $dateFrom)
+            ->where('created_at <=', $dateTo)
+            ->where('deleted_at', null);
+
+        $allowed = $this->scope()->accessibleSubconIds();
+
+        if ($allowed === null) {
+            return (int) $builder->countAllResults();
+        }
+
+        if ($allowed === []) {
+            return 0;
+        }
+
+        return (int) $builder
+            ->groupStart()
+                ->whereIn('from_subcon_id', $allowed)
+                ->orWhereIn('to_subcon_id', $allowed)
+            ->groupEnd()
+            ->countAllResults();
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function productOutstanding(string $dateFrom, string $dateTo): array
+    {
+        return $this->scopedProducts()
+            ->select('products.name, products.quantity,
+                      SUM(checkups.total_production) as total_production,
+                      SUM(checkups.total_ng1) as total_ng1,
+                      SUM(checkups.total_ng2) as total_ng2,
+                      SUM(checkups.total_ng3) as total_ng3')
             ->join('checkups', 'products.id = checkups.product_id', 'left')
             ->where('checkups.created_at >=', $dateFrom)
             ->where('checkups.created_at <=', $dateTo)
             ->groupBy('products.id')
             ->get()
             ->getResultArray();
+    }
 
-        $allProducts = $this->productModel
-            ->select("
-                products.name,
-                products.quantity,
-                units.name as unit_name
-            ")
-            ->join('units', 'products.unit_id = units.id', 'left')
-            ->where('products.subcon_id', $this->scope()->subconId())
-            // ->where("EXTRACT(MONTH FROM products.created_at) = $month_filter", null, false)
-            // ->where("EXTRACT(YEAR FROM products.created_at) = $year_filter", null, false)
+    /**
+     * Perusahaan yang boleh dilihat pengguna ini, untuk grafik per subcon.
+     *
+     * Sebelumnya grafik itu selalu disuapi SELURUH baris `subcons`, sehingga
+     * seorang subcon melihat batang milik perusahaan lain di halaman
+     * pertamanya (§5).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function visibleSubcons(): array
+    {
+        return $this->scope()
+            ->applySubconFilter($this->subconModel->select('subcons.id, subcons.name'), 'subcons.id')
+            ->orderBy('subcons.name', 'ASC')
             ->get()
             ->getResultArray();
-
-        $data = [
-            'title' => $title,
-            'dateFrom' => $dateFrom,
-            'dateTo' => $dateTo,
-            'monthYear' => $monthYear,
-            'totalPO' => $this->getTotalPO($dateFrom, $dateTo),
-            'totalDelivery' => $this->getTotalDelivery($dateFrom, $dateTo),
-            'totalDifference' => 0,
-            'totalProducts' => $this->productModel->where('is_active', true)->countAllResults(),
-            'totalMaterials' => $this->materialModel->countAllResults(),
-            'totalSubcons' => $this->subconModel->countAllResults(),
-            'totalUsers' => $this->userModel->countAllResults(),
-            'totalServices' => $this->serviceModel->countAllResults(),
-            'lowStockMaterials' => $this->getLowStockMaterials(),
-            'stockByProduct' => $this->getStockByProduct(),
-            'materialStockChart' => $this->getMaterialStockChartData(),
-            'productionTrend' => $this->getProductionTrendData($dateFrom, $dateTo),
-            'topProducts' => $this->getTopProducts(),
-            'penjahitChart' => $penjahitChart,
-            'checkupChart' => $checkupChart,
-            'checkup2Chart' => $checkup2Chart,
-            'adminChart' => $adminChart,
-            'delivery_pending' => $delivery_pending,
-            'delivery_confirm' => $delivery_confirm,
-            'retur_confirm' => $retur_confirm,
-            'retur_approve' => $retur_approve,
-            'total_checkup2' => $checkup2,
-            'total_checkup3' => $checkup3,
-            'total_production' => $total_production,
-            'total_delivery' => $total_delivery,
-            'product_qty_delivery' => $product_qty_delivery,
-            'allProducts' => $allProducts,
-            'product_ots' => $product_ots,
-        ];
-        
-        $data['totalDifference'] = $data['totalPO'] - $data['totalDelivery'];
-        
-        return view('dashboards/index', $data);
     }
+
+    // --------------------------------------------------------- builder ter-scope
+
+    private function scopedTable(string $table)
+    {
+        return $this->scope()->applySubconFilter($this->db->table($table), $table . '.subcon_id');
+    }
+
+    private function scopedProducts()
+    {
+        return $this->scope()->applySubconFilter($this->productModel, 'products.subcon_id');
+    }
+
+    /**
+     * `checkups` dan `delivery_products` tidak punya kolom perusahaan sendiri —
+     * kepemilikannya lewat `transactions`. Join-nya karena itu bukan hiasan
+     * laporan melainkan bagian dari penyaringannya.
+     */
+    private function scopedCheckups()
+    {
+        return $this->scope()->applySubconFilter(
+            $this->checkupModel->join('transactions', 'transactions.id = checkups.transaction_id', 'left'),
+            'transactions.subcon_id',
+        );
+    }
+
+    private function scopedDeliveryProducts()
+    {
+        return $this->scope()->applySubconFilter(
+            $this->deliveryProductModel->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left'),
+            'transactions.subcon_id',
+        );
+    }
+
 
     /**
      * Jumlah PO pada rentang tanggal (temuan audit C-06).
@@ -431,34 +712,17 @@ class Dashboard extends BaseController
         return $total;
     }
 
-    private function getLowStockMaterials($limit = 5)
-    {
-        return $this->materialModel
-            ->select('materials.*, units.name as unit_name')
-            ->join('units', 'units.id = materials.unit_id', 'left')
-            ->where('materials.quantity <', 50)
-            ->orderBy('materials.quantity', 'ASC')
-            ->limit($limit)
-            ->findAll();
-    }
-
-    private function getStockByProduct()
-    {
-        $products = $this->productModel
-            ->select('products.name, COUNT(boms.id) as material_count')
-            ->join('boms', 'boms.product_id = products.id', 'left')
-            ->where('products.is_active', true)
-            ->groupBy('products.id')
-            ->orderBy('material_count', 'DESC')
-            ->limit(10)
-            ->findAll();
-
-        return $products;
-    }
-
+    /**
+     * Stok material untuk grafik.
+     *
+     * Di-scope perusahaan (§5). Endpoint `dashboard.data` yang memakainya
+     * bergerbang `dashboard.view` — izin yang dipegang SEMUA orang — sehingga
+     * selama tidak disaring, seorang subcon dapat membaca stok material
+     * perusahaan lain hanya dengan membuka `/dashboard/data`.
+     */
     private function getMaterialStockChartData()
     {
-        $materials = $this->materialModel
+        $materials = $this->scope()->applySubconFilter($this->materialModel, 'materials.subcon_id')
             ->select('materials.name, materials.quantity, units.name as unit_name')
             ->join('units', 'units.id = materials.unit_id', 'left')
             ->orderBy('materials.quantity', 'DESC')
@@ -520,18 +784,6 @@ class Dashboard extends BaseController
         ];
     }
 
-    private function getTopProducts($limit = 8)
-    {
-        return $this->productModel
-            ->select('products.name, products.code, COUNT(boms.id) as complexity_score')
-            ->join('boms', 'boms.product_id = products.id', 'left')
-            ->where('products.is_active', true)
-            ->groupBy('products.id')
-            ->orderBy('complexity_score', 'DESC')
-            ->limit($limit)
-            ->findAll();
-    }
-
     public function getDashboardData()
     {
         $dateFrom = $this->request->getGet('date_from') ?: date('Y-m-01');
@@ -560,13 +812,30 @@ class Dashboard extends BaseController
         return view('dashboards/roles', compact('title', 'roles', 'showDeleted'));
     }
 
+    /**
+     * Pengguna (§5).
+     *
+     * Daftar ini juga tidak pernah tersaring perusahaan. Selama hanya
+     * SUPER_ADMIN yang memegang `users.view` hal itu tidak berakibat apa-apa —
+     * tetapi daftar pengguna seluruh sistem adalah persis jenis data yang §5
+     * larang bocor antar perusahaan, dan mengandalkan "kebetulan tidak ada yang
+     * punya izinnya" bukan penjagaan.
+     */
     public function users()
     {
         $title = '- Users';
         $showDeleted = $this->request->getGet('show_deleted') == '1';
+
         $query = $this->userModel->select('users.*, roles.name as role_name')
                                  ->join('roles', 'roles.id = users.role_id', 'left')
                                  ->orderBy('users.id', 'DESC');
+
+        // Kepemilikan pengguna lewat `subcon_users`, bukan kolom pada `users`.
+        if (! $this->scope()->canSeeAllSubcons()) {
+            $query->join('subcon_users', 'subcon_users.user_id = users.id')
+                  ->where('subcon_users.subcon_id', $this->scope()->subconId());
+        }
+
         $users = $showDeleted ? $query->onlyDeleted()->findAll() : $query->findAll();
         $roles = $this->roleModel->findAll();
 
@@ -1157,8 +1426,14 @@ class Dashboard extends BaseController
         $subcons = $this->subconModel
             ->orderBy('id', 'DESC')
             ->findAll();
-    
-        return view('dashboards/main_pricelist', compact('title', 'main_pricelists', 'main_products','subcons'));
+
+        // §12: harga selalu punya SATUAN, dan form ini satu-satunya jalur tulis
+        // yang tidak pernah menanyakannya — sehingga setiap pricelist yang
+        // dibuat dari sini menghasilkan baris tanpa satuan, yang kemudian tidak
+        // dapat dipakai menghitung PO (`PricingService::quote()` menolaknya).
+        $units = $this->unitModel->orderBy('name', 'ASC')->findAll();
+
+        return view('dashboards/main_pricelist', compact('title', 'main_pricelists', 'main_products', 'subcons', 'units'));
     }
 
     public function main_pricelist_detail($id)
@@ -1198,7 +1473,26 @@ class Dashboard extends BaseController
         // di tempat yang sama setiap kali, bukan menurut urutan pembuatan.
         $units = $this->unitModel->orderBy('name', 'ASC')->findAll();
 
-        return view('dashboards/main_pricelist_detail', compact('title', 'main_pricelist_details', 'main_products', 'main_pricelists', 'main_pricelist', 'units'));
+        // Baris yang belum bersatuan, beserta usulan satuannya.
+        //
+        // Dihitung di sini dan bukan di view: yang diusulkan adalah satuan STOK
+        // produk, dan menentukan "apa yang akan diisi" adalah keputusan, bukan
+        // penataan tampilan. Produk yang sendirinya belum bersatuan sengaja
+        // ikut dibawa dengan usulan kosong — supaya layar dapat mengatakan
+        // baris itu tidak bisa diisi otomatis, alih-alih menghilangkannya
+        // diam-diam dari daftar (§149).
+        $missingUnits = $this->db->table('main_pricelist_details d')
+            ->select('d.id, mp.code AS product_code, mp.name AS product_name,
+                      u.id AS suggested_unit_id, u.name AS suggested_unit_name')
+            ->join('main_products mp', 'mp.id = d.main_product_id', 'left')
+            ->join('units u', 'u.id = mp.unit_id', 'left')
+            ->where('d.main_pricelist_id', $id)
+            ->where('d.pricing_unit_id', null)
+            ->orderBy('mp.code', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('dashboards/main_pricelist_detail', compact('title', 'main_pricelist_details', 'main_products', 'main_pricelists', 'main_pricelist', 'units', 'missingUnits'));
     }
 
     public function main_pricelist_service()
@@ -1436,14 +1730,55 @@ class Dashboard extends BaseController
         return view('dashboards/transactions', compact('title'));
     }
 
+    /**
+     * Karyawan, beserta perusahaan dan akun login-nya (§5, §41).
+     *
+     * Daftar ini dulu tidak tersaring sama sekali — setiap perusahaan melihat
+     * karyawan perusahaan lain, dan dapat memilihnya sebagai pemeriksa lot
+     * miliknya. Selama hanya SUPER_ADMIN yang membukanya hal itu tidak terlihat;
+     * sejak PRINCIPAL dan SUBCON ikut memakainya, ia menjadi kebocoran §5 yang
+     * nyata.
+     */
     public function employee()
     {
-        $title = '- Employees';
-        $employee = $this->employeeModel->select('employees.*')
-        ->orderBy('id', 'DESC')
-        ->findAll();
-        
-        return view('dashboards/employee', compact('title', 'employee'));
+        $query = $this->scope()->applySubconFilter(
+            $this->employeeModel
+                ->select('employees.*, subcons.name AS company_name, users.username AS account_username')
+                ->join('subcons', 'subcons.id = employees.subcon_id', 'left')
+                ->join('users', 'users.id = employees.user_id', 'left'),
+            'employees.subcon_id',
+        );
+
+        $employee = $query->orderBy('employees.id', 'DESC')->findAll();
+
+        // Karyawan warisan yang belum punya perusahaan hanya ditampilkan kepada
+        // yang melihat lintas perusahaan — merekalah yang dapat menentukan
+        // pemiliknya. Ditambahkan terpisah karena penyaring di atas justru
+        // membuangnya (`subcon_id` NULL tidak pernah cocok `whereIn`).
+        if ($this->scope()->canSeeAllSubcons()) {
+            $unassigned = $this->employeeModel
+                ->select('employees.*, NULL AS company_name, users.username AS account_username')
+                ->join('users', 'users.id = employees.user_id', 'left')
+                ->where('employees.subcon_id', null)
+                ->orderBy('employees.id', 'DESC')
+                ->findAll();
+
+            $employee = array_merge($unassigned, $employee);
+        }
+
+        // Pilihan perusahaan pada modal — hanya yang boleh dilihat pengguna ini.
+        $subcons = $this->scope()
+            ->applySubconFilter($this->subconModel->select('subcons.id, subcons.name'), 'subcons.id')
+            ->orderBy('subcons.name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('dashboards/employee', [
+            'title'     => '- Employees',
+            'employee'  => $employee,
+            'subcons'   => $subcons,
+            'canChoose' => $this->scope()->canSeeAllSubcons(),
+        ]);
     }
 
     public function machine()
@@ -1502,10 +1837,33 @@ class Dashboard extends BaseController
             $checkup[$i]['details'] = $data;
         }
 
+        // §4: tombol Process hanya untuk tahap yang DITUGASKAN kepada pengguna
+        // ini. Sebelumnya layar hanya memeriksa izin, sehingga QC tahap akhir
+        // melihat tombolnya pada lot yang baru menunggu tahap kedua.
+        //
+        // Dihitung sekali untuk seluruh daftar, bukan per baris — halaman ini
+        // biasa memuat ratusan lot (§122).
+        $stageStatus = ServiceFactory::checkupStageService()->stageStatusFor(
+            array_map(static fn (array $row): int => (int) $row['id'], $checkup),
+            (int) (session()->get('user_id') ?? 0) ?: null,
+        );
 
+        foreach ($checkup as $i => $value) {
+            $state = $stageStatus[(int) $value['id']] ?? null;
 
-        $employee = $this->employeeModel->select('employees.*')
-        ->orderBy('id', 'DESC')->get()->getResultArray();
+            $checkup[$i]['can_process_next'] = $state['allowed'] ?? false;
+            $checkup[$i]['stage_state']      = $state;
+        }
+
+        // Pemeriksa yang dapat dipilih hanya karyawan perusahaan lot ini (§5).
+        // Sebelum `employees` punya pemilik, daftar ini memuat karyawan seluruh
+        // sistem — dan seorang subcon dapat mencatat orang perusahaan lain
+        // sebagai pemeriksa lotnya.
+        $employee = $this->scope()
+            ->applySubconFilter($this->employeeModel->select('employees.*'), 'employees.subcon_id')
+            ->orderBy('employees.name', 'ASC')
+            ->get()
+            ->getResultArray();
 
         $master_checkup = $this->masterCheckupModel->select('master_checkups.*')
         ->orderBy('id', 'DESC')->get()->getResultArray();
@@ -1762,38 +2120,6 @@ class Dashboard extends BaseController
     // ------------------------------------------------- grafik dashboard (§122)
 
     /**
-     * Produksi per hari, satu query.
-     *
-     * `COUNT(total_production)` dipertahankan apa adanya: ia menghitung BARIS
-     * checkup yang kolomnya terisi, bukan menjumlahkan produksinya. Boleh jadi
-     * yang dimaksud `SUM` — tetapi mengubah arti angkanya sekaligus dengan
-     * mengubah cara menghitungnya membuat grafik lama dan baru tidak dapat
-     * dibandingkan (§146). Perubahan arti adalah keputusan tersendiri.
-     *
-     * @param list<int> $days
-     *
-     * @return array<int, array{month: int, production: int}>
-     */
-    private function buildDailyChart(array $days, string $month, string $year): array
-    {
-        $rows = $this->checkupModel
-            ->select('EXTRACT(DAY FROM created_at) AS d, COUNT(total_production) AS total_sum')
-            ->where('EXTRACT(MONTH FROM created_at) = ' . (int) $month, null, false)
-            ->where('EXTRACT(YEAR FROM created_at) = ' . (int) $year, null, false)
-            ->groupBy('d')
-            ->get()->getResultArray();
-
-        $byDay = $this->keyByDay($rows);
-
-        $chart = [];
-        foreach ($days as $day) {
-            $chart[$day] = ['month' => $day, 'production' => $byDay[$day] ?? 0];
-        }
-
-        return $chart;
-    }
-
-    /**
      * Produksi & pengiriman per hari untuk SATU subcon, dua query.
      *
      * @param list<int> $days
@@ -1834,46 +2160,6 @@ class Dashboard extends BaseController
         }
 
         return $chart;
-    }
-
-    /**
-     * Produksi, penerimaan, dan selisihnya per subcon untuk satu TAHUN.
-     *
-     * @param list<array<string, mixed>> $subcons
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private function buildSubconYearChart(array $subcons, string $year): array
-    {
-        $production = $this->sumBySubcon(
-            $this->checkupModel
-                ->select('transactions.subcon_id AS sid, SUM(checkups.total_production) AS total_sum')
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $year, null, false)
-                ->groupBy('transactions.subcon_id')
-                ->get()->getResultArray(),
-        );
-
-        $ots = $this->sumBySubcon(
-            $this->checkupModel
-                ->select('transactions.subcon_id AS sid, SUM(checkups.total_production - checkups.total_ok3) AS total_sum')
-                ->join('transactions', 'transactions.id = checkups.transaction_id', 'left')
-                ->where('EXTRACT(YEAR FROM checkups.created_at) = ' . (int) $year, null, false)
-                ->groupBy('transactions.subcon_id')
-                ->get()->getResultArray(),
-        );
-
-        $delivery = $this->sumBySubcon(
-            $this->deliveryProductDetailModel
-                ->select('transactions.subcon_id AS sid, SUM(delivery_product_details.qty_received) AS total_sum')
-                ->join('delivery_products', 'delivery_products.id = delivery_product_details.delivery_product_id', 'left')
-                ->join('transactions', 'transactions.id = delivery_products.transaction_id', 'left')
-                ->where('EXTRACT(YEAR FROM delivery_product_details.created_at) = ' . (int) $year, null, false)
-                ->groupBy('transactions.subcon_id')
-                ->get()->getResultArray(),
-        );
-
-        return $this->composeSubconChart($subcons, $production, $delivery, $ots);
     }
 
     /**

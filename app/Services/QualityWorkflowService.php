@@ -91,6 +91,8 @@ final class QualityWorkflowService
             ]);
             $workflowId = (int) $this->db->insertID();
 
+            $newStepIds = [];
+
             foreach ($normalized as $step) {
                 $this->db->query(
                     'INSERT INTO quality_workflow_steps
@@ -106,6 +108,34 @@ final class QualityWorkflowService
                         $now,
                     ],
                 );
+
+                $newStepIds[$step['sequence']] = (int) $this->db->insertID();
+            }
+
+            // Petugas tiap tahap ikut pindah ke revisi ini.
+            //
+            // Revisi menerbitkan baris tahap yang BARU (§90) — id lamanya tetap
+            // dirujuk catatan QC yang sudah terjadi. Penugasan menunjuk id
+            // tahap, jadi tanpa dua langkah di bawah, menyunting nama satu tahap
+            // saja sudah cukup untuk menghapus seluruh pembagian tugas dan
+            // diam-diam membuka setiap tahap bagi setiap QC.
+            $assignments = ServiceFactory::qcStageAssignmentService();
+
+            if ($current !== null) {
+                $assignments->carryForward((int) $current['id'], $workflowId, $actorId);
+            }
+
+            // Penugasan yang DIKIRIM layar menggantikan yang terbawa — tetapi
+            // hanya untuk tahap yang benar-benar menyebutkannya. Tahap yang
+            // tidak dikirimi kunci `assignees` mempertahankan petugasnya, supaya
+            // penyunting yang belum mengenal kolom itu tidak menghapus
+            // penugasan yang tidak pernah ia tampilkan.
+            foreach ($normalized as $step) {
+                if ($step['assignees'] === null) {
+                    continue;
+                }
+
+                $assignments->assign($newStepIds[$step['sequence']], $step['assignees'], $actorId);
             }
 
             $this->db->transCommit();
@@ -148,10 +178,23 @@ final class QualityWorkflowService
             return null;
         }
 
-        $row['steps'] = $this->db->table('quality_workflow_steps')
+        $steps = $this->db->table('quality_workflow_steps')
             ->where('quality_workflow_id', $row['id'])
             ->orderBy('sequence', 'ASC')
             ->get()->getResultArray();
+
+        // Petugas tiap tahap ikut dibawa — satu query untuk seluruh alur, bukan
+        // satu per tahap. Layar penyunting dan layar daftar dua-duanya
+        // membutuhkannya, dan menanyakannya belakangan berarti N+1 pada halaman
+        // yang menampilkan seluruh perusahaan sekaligus (`overview()`).
+        $assignees = ServiceFactory::qcStageAssignmentService()
+            ->assigneesOfWorkflow((int) $row['id']);
+
+        foreach ($steps as $i => $step) {
+            $steps[$i]['assignees'] = $assignees[(int) $step['id']] ?? [];
+        }
+
+        $row['steps'] = $steps;
 
         return $row;
     }
@@ -219,7 +262,7 @@ final class QualityWorkflowService
     /**
      * @param list<array<string, mixed>> $steps
      *
-     * @return list<array{sequence:int, stage_name:string, is_final:bool, legacy_slot:int|null}>
+     * @return list<array{sequence:int, stage_name:string, is_final:bool, legacy_slot:int|null, assignees:list<int>|null}>
      *
      * @throws BusinessRuleException
      */
@@ -238,6 +281,15 @@ final class QualityWorkflowService
                 'sequence'   => count($clean) + 1,
                 'stage_name' => $name,
                 'is_final'   => (bool) ($step['is_final'] ?? false),
+
+                // `null` dan `[]` berbeda artinya, dan perbedaannya penting:
+                // `null` = layar tidak berbicara soal petugas, pertahankan yang
+                // terbawa dari revisi sebelumnya; `[]` = layar berbicara, dan
+                // jawabannya "tidak ada petugas". Menyamakan keduanya berarti
+                // penyunting lama menghapus penugasan yang tidak ia tampilkan.
+                'assignees' => isset($step['assignees']) && is_array($step['assignees'])
+                    ? array_values(array_map('intval', $step['assignees']))
+                    : null,
 
                 // Tiga tahap pertama tetap memetakan ke kolom lama supaya layar
                 // dan laporan yang belum berpindah tetap terisi (§96, §142).

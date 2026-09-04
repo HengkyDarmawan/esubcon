@@ -288,13 +288,7 @@ class TransactionMaterial extends BaseController
             'materialOrders'     => $materialOrders,
             'units'              => ServiceFactory::unitRepository()->allNewestFirst(),
             'unitConversions'    => ServiceFactory::unitConversionRepository()->allNewestFirst(),
-            'othersMaterials'    => (new \App\Models\MainProductModel())
-                ->select('main_products.*, units.name as unit_name')
-                ->join('units', 'units.id = main_products.unit_id', 'left')
-                ->where('main_products.category', 'Others Material')
-                ->where('main_products.status', '1')
-                ->orderBy('main_products.name', 'ASC')
-                ->findAll(),
+            'othersMaterials'    => $this->othersMaterialsWithPrice((int) ($transaction['subcon_id'] ?? 0)),
             'checkupFgByProduct' => $checkupFgByProduct,
             'deliveryFgByProduct'=> $deliveryFgByProduct,
             'isStale'            => $isStale,
@@ -344,7 +338,8 @@ class TransactionMaterial extends BaseController
         }
 
         $qty       = (float) $this->request->getPost('quantity_ordered');
-        $unitPrice = (float) ($this->request->getPost('unit_price') ?: 0);
+        // `unit_price` dan `unit1` dari POST sengaja TIDAK dibaca — lihat
+        // penjelasannya di bawah, sebelum harga ditentukan.
 
         // Design B: Others diperlakukan seperti material biasa → butuh main_product_details.id.
         // Produk Others tidak otomatis punya baris per-subcon, jadi get-or-create untuk
@@ -367,34 +362,66 @@ class TransactionMaterial extends BaseController
             ]);
         }
 
-        $unitName = $this->request->getPost('unit1') ?: '';
-
-        // §12: nilai komersial dihitung PricingService, bukan `qty * price`
-        // langsung (temuan audit C-01).
+        // ------------------------------------------------------------------
+        // SATUAN DAN HARGA DITENTUKAN SERVER, BUKAN FORM.
         //
-        // Untuk Others Material, harga diketik pengguna pada form yang sama
-        // dengan satuannya — jadi harga itu memang PER SATUAN TERSEBUT, dan
-        // satuan harga sama dengan satuan transaksi. Faktor konversinya 1,
-        // tetapi tetap dilewatkan service agar rumusnya seragam dan snapshot
-        // komersialnya tercatat (§14).
-        $pricingColumns = [
-            'unit_price'  => $unitPrice,
-            'total_price' => $qty * $unitPrice,
-        ];
+        // Keduanya dulu diketik pengguna — termasuk oleh penjahit. Dua hal
+        // salah di situ: harga yang sudah disepakati di pricelist diabaikan
+        // begitu saja, dan pihak yang mengerjakan menetapkan nilai yang dibayar
+        // pihak yang memesan (§4).
+        //
+        // `unit1`/`unit_price` yang di-POST karena itu TIDAK DIBACA sama sekali.
+        // Bukan divalidasi — diabaikan. Sebuah field `readonly` di HTML tetap
+        // dapat dikirim apa pun oleh siapa pun yang menyusun permintaannya
+        // sendiri, jadi satu-satunya penjagaan yang berarti adalah tidak pernah
+        // mempercayainya.
+        // ------------------------------------------------------------------
+        $activePrice = \App\Support\ServiceFactory::mainPricelistRepository()
+            ->findActiveForMainProductAndSubcon((int) $product['id'], $subconId);
 
-        $unitRow = $unitName === ''
-            ? null
-            : db_connect()->table('units')->select('id')->where('name', $unitName)->get()->getFirstRow('array');
+        // Qty selalu dalam satuan STOK produk — itu satuan yang memotong
+        // persediaan. Satuan HARGA boleh berbeda, dan konversinya urusan
+        // PricingService (§12).
+        $transactionUnitId = (int) ($product['unit_id'] ?? 0);
 
-        if ($unitRow !== null) {
+        if ($transactionUnitId <= 0) {
+            return redirect()->back()->with(
+                'error',
+                'Produk "' . $product['name'] . '" belum punya satuan. Tetapkan satuannya di Main Product terlebih dahulu.',
+            );
+        }
+
+        $unitName = (string) (
+            db_connect()->table('units')->select('name')->where('id', $transactionUnitId)
+                ->get()->getFirstRow('array')['name'] ?? ''
+        );
+
+        if ($activePrice === null) {
+            // Belum ada harga yang disepakati. Barisnya tetap dicatat — itu
+            // kebutuhan yang memang sudah diketahui penjahit, dan menahannya
+            // hanya memperlambat produksi. Yang ditahan adalah PO-nya, di
+            // `generateMaterialOrder()`.
+            //
+            // Penandanya `unit_price_snapshot` yang dibiarkan NULL: `unit_price`
+            // NOT NULL DEFAULT 0 tidak dapat membedakan "nol" dari "belum
+            // ditentukan", sedangkan snapshot hanya terisi bila harga benar-benar
+            // dihitung.
+            $pricingColumns = [
+                'unit_price'          => 0,
+                'total_price'         => 0,
+                'transaction_unit_id' => $transactionUnitId,
+                'unit_price_snapshot' => null,
+                'pricing_unit_id'     => null,
+            ];
+        } else {
             try {
                 $quote = \App\Support\ServiceFactory::pricingService()->quote(
-                    itemType: \App\Services\UnitConversionService::ITEM_PRODUCT,
+                    itemType: \App\Services\UnitConversionService::ITEM_MAIN_PRODUCT,
                     itemId: (int) $product['id'],
                     qty: $qty,
-                    transactionUnitId: (int) $unitRow['id'],
-                    unitPrice: $unitPrice,
-                    pricingUnitId: (int) $unitRow['id'],
+                    transactionUnitId: $transactionUnitId,
+                    unitPrice: (float) $activePrice['total_price'],
+                    pricingUnitId: (int) $activePrice['pricing_unit_id'],
                 );
 
                 $pricingColumns = \App\Support\ServiceFactory::pricingService()->toDetailColumns($quote);
@@ -422,6 +449,161 @@ class TransactionMaterial extends BaseController
 
         addLogHistory((int) session()->get('user_id'), 'ADD_OTHERS_MATERIAL', 'material_order_details');
         return redirect()->back()->with('success', 'Others Material ditambahkan (ikut mengurangi stok saat Generate PO Material).');
+    }
+
+    /**
+     * Produk Others Material beserta harga yang berlaku untuk perusahaan ini.
+     *
+     * Harga disusun DI SINI, bukan di view: "harga mana yang berlaku" adalah
+     * keputusan (aktif, dalam rentang tanggal, milik perusahaan yang benar),
+     * dan keputusan tidak tinggal di template. View hanya menampilkan apa yang
+     * sudah diputuskan.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function othersMaterialsWithPrice(int $subconId): array
+    {
+        $products = (new \App\Models\MainProductModel())
+            ->select('main_products.*, units.name as unit_name')
+            ->join('units', 'units.id = main_products.unit_id', 'left')
+            ->where('main_products.category', 'Others Material')
+            ->where('main_products.status', '1')
+            ->orderBy('main_products.name', 'ASC')
+            ->findAll();
+
+        if ($subconId <= 0) {
+            return $products;
+        }
+
+        $pricelists = ServiceFactory::mainPricelistRepository();
+        $unitNames  = [];
+
+        foreach ($products as $i => $product) {
+            $active = $pricelists->findActiveForMainProductAndSubcon((int) $product['id'], $subconId);
+
+            $products[$i]['active_price']      = $active === null ? null : $active['total_price'];
+            $products[$i]['active_price_unit'] = null;
+            $products[$i]['pricelist_number']  = $active['pricelist_number'] ?? null;
+
+            $unitId = $active === null ? null : (int) ($active['pricing_unit_id'] ?? 0);
+
+            if ($unitId) {
+                // Nama satuan dicari sekali per satuan, bukan sekali per produk —
+                // daftar Others Material bisa panjang dan satuannya berulang.
+                $unitNames[$unitId] ??= (string) (
+                    db_connect()->table('units')->select('name')->where('id', $unitId)
+                        ->get()->getFirstRow('array')['name'] ?? ''
+                );
+
+                $products[$i]['active_price_unit'] = $unitNames[$unitId] !== '' ? $unitNames[$unitId] : null;
+            }
+        }
+
+        return $products;
+    }
+
+    /**
+     * Tetapkan harga baris Others Material yang belum berharga (§4, §12, §69).
+     *
+     * ---------------------------------------------------------------------
+     * KENAPA HANYA SISI PEMBERI KERJA
+     *
+     * Yang membayar menentukan harganya. Penjahit mencatat APA dan BERAPA
+     * BANYAK yang ia butuhkan — itu memang pengetahuannya — tetapi nilainya
+     * ditetapkan pihak yang memesan (§4).
+     *
+     * Gerbangnya dua lapis: izin `transaction_material.approve` (dipegang
+     * PRINCIPAL saja), DAN kedudukan pemberi kerja lewat
+     * `CompanyPermissions::$principalOnly`. Izin menempel pada peran, kedudukan
+     * menempel pada perusahaan, dan keduanya dapat berpisah kapan saja (§141).
+     * ---------------------------------------------------------------------
+     * HARGA DARI PRICELIST TIDAK DAPAT DITIMPA DI SINI
+     *
+     * Harga adalah kesepakatan, dan tempatnya pricelist. Bila boleh diketik
+     * ulang per baris dokumen, pricelist berhenti menjadi sumber sahih dan dua
+     * dokumen untuk barang yang sama dapat berharga berbeda tanpa jejak
+     * alasannya (§14).
+     */
+    public function priceOthersLine(int $detailId): RedirectResponse
+    {
+        $orderDetailModel = new \App\Models\MaterialOrderDetailModel();
+        $detail           = $orderDetailModel->find($detailId);
+
+        if (! $detail || ! db_bool($detail['is_others_material'] ?? null)) {
+            return redirect()->back()->with('error', 'Baris bukan Others Material.');
+        }
+
+        // §5: yang datang dari URL adalah id BARIS. Kepemilikannya ditelusuri
+        // lewat PO material induknya, sama seperti `deleteOthersLine()`.
+        if ($denied = $this->denyUnlessOwns(
+            'material_order',
+            $detail['material_order_id'] ?? null,
+            'dashboard.transaction_material',
+        )) {
+            return $denied;
+        }
+
+        if (($detail['unit_price_snapshot'] ?? null) !== null) {
+            return redirect()->back()->with(
+                'error',
+                'Baris ini sudah berharga dan harganya terkunci. Ubah lewat layar Main Pricelist, '
+                . 'bukan di dokumen ini.',
+            );
+        }
+
+        $unitPrice = (float) ($this->request->getPost('unit_price') ?: 0);
+
+        if ($unitPrice <= 0) {
+            return redirect()->back()->with('error', 'Harga harus lebih dari nol.');
+        }
+
+        // Satuan harga = satuan baris itu sendiri. Baris tanpa pricelist tidak
+        // punya satuan harga tersendiri, dan harga yang diketik di sini memang
+        // dimaksudkan per satuan yang tertera pada barisnya.
+        $unitId = (int) ($detail['transaction_unit_id'] ?? 0);
+
+        if ($unitId <= 0) {
+            return redirect()->back()->with(
+                'error',
+                'Baris ini tidak punya satuan yang sah, sehingga harganya tidak dapat dihitung.',
+            );
+        }
+
+        $product = (new \App\Models\MainProductDetailModel())->find($detail['material_id'] ?? 0);
+
+        try {
+            $quote = \App\Support\ServiceFactory::pricingService()->quote(
+                itemType: \App\Services\UnitConversionService::ITEM_MAIN_PRODUCT,
+                itemId: (int) ($product['main_product_id'] ?? 0),
+                qty: (float) ($detail['quantity_ordered'] ?? 0),
+                transactionUnitId: $unitId,
+                unitPrice: $unitPrice,
+                pricingUnitId: $unitId,
+            );
+        } catch (\App\Exceptions\BusinessRuleException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        $orderDetailModel->update(
+            $detailId,
+            \App\Support\ServiceFactory::pricingService()->toDetailColumns($quote),
+        );
+
+        // §69: ini menetapkan nilai komersial yang akan masuk PO dan settlement,
+        // jadi harus dapat ditelusuri siapa dan kapan.
+        ServiceFactory::auditService()->record(
+            action: 'OTHERS_MATERIAL_PRICED',
+            entityType: 'material_order_detail',
+            entityId: $detailId,
+            before: ['unit_price_snapshot' => null],
+            after: ['unit_price' => $unitPrice, 'total_price' => $quote['subtotal']],
+            reason: $this->request->getPost('reason') ?: null,
+            userId: (int) (session()->get('user_id') ?? 0) ?: null,
+        );
+
+        addLogHistory((int) session()->get('user_id'), 'PRICE_OTHERS_MATERIAL', 'material_order_details');
+
+        return redirect()->back()->with('success', 'Harga Others Material ditetapkan.');
     }
 
     /** Hapus baris Others Material manual. */

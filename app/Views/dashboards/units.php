@@ -8,7 +8,13 @@
                 <h2 class="text-white pb-2 fw-bold">Units Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage user units</h5>
             </div>
-            <div class="ml-md-auto py-2 py-md-0 d-flex gap-2">
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php if (! $showDeleted): ?>
+                <?php $bulkModule = 'units'; $bulkTable = '#unitsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+                <?php endif; ?>
+            </div>
+            <div class="py-2 py-md-0 ml-2 d-flex gap-2">
                 <?php if (!$showDeleted): ?>
                     <?php if (user_permission('units.create')) { ?>
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addUnitModal">
@@ -79,6 +85,7 @@
                         <table id="unitsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Unit Name</th>
                                     <th style="width: 15%">Action</th>
@@ -87,6 +94,7 @@
                             <tbody>
                                 <?php foreach ($units as $unit): ?>
                                 <tr>
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $unit['id'] ?>"></td>
                                     <td></td>
                                     <td><?= esc($unit['name']) ?></td>
                                     <td>
@@ -263,7 +271,8 @@ $(document).ready(function() {
         order: [],
         columnDefs: [
             {
-                targets: 0,
+                // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                 orderable: false
             }
         ]
@@ -271,7 +280,7 @@ $(document).ready(function() {
 
     table.on('order.dt search.dt draw.dt', function() {
         let i = 1;
-        table.column(0, {search:'applied', order:'applied', page:'current'})
+        table.column(1, {search:'applied', order:'applied', page:'current'})
              .nodes()
              .each(function(cell) {
                  cell.innerHTML = i++;
@@ -307,4 +316,5 @@ function checkAction() {
 }
 checkAction();
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

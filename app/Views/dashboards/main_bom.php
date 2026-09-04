@@ -8,8 +8,12 @@
                 <h2 class="text-white pb-2 fw-bold">Main Bom Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system main Bom</h5>
             </div>
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'main_boms'; $bulkTable = '#productsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+            </div>
             <?php if (user_permission('mainbom.import') || user_permission('mainbom.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+                <div class="py-2 py-md-0 ml-2">
                     <?php if (user_permission('mainbom.import')) { ?>
                         <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importBomModal">
                             <i class="fa fa-upload"></i> Import BOM
@@ -121,6 +125,7 @@
                         <table id="productsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Product</th>
                                     <th>Nomor</th>
@@ -137,6 +142,7 @@
                                 <?php $counter = 1; ?>
                                 <?php foreach ($main_boms as $product): ?>
                                 <tr class="product-row" data-level="1">
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $product['id'] ?>"></td>
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td>
                                         <span class="product-code"><?= esc($product['product_code']) ?> - <?= esc($product['product_name']) ?></span>
@@ -206,7 +212,7 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('mainbom.process')) { ?>
+                                            <?php if (user_permission('products.process')) { ?>
                                                 <button type="button" class="btn btn-link btn-success" 
                                                         onclick="addBom('<?= route('dashboard.product.boms', $product['id']) ?>')" 
                                                         data-original-title="BOM"
@@ -600,7 +606,8 @@
             order: [],
             columnDefs: [
                 {
-                    targets: 0,
+                    // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                     orderable: false
                 }
             ]
@@ -608,7 +615,7 @@
 
         table.on('order.dt search.dt draw.dt', function() {
             let i = 1;
-            table.column(0, {search:'applied', order:'applied', page:'current'})
+            table.column(1, {search:'applied', order:'applied', page:'current'})
                 .nodes()
                 .each(function(cell) {
                     cell.innerHTML = i++;
@@ -771,6 +778,7 @@ $(document).on('input', '[name="quantity[]"]', function () {
 
 
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>
 
 

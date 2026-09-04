@@ -8,8 +8,12 @@
                 <h2 class="text-white pb-2 fw-bold">Main Products Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system main products</h5>
             </div>
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'main_products'; $bulkTable = '#productsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+            </div>
             <?php if (user_permission('mainproduct.import') || user_permission('mainproduct.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+                <div class="py-2 py-md-0 ml-2">
                     <?php if (user_permission('mainproduct.import')) { ?>
                         <button type="button" class="btn btn-info btn-border btn-round mr-2" data-toggle="modal" data-target="#importProductModal">
                             <i class="fa fa-upload"></i> Import Products
@@ -119,6 +123,7 @@
                         <table id="productsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Code</th>
                                     <th>Name</th>
@@ -134,6 +139,7 @@
                                 <?php $counter = 1; ?>
                                 <?php foreach ($products as $product): ?>
                                 <tr class="product-row" data-level="1">
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $product['id'] ?>"></td>
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td>
                                         <span class="product-code"><?= esc($product['code']) ?></span>
@@ -208,7 +214,21 @@
                                                 </button>
                                             <?php } ?>
 
-                                            <?php if (user_permission('mainproduct.process')) { ?>
+                                            <?php
+                                                /*
+                                                 * Gerbangnya `products.process`, bukan
+                                                 * `mainproduct.process`.
+                                                 *
+                                                 * Tombol ini menuju `dashboard.product.boms`, dan
+                                                 * route itu memang menyaring `products.process`
+                                                 * (Routes.php:59). `mainproduct.process` tidak
+                                                 * pernah ada di katalog, sehingga
+                                                 * `user_permission()` selalu menjawab false dan
+                                                 * tombolnya tidak terlihat oleh SIAPA PUN —
+                                                 * termasuk superadmin.
+                                                 */
+                                            ?>
+                                            <?php if (user_permission('products.process')) { ?>
                                                 <button type="button" class="btn btn-link btn-success" 
                                                         onclick="addBom('<?= route('dashboard.product.boms', $product['id']) ?>')" 
                                                         data-original-title="BOM"
@@ -485,7 +505,8 @@
             order: [],
             columnDefs: [
                 {
-                    targets: 0,
+                    // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                     orderable: false
                 }
             ]
@@ -493,7 +514,7 @@
 
         table.on('order.dt search.dt draw.dt', function() {
             let i = 1;
-            table.column(0, {search:'applied', order:'applied', page:'current'})
+            table.column(1, {search:'applied', order:'applied', page:'current'})
                 .nodes()
                 .each(function(cell) {
                     cell.innerHTML = i++;
@@ -600,4 +621,5 @@ $('#edit_category').on('change', function () {
     }
 });
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

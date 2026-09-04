@@ -12,8 +12,30 @@
  *   - tahap akhir menentukan kapan hasil produksi masuk persediaan FG (§51).
  *     Tanpa itu, orang akan menandainya sembarangan.
  *
- * @var list<array<string, mixed>> $workflows
+ * Ditambahkan pada port ini: kolom **Petugas** per tahap. Inilah tempat "QC ini
+ * pegang tahap berapa" ditetapkan (§4) — sebelumnya jawabannya dipahat pada nama
+ * role `admin_checkup2`/`admin_checkup3`, yang tidak dapat menyatakan tahap
+ * keempat dan tidak dapat berbeda antar perusahaan.
+ *
+ * @var list<array<string, mixed>>                          $workflows
+ * @var array<string, list<array{id:int, username:string}>> $candidates
  */
+
+// Partial ini dirender berdiri sendiri oleh `QualityWorkflowViewTest`, yang
+// menyuapkan `$workflows` saja. Kandidat petugas bersifat tambahan — tanpanya
+// layar tetap menampilkan alurnya, hanya tanpa pilihan penugasan. Yang TIDAK
+// boleh terjadi adalah partial ini melempar dan menyembunyikan seluruh layar
+// hanya karena satu daftar pelengkap tidak dikirim.
+$candidates ??= [];
+
+/** Nama pengguna per id, untuk menampilkan petugas tanpa query tambahan. */
+$usernameById = [];
+
+foreach ($candidates as $list) {
+    foreach ($list as $candidate) {
+        $usernameById[$candidate['id']] = $candidate['username'];
+    }
+}
 ?>
 
 <div class="row">
@@ -34,7 +56,18 @@
                     <br>
                     Mengubah alur menerbitkan <strong>revisi baru</strong>; yang lama
                     <strong>tidak dihapus</strong>, hanya berhenti berlaku. Catatan QC yang menunjuk
-                    tahapnya karena itu tetap terbaca apa adanya.
+                    tahapnya karena itu tetap terbaca apa adanya. Penugasan petugas ikut terbawa ke
+                    revisi baru, dicocokkan lewat urutan tahapnya.
+                    <br>
+                    <strong>Petugas</strong> menentukan siapa yang boleh menutup tahap itu. Yang
+                    dipilih adalah <strong>karyawan perusahaan itu yang punya akun login</strong>
+                    &mdash; daftarnya berasal dari layar <em>Employees</em>, tempat karyawan dan
+                    akunnya dibuat sekaligus.
+                    <br>
+                    Tahap <strong>tanpa petugas tidak dapat dijalankan siapa pun</strong>, dan lot
+                    akan berhenti di sana. Kecuali <strong>tahap pertama</strong>: ia dicatat
+                    pelaksana produksi saat membuat lot, bukan oleh QC, jadi memang dibiarkan
+                    kosong.
                 </p>
 
                 <div class="table-responsive">
@@ -67,9 +100,27 @@
                                 </td>
                                 <td>
                                     <?php foreach (($row['workflow']['steps'] ?? []) as $step): ?>
-                                        <span class="badge <?= db_bool($step['is_final']) ? 'badge-success' : 'badge-light' ?>">
-                                            <?= (int) $step['sequence'] ?>. <?= esc($step['stage_name']) ?><?= db_bool($step['is_final']) ? ' (akhir)' : '' ?>
-                                        </span>
+                                        <?php
+                                        $names = array_values(array_filter(array_map(
+                                            static fn (int $id): ?string => $usernameById[$id] ?? null,
+                                            $step['assignees'] ?? [],
+                                        )));
+                                        ?>
+                                        <div class="mb-1">
+                                            <span class="badge <?= db_bool($step['is_final']) ? 'badge-success' : 'badge-light' ?>">
+                                                <?= (int) $step['sequence'] ?>. <?= esc($step['stage_name']) ?><?= db_bool($step['is_final']) ? ' (akhir)' : '' ?>
+                                            </span>
+                                            <?php if ($names !== []): ?>
+                                                <small class="text-muted"><?= esc(implode(', ', $names)) ?></small>
+                                            <?php elseif ((int) $step['sequence'] === 1): ?>
+                                                <small class="text-muted">dicatat pelaksana produksi</small>
+                                            <?php else: ?>
+                                                <small class="text-danger">
+                                                    <i class="fa fa-exclamation-triangle"></i>
+                                                    belum ada petugas &mdash; lot akan berhenti di sini
+                                                </small>
+                                            <?php endif ?>
+                                        </div>
                                     <?php endforeach ?>
                                 </td>
                                 <td>
@@ -82,6 +133,7 @@
                                                     "steps"       => array_map(static fn (array $s): array => [
                                                         "stage_name" => $s["stage_name"],
                                                         "is_final"   => db_bool($s["is_final"]),
+                                                        "assignees"  => array_map("intval", $s["assignees"] ?? []),
                                                     ], $row["workflow"]["steps"] ?? []),
                                                 ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>
                                             Susun Revisi
@@ -137,6 +189,7 @@
                             <tr>
                                 <th style="width:40px;">#</th>
                                 <th>Nama tahap</th>
+                                <th style="width:38%;" title="Kosong berarti terbuka untuk semua QC perusahaan ini">Petugas</th>
                                 <th style="width:70px;" title="Tahap yang menentukan kapan FG masuk persediaan">Akhir</th>
                                 <th style="width:40px;"></th>
                             </tr>
@@ -162,6 +215,46 @@
 (function () {
     'use strict';
 
+    // Kandidat petugas per perusahaan. Sudah disaring di sisi server: hanya
+    // pengguna berkedudukan QC yang menjadi anggota AKTIF perusahaan itu (§5).
+    var CANDIDATES = <?= json_encode($candidates, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG) ?>;
+    var currentCandidates = [];
+
+    function escapeHtml(text) {
+        return $('<div>').text(text == null ? '' : text).html();
+    }
+
+    function assigneeCell(step, i) {
+        if (!currentCandidates.length) {
+            // Perusahaan tanpa karyawan QC berakun, atau alur bawaan yang memang
+            // tidak boleh punya petugas. Dikatakan apa adanya, beserta jalan
+            // keluarnya — kotak kosong tanpa keterangan hanya tampak rusak.
+            return '<td class="align-middle"><small class="text-danger">' +
+                'Belum ada karyawan QC berakun di perusahaan ini. Buat dulu di layar ' +
+                '<b>Employees</b>, lalu tahap ini dapat ditugaskan.' +
+                '</small></td>';
+        }
+
+        var selected = step.assignees || [];
+        var options = currentCandidates.map(function (c) {
+            var isOn = selected.indexOf(c.id) !== -1;
+            return '<option value="' + c.id + '"' + (isOn ? ' selected' : '') + '>' +
+                escapeHtml(c.username) + '</option>';
+        }).join('');
+
+        // Ukuran kotak mengikuti jumlah kandidat supaya seluruh pilihan
+        // terlihat sekaligus; menggulir daftar tiga nama tidak masuk akal.
+        var size = Math.min(Math.max(currentCandidates.length, 2), 5);
+
+        return '<td>' +
+            '<select multiple class="form-control form-control-sm" name="assignees[' + i + '][]"' +
+            ' size="' + size + '">' + options + '</select>' +
+            (i === 0
+                ? '<small class="text-muted">tahap pertama dicatat pelaksana produksi</small>'
+                : '<small class="text-danger">kosong = tahap ini tidak dapat dijalankan siapa pun</small>') +
+            '</td>';
+    }
+
     function render(steps) {
         var body = $('#wfSteps tbody').empty();
 
@@ -170,7 +263,8 @@
                 '<tr>' +
                 '<td class="align-middle">' + (i + 1) + '</td>' +
                 '<td><input type="text" class="form-control form-control-sm" name="stage_name[]"' +
-                    ' value="' + $('<div>').text(step.stage_name || '').html() + '" required></td>' +
+                    ' value="' + escapeHtml(step.stage_name) + '" required></td>' +
+                assigneeCell(step, i) +
                 // Tepat satu tahap boleh menjadi akhir — radio, bukan checkbox,
                 // supaya bentuknya sendiri yang mencegah dua tahap akhir.
                 '<td class="text-center align-middle">' +
@@ -187,10 +281,17 @@
     function collect() {
         var steps = [];
 
-        $('#wfSteps tbody tr').each(function (i) {
+        $('#wfSteps tbody tr').each(function () {
+            var row = $(this);
+
             steps.push({
-                stage_name: $(this).find('input[name="stage_name[]"]').val(),
-                is_final: $(this).find('input[name="final_index"]').is(':checked')
+                stage_name: row.find('input[name="stage_name[]"]').val(),
+                is_final: row.find('input[name="final_index"]').is(':checked'),
+                // Dipungut ulang setiap kali baris disusun ulang. Tanpa ini,
+                // menambah satu tahap akan menghapus petugas yang sudah dipilih
+                // pada tahap-tahap sebelumnya — indeks nama fieldnya bergeser
+                // dan pilihannya ikut hilang bersama HTML lama.
+                assignees: (row.find('select').val() || []).map(Number)
             });
         });
 
@@ -202,13 +303,15 @@
         $('#wfSubconName').text(row.subcon_name);
         $('#wfName').val(row.name);
 
-        render(row.steps.length ? row.steps : [{ stage_name: '', is_final: true }]);
+        currentCandidates = CANDIDATES[String(row.subcon_id)] || [];
+
+        render(row.steps.length ? row.steps : [{ stage_name: '', is_final: true, assignees: [] }]);
         $('#workflowModal').modal('show');
     };
 
     $('#wfAddStep').on('click', function () {
         var steps = collect();
-        steps.push({ stage_name: '', is_final: false });
+        steps.push({ stage_name: '', is_final: false, assignees: [] });
         render(steps);
     });
 

@@ -84,6 +84,29 @@
         </div>
     <?php endif; ?>
 
+    <?php
+        /*
+         * Spanduk baris tanpa satuan harga (§12).
+         *
+         * Baris seperti ini tidak menimbulkan galat apa pun sampai seseorang
+         * mencoba memakai harganya menghitung PO — dan saat itu penolakannya
+         * muncul di layar lain, jauh dari tempat sebabnya. Dikatakan di sini,
+         * di layar tempat orang dapat langsung membetulkannya.
+         */
+    ?>
+    <?php if (! empty($missingUnits)): ?>
+        <div class="alert alert-warning" role="alert">
+            <strong><?= count($missingUnits) ?> baris belum punya satuan harga.</strong>
+            Selama satuannya kosong, harga ini <strong>tidak dapat dipakai menghitung PO</strong> &mdash;
+            Rp150 bisa berarti per gram atau per kg, dan keduanya berselisih seribu kali (&sect;12).
+            <?php if (user_permission('mainpricelist.manage')): ?>
+                <button type="button" class="btn btn-sm btn-warning ml-2" data-toggle="modal" data-target="#fillUnitsModal">
+                    <i class="fa fa-magic"></i> Isi dengan satuan produk
+                </button>
+            <?php endif ?>
+        </div>
+    <?php endif ?>
+
     <div class="row mt--2">
         <div class="col-md-12">
             <div class="card">
@@ -439,6 +462,75 @@
         </div>
     </div>
 <?php } ?>
+
+<?php if (! empty($missingUnits) && user_permission('mainpricelist.manage')): ?>
+    <?php
+        /*
+         * Diperlihatkan LEBIH DULU, baru disimpan.
+         *
+         * Yang diusulkan adalah satuan STOK produk, dan itu tebakan yang
+         * masuk akal — bukan kepastian. Harga Rp630 untuk barang berstok KG
+         * bisa saja disepakati per GRAM. Karena itu daftarnya ditampilkan utuh
+         * sebelum ada yang berubah: yang menyetujui manusia, dan §144 melarang
+         * perbaikan diam-diam atas data yang tidak konsisten.
+         */
+    ?>
+    <div class="modal fade" id="fillUnitsModal" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Isi Satuan Harga dari Satuan Produk</h5>
+                    <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <form action="<?= route('main_pricelist_detail.fill_units', $main_pricelist['id']) ?>" method="post">
+                    <?= csrf_field() ?>
+                    <div class="modal-body">
+                        <p class="mb-2">Baris berikut akan diisi:</p>
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-2">
+                                <thead>
+                                    <tr>
+                                        <th>Produk</th>
+                                        <th>Satuan harga yang akan diisi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($missingUnits as $row): ?>
+                                        <tr>
+                                            <td>
+                                                <span class="badge badge-info"><?= esc($row['product_code'] ?? '-') ?></span>
+                                                <?= esc($row['product_name'] ?? '') ?>
+                                            </td>
+                                            <td>
+                                                <?php if (($row['suggested_unit_name'] ?? null) !== null): ?>
+                                                    <strong><?= esc($row['suggested_unit_name']) ?></strong>
+                                                <?php else: ?>
+                                                    <span class="text-danger">
+                                                        produknya sendiri belum punya satuan &mdash; baris ini dilewati
+                                                    </span>
+                                                <?php endif ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach ?>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="alert alert-warning mb-0" style="font-size:12px;">
+                            Yang diusulkan adalah <strong>satuan stok</strong> produk. Bila salah satu harga di atas
+                            sebenarnya disepakati per satuan lain &mdash; misalnya harga per KG untuk barang yang
+                            distok dalam GRAM &mdash; betulkan baris itu lewat <strong>Edit</strong>, jangan lewat
+                            tombol ini.
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary">Isi Sekarang</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php endif ?>
 
 <?= $this->endSection() ?>
 

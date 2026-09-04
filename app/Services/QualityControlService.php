@@ -418,6 +418,7 @@ final class QualityControlService
     public function stageSummaryFromStages(int $checkupId, ?int $subconId): array
     {
         $summary = [];
+        $names   = $this->actorNames($checkupId);
 
         foreach ($this->stepsFor($subconId) as $step) {
             $current = $this->currentStage($checkupId, $step['sequence']);
@@ -431,6 +432,17 @@ final class QualityControlService
                 'input'       => $current === null ? null : $this->num($current['input_qty']),
                 'good'        => $current === null ? null : $this->num($current['good_qty']),
                 'ng'          => $current === null ? null : $this->num($current['ng_qty']),
+
+                // SIAPA dan KAPAN. Tanpa keduanya, "OK 508" pada tahap 2 tidak
+                // dapat dipertanggungjawabkan kepada siapa pun — dan itulah
+                // pertanyaan pertama saat angkanya dipersoalkan (§69).
+                //
+                // `employee` adalah pemeriksanya, `confirmed_by` adalah akun
+                // yang mencatatnya. Biasanya orang yang sama, tetapi tidak
+                // selalu, dan perbedaannya justru yang perlu terbaca.
+                'employee'     => $current === null ? null : ($names['employee'][(int) $step['sequence']] ?? null),
+                'confirmed_by' => $current === null ? null : ($names['user'][(int) $step['sequence']] ?? null),
+                'confirmed_at' => $current === null ? null : $current['confirmed_at'],
             ];
         }
 
@@ -438,6 +450,45 @@ final class QualityControlService
     }
 
     // ---------------------------------------------------------------- privat
+
+    /**
+     * Nama pemeriksa dan pencatat tiap tahap, satu query untuk seluruh lot.
+     *
+     * Hanya revisi tertinggi tiap tahap yang diambil — itulah yang berlaku
+     * (§49). Ditanyakan sekaligus, bukan per tahap, karena ringkasan ini dimuat
+     * pada setiap pembukaan detail lot.
+     *
+     * @return array{employee: array<int, string>, user: array<int, string>}
+     */
+    private function actorNames(int $checkupId): array
+    {
+        $rows = $this->db->query(
+            'SELECT DISTINCT ON (cs.sequence)
+                    cs.sequence, e.name AS employee_name, u.username
+               FROM checkup_stages cs
+               LEFT JOIN employees e ON e.id = cs.employee_id
+               LEFT JOIN users u ON u.id = cs.confirmed_by
+              WHERE cs.checkup_id = ?
+              ORDER BY cs.sequence, cs.revision DESC',
+            [$checkupId],
+        )->getResultArray();
+
+        $names = ['employee' => [], 'user' => []];
+
+        foreach ($rows as $row) {
+            $sequence = (int) $row['sequence'];
+
+            if ($row['employee_name'] !== null) {
+                $names['employee'][$sequence] = (string) $row['employee_name'];
+            }
+
+            if ($row['username'] !== null) {
+                $names['user'][$sequence] = (string) $row['username'];
+            }
+        }
+
+        return $names;
+    }
 
     /**
      * @return array{id:int, sequence:int, stage_name:string, is_final:bool, legacy_slot:int|null}

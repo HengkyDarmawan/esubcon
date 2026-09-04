@@ -8,8 +8,12 @@
                 <h2 class="text-white pb-2 fw-bold">Materials Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage material inventory</h5>
             </div>
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'materials'; $bulkTable = '#materialsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+            </div>
             <?php if (user_permission('materials.create') || user_permission('materials.import')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+                <div class="py-2 py-md-0 ml-2">
                     <?php if (user_permission('materials.import')) { ?>
                         <a href="<?= route('materials.template') ?>" class="btn btn-success btn-border btn-round mr-2">
                             <i class="fa fa-download"></i> Download Template
@@ -109,6 +113,7 @@
                         <table id="materialsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Code</th>
                                     <th>Name</th>
@@ -121,6 +126,7 @@
                             <tbody>
                                 <?php foreach ($materials as $material): ?>
                                 <tr>
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $material['id'] ?>"></td>
                                     <td></td>
                                     <td><?= esc($material['code']) ?></td>
                                     <td><?= esc($material['name']) ?></td>
@@ -358,7 +364,8 @@
                 order: [],
                 columnDefs: [
                     {
-                        targets: 0,
+                        // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                         orderable: false
                     }
                 ]
@@ -366,7 +373,7 @@
 
             table.on('order.dt search.dt draw.dt', function() {
                 let i = 1;
-                table.column(0, {search:'applied', order:'applied', page:'current'})
+                table.column(1, {search:'applied', order:'applied', page:'current'})
                     .nodes()
                     .each(function(cell) {
                         cell.innerHTML = i++;
@@ -442,4 +449,5 @@
             $('.selectpicker').selectpicker('refresh');
         });
     </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

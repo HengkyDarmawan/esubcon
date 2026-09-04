@@ -132,6 +132,68 @@ final class MaterialOrderPricingTest extends CIUnitTestCase
 
     // ------------------------------------------------------------- bantuan
 
+    /**
+     * Pricelist tanpa tanggal akhir harus tetap ditemukan.
+     *
+     * `PricelistRepository::findActiveForMaterial()` dulu menyaring
+     * `end_date >= $referenceDate` saja. Perbandingan dengan NULL menghasilkan
+     * NULL — bukan true — sehingga setiap kesepakatan "berlaku sampai
+     * dibatalkan" tidak pernah ketemu, `unit_price` selalu 0, dan baris PO
+     * material terbit tanpa harga.
+     *
+     * Kegagalannya diam: tidak ada galat, tidak ada baris hilang, hanya angka
+     * nol yang terlihat seperti "harganya memang belum diisi". Pada database
+     * kerja, 18 dari 18 pricelist material berakhir kosong.
+     */
+    public function testOpenEndedPricelistIsStillFound(): void
+    {
+        $db = db_connect();
+
+        $db->table('pricelists')->insert([
+            'code'                      => 'MOPTEST-PL',
+            'subcon_id'                 => $this->subconId,
+            'material_id'               => $this->materialId,
+            'price'                     => 0,
+            'grand_total_price_per_pcs' => '20000',
+            'pricing_unit_id'           => $this->unitIds['KG'],
+            'start_date'                => date('Y-m-d', strtotime('-30 days')),
+            'end_date'                  => null,
+            'created_at'                => date('Y-m-d H:i:s'),
+            'updated_at'                => date('Y-m-d H:i:s'),
+        ]);
+
+        $found = ServiceFactory::pricelistRepository()
+            ->findActiveForMaterial($this->materialId, date('Y-m-d'));
+
+        $this->assertNotNull($found, 'Pricelist tanpa tanggal akhir tidak ditemukan; harga material akan jatuh ke 0.');
+        $this->assertSame(0, bccomp('20000', (string) $found['grand_total_price_per_pcs'], 2));
+        $this->assertSame($this->unitIds['KG'], (int) $found['pricing_unit_id']);
+    }
+
+    /** Yang sudah lewat tanggal akhirnya tetap TIDAK ditemukan. */
+    public function testExpiredPricelistIsNotFound(): void
+    {
+        $db = db_connect();
+
+        $db->table('pricelists')->insert([
+            'code'                      => 'MOPTEST-PL',
+            'subcon_id'                 => $this->subconId,
+            'material_id'               => $this->materialId,
+            'price'                     => 0,
+            'grand_total_price_per_pcs' => '20000',
+            'pricing_unit_id'           => $this->unitIds['KG'],
+            'start_date'                => date('Y-m-d', strtotime('-60 days')),
+            'end_date'                  => date('Y-m-d', strtotime('-1 day')),
+            'created_at'                => date('Y-m-d H:i:s'),
+            'updated_at'                => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->assertNull(
+            ServiceFactory::pricelistRepository()->findActiveForMaterial($this->materialId, date('Y-m-d')),
+            'Harga yang sudah berakhir tidak boleh dipakai.',
+        );
+    }
+
     private function seedFixtures(): void
     {
         $this->clearFixtures();
@@ -194,6 +256,7 @@ final class MaterialOrderPricingTest extends CIUnitTestCase
     {
         $db = db_connect();
 
+        $db->query("DELETE FROM pricelists WHERE code = 'MOPTEST-PL'");
         $db->query("DELETE FROM subcons WHERE code LIKE 'MOPTEST-%'");
 
         $db->query("DELETE FROM material_order_details WHERE material_order_id IN (SELECT id FROM material_orders WHERE order_number = 'MOPTEST-ORDER')");

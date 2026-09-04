@@ -1,17 +1,64 @@
 <?= $this->extend('layouts/dashboard') ?>
 
+<?php
+/**
+ * Dashboard — satu blok per KEDUDUKAN (AUDIT_AND_REFACTOR.md §4, §5).
+ *
+ * ---------------------------------------------------------------------------
+ * KENAPA TIDAK LAGI BERCABANG PADA `session('role')`
+ *
+ * Berkas ini dulu satu `if` bertingkat sepanjang 736 baris yang mencocokkan
+ * NAMA role: `'admin'`, `'admin_checkup2'`, `'admin_checkup3'`, `'penjahit'`.
+ * Nama role adalah data — ia dapat diubah lewat layar Roles kapan saja — dan
+ * akibatnya sudah terjadi: role `principal` lahir belakangan, tidak pernah
+ * mendapat cabang, dan pengguna operasional PT IRC membuka halaman KOSONG
+ * selama tiga port berturut-turut. Tidak ada yang salah menurut kode; hanya
+ * tidak ada satu pun cabang yang cocok.
+ *
+ * Sekarang cabangnya `role_type`, dikirim controller dari `CompanyScopeService`
+ * yang membacanya dari database. Kedudukan yang belum punya blok pun mendapat
+ * halaman (`_fallback.php`), bukan layar kosong.
+ * ---------------------------------------------------------------------------
+ *
+ * @var string $roleType
+ * @var string $companyName
+ */
+
+use App\Services\CompanyScopeService;
+
+$partials = [
+    CompanyScopeService::ROLE_SUPER_ADMIN => ['_admin',     '_admin_scripts'],
+    CompanyScopeService::ROLE_PRINCIPAL   => ['_principal', '_admin_scripts'],
+    CompanyScopeService::ROLE_SUBCON      => ['_subcon',    '_subcon_scripts'],
+    CompanyScopeService::ROLE_QC          => ['_qc',        '_qc_scripts'],
+];
+
+[$bodyPartial, $scriptPartial] = $partials[$roleType] ?? ['_fallback', null];
+?>
+
 <?= $this->section('content') ?>
-<!-- Dashboard Admin  -->
+
 <div class="panel-header bg-primary-gradient">
     <div class="page-inner pt-5">
         <div class="d-flex align-items-left align-items-center justify-content-center flex-column flex-md-row">
             <div>
                 <h2 class="text-white fw-bold m-0">Dashboard</h2>
+                <?php
+                    /*
+                     * Perusahaan dinyatakan di kepala halaman.
+                     *
+                     * Seluruh angka di bawah terkurung padanya (§5). Tanpa
+                     * disebutkan, "23 lot menunggu" terbaca sebagai keadaan
+                     * seluruh sistem — dan itu memang yang dulu ditampilkan
+                     * sebelum penyaringannya dipasang.
+                     */
+                ?>
+                <p class="text-white op-7 mb-0"><?= esc($companyName) ?></p>
             </div>
             <div class="ml-md-auto py-2 py-md-0">
                 <form class="btn-group" role="group">
-                    <input type="date" name="date-from" class="form-control form-control-sm" value="<?= $dateFrom ?>" style="width: auto; display: inline-block; margin-right: 5px;">
-                    <input type="date" name="date-to" class="form-control form-control-sm" value="<?= $dateTo ?>" style="width: auto; display: inline-block; margin-right: 10px;">
+                    <input type="date" name="date-from" class="form-control form-control-sm" value="<?= esc($dateFrom) ?>" style="width: auto; display: inline-block; margin-right: 5px;">
+                    <input type="date" name="date-to" class="form-control form-control-sm" value="<?= esc($dateTo) ?>" style="width: auto; display: inline-block; margin-right: 10px;">
                     <button class="btn btn-secondary btn-sm" type="submit">
                         <i class="fa fa-refresh"></i> Filter
                     </button>
@@ -20,252 +67,11 @@
         </div>
     </div>
 </div>
-<?php if (session()->get('role') == 'admin'): ?>
-<div class="page-inner">
-    <div class="row">
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($delivery_pending) ?></h2>
-                    <p>Total Delivery Pending</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($delivery_confirm) ?></h2>
-                    <p>Total Delivery Diterima</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($retur_confirm) ?></h2>
-                    <p>Total Retur Dikirim</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($retur_approve) ?></h2>
-                    <p>Total Retur Diterima</p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Product Outstanding</div>
-                </div>
-                <div class="card-body">
-                    <table class="table" id="table-product2">
-                        <thead>
-                            <tr>
-                                <th>No</th>
-                                <th>Name</th>
-                                <th>Total Production</th>
-                                <th>Total NG 1</th>
-                                <th>Total NG 2</th>
-                                <th>Total NG 3</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($product_ots as $key => $value): ?>
-                            <tr>
-                                <td><?= $key+1 ?></td>
-                                <td><?= $value['name'] ?></td>
-                                <td><?= number_format($value['total_production']) ?></td>
-                                <td><?= number_format($value['total_ng1']) ?></td>
-                                <td><?= number_format($value['total_ng2']) ?></td>
-                                <td><?= number_format($value['total_ng3']) ?></td>
-                            </tr>
-                            <?php endforeach ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">
-                        Graphic Delivery vs Outstanding
-                        <form class="btn-group ml-3" role="group">
-                            <input type="month" name="month_year" class="form-control form-control-sm" value="<?= $monthYear ?>" style="color:black;width: auto; display: inline-block; margin-right: 5px;">
-                            <button class="btn btn-secondary btn-sm" type="submit">
-                                <i class="fa fa-refresh"></i> Filter
-                            </button>
-                        </form>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <canvas id="adminChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 
-<!-- Dashboard Admin Checkup  -->
-<?php elseif (session()->get('role') == 'admin_checkup2' || session()->get('role') == 'admin_checkup3'): ?>
-
-<div class="page-inner">
-    <div class="row">
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format(session()->get('role') == 'admin_checkup2'? $total_checkup2 : $total_checkup3) ?></h2>
-                    <p>Total checkup not been checked </p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">
-                        Graphic Production per Day
-                        <form class="btn-group ml-3" role="group">
-                            <input type="month" name="month_year" class="form-control form-control-sm" value="<?= $monthYear ?>" style="color:black;width: auto; display: inline-block; margin-right: 5px;">
-                            <button class="btn btn-secondary btn-sm" type="submit">
-                                <i class="fa fa-refresh"></i> Filter
-                            </button>
-                        </form>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <canvas id="checkupChart"></canvas>
-                </div>
-            </div>
-        </div>
-        <!-- <div class="col-md-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Graphic Production vs Delivery vs Outstanding</div>
-                </div>
-                <div class="card-body">
-                    <canvas id="checkup2Chart"></canvas>
-                </div>
-            </div>
-        </div> -->
-    </div>
-</div>
-
-<!-- Dashboard Penjahit  -->
-<?php elseif (session()->get('role') == 'penjahit'): ?>
-
-<div class="page-inner">
-    <div class="row">
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($total_production) ?></h2>
-                    <p>Total Produksi </p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-3">
-            <div class="card card-dark bg-info-gradient">
-                <div class="card-body pb-0">
-                    <h2 class="mb-2" id=""><?= number_format($total_delivery) ?></h2>
-                    <p>Total Pengiriman </p>
-                    <div class="pull-in sparkline-fix chart-as-background">
-                        <canvas id="poSparkline" width="250" height="50"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-12">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">
-                        Total Production vs Delivery
-                        <form class="btn-group" role="group">
-                            <input type="month" name="month_year" class="form-control form-control-sm" value="<?= $monthYear ?>" style="color:black;width: auto; display: inline-block; margin-right: 5px;">
-                            <button class="btn btn-secondary btn-sm" type="submit">
-                                <i class="fa fa-refresh"></i> Filter
-                            </button>
-                        </form>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <canvas id="penjahitChart"></canvas>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Product Quantity</div>
-                </div>
-                <div class="card-body">
-                    <table class="table" id="table-product">
-                        <thead>
-                            <tr>
-                                <th>No</th>
-                                <th>Name</th>
-                                <th>On stock</th>
-                                <th>Has been delivery</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($product_qty_delivery as $key => $value): ?>
-                            <tr>
-                                <td><?= $key+1 ?></td>
-                                <td><?= $value['name'] ?></td>
-                                <td><?= number_format($value['quantity']) ?></td>
-                                <td><?= number_format($value['quantity_delivery']) ?></td>
-                            </tr>
-                            <?php endforeach ?>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">
-                        Product
-                        <form class="btn-group" role="group">
-                            <input type="month" name="month_year" class="form-control form-control-sm" value="<?= $monthYear ?>" style="color:black;width: auto; display: inline-block; margin-right: 5px;">
-                            <button class="btn btn-secondary btn-sm" type="submit">
-                                <i class="fa fa-refresh"></i> Filter
-                            </button>
-                        </form>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <canvas id="penjahit2Chart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<?php endif ?>
+<?= $this->include('dashboards/' . $bodyPartial) ?>
 
 <?= $this->endSection() ?>
+
 
 <?= $this->section('styles') ?>
 <style>
@@ -422,315 +228,7 @@
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
-<?php if (session()->get('role') == 'admin'): ?>
-<script>
-
-    data_production = []
-    data_delivery = []
-    data_ots = []
-    labels = []
-
-    <?php foreach ($adminChart as $key => $value): ?>
-        data_production.push("<?= $value['production'] ?>")
-        data_delivery.push("<?= $value['delivery'] ?>")
-        data_ots.push("<?= $value['ots'] ?>")
-        labels.push("<?= $value['month'] ?>")
-    <?php endforeach ?>
-
-    const ctx = document.getElementById('adminChart').getContext('2d');
-    const qtyChart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Production',
-                    data: data_production,
-                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
-                },
-                {
-                    label: 'Delivery',
-                    data: data_delivery,
-                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
-                },
-                {
-                    label: 'Outstanding',
-                    data: data_ots,
-                    backgroundColor: 'rgba(255, 99, 132, 0.7)'
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            interaction: {
-              intersect: false,
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: 'Quantity'
-                    },
-                    // stacked: true
-                },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Company'
-                    },
-                    // stacked: true
-                }
-            },
-            plugins: {
-                title: {
-                    display: true,
-                    text: 'Qty per Company'
-                },
-                legend: {
-                    position: 'top'
-                }
-            }
-        }
-    });
-    var table = $('#table-product2').DataTable({
-        order: [],
-        columnDefs: []
-    });
-</script>
-<?php elseif (session()->get('role') == 'admin_checkup2' || session()->get('role') == 'admin_checkup3'): ?>
-<script>
-    data_production = []
-    data_ng = []
-    labels = []
-
-    <?php foreach ($checkupChart as $key => $value): ?>
-        data_production.push("<?= $value['production'] ?>")
-        labels.push("Tanggal <?= $value['month'] ?>")
-    <?php endforeach ?>
-
-    const ctx3 = document.getElementById('checkupChart').getContext('2d');
-    new Chart(ctx3, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Total Checkup',
-                    data: data_production,
-                    backgroundColor: 'rgba(75, 192, 192, 0.3)',
-                },
-                // {
-                //     label: 'Total NG',
-                //     data: data_ng,
-                //     backgroundColor: 'rgba(75, 192, 192, 0.7)'
-                // },
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                title: {
-                    display: true,
-                    text: 'Total '
-                },
-                legend: {
-                    display: true,
-                    position: 'top'
-                }
-            },
-            scales: {
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Day'
-                    }
-                },
-                y: {
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: 'Total Checkup'
-                    }
-                }
-            }
-        }
-    });
-
-
-    data_production = []
-    data_delivery = []
-    data_ots = []
-    labels = []
-
-    <?php foreach ($checkup2Chart as $key => $value): ?>
-        data_production.push("<?= $value['production'] ?>")
-        data_delivery.push("<?= $value['delivery'] ?>")
-        data_ots.push("<?= $value['ots'] ?>")
-        labels.push("<?= $value['month'] ?>")
-    <?php endforeach ?>
-
-    const ctx4 = document.getElementById('checkup2Chart').getContext('2d');
-    new Chart(ctx4, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Production',
-                    data: data_production,
-                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
-                },
-                {
-                    label: 'Delivery',
-                    data: data_delivery,
-                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
-                },
-                {
-                    label: 'OTS',
-                    data: data_ots,
-                    backgroundColor: 'rgba(255, 99, 132, 0.7)'
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                title: {
-                    display: true,
-                    text: 'Qty per Vendor '
-                },
-                legend: {
-                    position: 'top'
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: 'Quantity'
-                    }
-                },
-                x: {
-                    title: {
-                        display: true,
-                        text: 'Vendor'
-                    }
-                }
-            }
-        }
-    });
-</script>
-<?php elseif (session()->get('role') == 'penjahit'): ?>
-<script>
-    let data_production = []
-    let data_delivery = []
-    let labels = []
-
-    <?php foreach ($penjahitChart as $key => $value): ?>
-        labels.push("Tanggal <?= $value['days'] ?>")
-        data_production.push("<?= $value['production'] ?>")
-        data_delivery.push("<?= $value['delivery'] ?>")
-    <?php endforeach ?>
-
-    const ctx2 = document.getElementById('penjahitChart').getContext('2d');
-    new Chart(ctx2, {
-        type: 'bar',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Production',
-                    data: data_production,
-                    backgroundColor: 'rgba(75, 192, 192, 0.7)'
-                },
-                {
-                    label: 'Delivery',
-                    data: data_delivery,
-                    backgroundColor: 'rgba(54, 162, 235, 0.7)'
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                title: {
-                    display: false,
-                    text: 'Total '
-                },
-                legend: {
-                    position: 'top'
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    title: { display: true, text: 'Total' }
-                },
-                x: {
-                    title: { display: true, text: 'Date' }
-                }
-            }
-        }
-    });
-
-    data_product = []
-    labels = []
-
-    <?php foreach ($allProducts as $key => $value): ?>
-        labels.push("<?= $value['name'] ?> (<?= $value['unit_name'] ?>)")
-        data_product.push("<?= $value['quantity'] ?>")
-    <?php endforeach ?>
-
-    const ctxpenjahit2 = document.getElementById('penjahit2Chart').getContext('2d');
-    new Chart(ctxpenjahit2, {
-        type: 'doughnut',
-        data: {
-            labels: labels,
-            datasets: [
-                {
-                    label: 'Product',
-                    data: data_product,
-                    backgroundColor: [
-                      'rgb(255, 99, 132)',
-                      'rgb(54, 162, 235)',
-                      'rgb(255, 205, 86)',
-                      'rgb(255, 99, 100)',
-                      'rgb(54, 162, 200)',
-                      'rgb(255, 205, 50)'
-                    ]
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            plugins: {
-                title: {
-                    display: false,
-                    text: 'Total '
-                },
-                legend: {
-                    position: 'top'
-                }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    title: { display: true, text: 'Total' }
-                },
-                x: {
-                    title: { display: true, text: 'Product' }
-                }
-            }
-        }
-    });
-    var table = $('#table-product').DataTable({
-        order: [],
-        columnDefs: []
-    });
-</script>
+<?php if ($scriptPartial !== null): ?>
+    <?= $this->include('dashboards/' . $scriptPartial) ?>
 <?php endif ?>
-    
 <?= $this->endSection() ?>

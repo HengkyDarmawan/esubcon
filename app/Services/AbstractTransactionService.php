@@ -104,6 +104,7 @@ abstract class AbstractTransactionService extends BaseService
             $transaction = $this->transactionRepository->findByIdOrFail($transactionId);
             $this->guardNotCancelled($transaction);
             $this->guardStatus($transaction, TransactionStatus::DRAFT, 'Generate PO Material');
+            $this->guardOthersMaterialsArePriced($transactionId);
 
             if ($this->transactionFlagValue() !== null) {
                 $this->transactionRepository->flagAsMaterial($transactionId);
@@ -708,17 +709,34 @@ abstract class AbstractTransactionService extends BaseService
         //
         // Selama kolom itu belum diisi, satuan harga TIDAK DAPAT DIKETAHUI.
         // Menebaknya berarti mengarang angka yang dipakai untuk settlement,
-        // yang justru dilarang §149 — jadi perilaku lama dipertahankan dan
-        // ketidaklengkapannya dicatat agar terlihat, bukan disembunyikan.
+        // yang justru dilarang §149.
         $pricingUnitId = isset($pricelist['pricing_unit_id']) && $pricelist['pricing_unit_id'] !== null
             ? (int) $pricelist['pricing_unit_id']
             : null;
 
+        // Dulu keadaan ini hanya DICATAT KE LOG lalu perhitungannya diteruskan
+        // tanpa konversi. Log tidak dibaca siapa pun saat merilis schedule,
+        // sementara angkanya berjalan terus ke PO material dan ke settlement
+        // (§27) — untuk harga Rp20.000/KG pada pesanan 500 GRAM, selisihnya
+        // seribu kali. Peringatan yang tidak menghentikan apa-apa bukan
+        // penjagaan; ia hanya membuat kekeliruannya terdokumentasi.
+        //
+        // Sekarang ditolak, dengan kalimat yang sama seperti yang sudah
+        // dilempar `PricingService::quote()` — supaya kedua jalur menolak karena
+        // alasan yang sama dan operator membaca hal yang sama, dari mana pun ia
+        // datang.
+        //
+        // Harga NOL tetap lewat: baris tanpa harga tidak punya subtotal yang
+        // dapat keliru, dan menolaknya akan mengunci perencanaan material yang
+        // memang belum berharga.
         if ($pricingUnitId === null && $unitPrice > 0.0) {
-            $this->logger->warning(
-                '[Pricing] Pricelist belum memiliki satuan harga, sehingga subtotal dihitung '
-                . 'tanpa konversi satuan dan berpotensi keliru (§12, temuan C-01).',
-                [
+            throw BusinessRuleException::ruleViolation(
+                rule: sprintf(
+                    'Harga material "%s" belum memiliki satuan, sehingga nilainya tidak dapat '
+                    . 'dihitung dengan benar. Tetapkan satuan harga pada pricelist terlebih dahulu.',
+                    (string) ($material['material_name'] ?? ('#' . (int) $material['material_id'])),
+                ),
+                context: [
                     'material_id'  => (int) $material['material_id'],
                     'pricelist_id' => $pricelist['id'] ?? null,
                     'unit_stok'    => $material['unit_name'] ?? null,
@@ -903,5 +921,54 @@ abstract class AbstractTransactionService extends BaseService
                 ['transaction_id' => $transaction['id'] ?? null, 'expected' => $expected->value, 'current' => $current],
             );
         }
+    }
+
+    /**
+     * PO Material tidak terbit selama masih ada Others Material tanpa harga
+     * (§4, §12, §27).
+     *
+     * Baris Others boleh dicatat penjahit sebelum harganya ada — itu kebutuhan
+     * yang memang sudah ia ketahui, dan menahannya hanya memperlambat produksi.
+     * Yang tidak boleh adalah DOKUMEN KOMERSIALNYA terbit membawa nilai yang
+     * belum ditentukan siapa pun: PO material mengalir ke settlement, dan nol
+     * yang terlihat sah jauh lebih sulit ditemukan daripada penolakan.
+     *
+     * Penandanya `unit_price_snapshot IS NULL` — bukan `unit_price = 0`, karena
+     * kolom itu NOT NULL DEFAULT 0 dan tidak dapat membedakan "nol" dari "belum
+     * ditentukan".
+     *
+     * Diletakkan di service, bukan di controller: kedua pintu masuknya
+     * (`Transaction::createMaterialOrderManual()` dan
+     * `TransactionMaterial::create()`) melewati method yang sama, dan penjagaan
+     * yang hanya berdiri di satu pintu bukan penjagaan.
+     */
+    private function guardOthersMaterialsArePriced(int $transactionId): void
+    {
+        $rows = db_connect()->table('material_order_details mod')
+            ->select('mod.material_name')
+            ->join('material_orders mo', 'mo.id = mod.material_order_id')
+            ->where('mo.purchase_order_id', $transactionId)
+            ->where('mod.is_others_material', true)
+            ->where('mod.unit_price_snapshot', null)
+            ->get()
+            ->getResultArray();
+
+        if ($rows === []) {
+            return;
+        }
+
+        $names = array_values(array_unique(array_map(
+            static fn (array $r): string => (string) ($r['material_name'] ?? '(tanpa nama)'),
+            $rows,
+        )));
+
+        throw BusinessRuleException::ruleViolation(
+            sprintf(
+                'PO Material belum dapat diterbitkan: %s belum punya harga. '
+                . 'Harganya ditetapkan PT IRC lewat tombol "Isi Harga" pada baris tersebut.',
+                implode(', ', $names),
+            ),
+            ['transaction_id' => $transactionId, 'unpriced' => $names],
+        );
     }
 }

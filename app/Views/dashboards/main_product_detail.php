@@ -15,8 +15,18 @@
                     <i class="fa fa-arrow-left"></i> Back to Product
                 </a>
             </div>
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'main_product_details'; $bulkTable = '#productsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+                <?php if (user_permission('mainproduct.edit')) { ?>
+                    <a href="<?= route_to('bulk_edit.link.form', 'main_product_details') ?>"
+                       class="btn btn-white btn-border btn-round mr-2">
+                        <i class="fa fa-link"></i> Assign Massal
+                    </a>
+                <?php } ?>
+            </div>
             <?php if (user_permission('mainproduct.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+                <div class="py-2 py-md-0 ml-2">
                     <?php if (user_permission('mainproduct.create')) { ?>
                         <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addProductModal">
                             <i class="fa fa-plus"></i> Add Data
@@ -111,6 +121,7 @@
                         <table id="productsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Subcon</th>
                                     <!-- §111: rincian per kondisi. Satu angka "Quantity"
@@ -130,6 +141,7 @@
                                 <?php $counter = 1; ?>
                                 <?php foreach ($main_product_details as $product): ?>
                                 <tr class="product-row" data-level="1">
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $product['id'] ?>"></td>
                                     <td class="text-center"><?= $counter++ ?></td>
                                     <td class="product-name-cell">
                                         <span class="product-code"><?= esc($product['subcon_name']) ?></span>
@@ -387,7 +399,8 @@
             order: [],
             columnDefs: [
                 {
-                    targets: 0,
+                    // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                     orderable: false
                 }
             ]
@@ -395,7 +408,7 @@
 
         table.on('order.dt search.dt draw.dt', function() {
             let i = 1;
-            table.column(0, {search:'applied', order:'applied', page:'current'})
+            table.column(1, {search:'applied', order:'applied', page:'current'})
                 .nodes()
                 .each(function(cell) {
                     cell.innerHTML = i++;
@@ -486,4 +499,5 @@ $(document).on('input', '[name="quantity"]', function () {
 });
 
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

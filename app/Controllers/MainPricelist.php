@@ -37,6 +37,25 @@ class MainPricelist extends BaseController
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
         }
 
+        // §12: setiap baris harga wajib menyatakan SATUANNYA.
+        //
+        // Diperiksa SEBELUM header tersimpan, bukan di tengah perulangan baris.
+        // Kalau tidak, sebuah baris yang ditolak akan meninggalkan pricelist
+        // setengah jadi — header ada, sebagian detail masuk, sisanya tidak —
+        // dan operator tidak punya cara mengetahui mana yang mana.
+        //
+        // Tiga jalur tulis lainnya (Detail -> Add, Import Excel, Pricelist
+        // material) sudah mewajibkannya; jalur inilah yang selama ini luput,
+        // sehingga harganya tersimpan tanpa satuan dan tidak dapat dipakai
+        // menghitung PO.
+        if ($missing = $this->rowsWithoutPricingUnit()) {
+            return redirect()->back()->withInput()->with(
+                'error',
+                'Satuan harga belum dipilih pada baris ' . implode(', ', $missing)
+                . '. Harga tanpa satuan tidak dapat dipakai menghitung PO.',
+            );
+        }
+
         $code = $this->generateCodeDocument(
             $this->mainPricelistModel->builder()
         );
@@ -61,12 +80,17 @@ class MainPricelist extends BaseController
                 );
             }
 
+            $pricingUnits = (array) ($this->request->getPost('pricing_unit_id') ?? []);
+
             foreach ($this->request->getPost('main_product_id') as $key => $value) {
                 if ($this->request->getPost('main_product_id')[$key] != null) {
                     $data_detail = [
                         'main_pricelist_id' => $id_pricelist,
                         'main_product_id' => $this->request->getPost('main_product_id')[$key] ,
                         'total_price' => $this->request->getPost('total_price')[$key] ,
+                        // Sudah dipastikan terisi oleh `rowsWithoutPricingUnit()`
+                        // di atas; di sini tinggal disimpan.
+                        'pricing_unit_id' => (int) ($pricingUnits[$key] ?? 0),
                         'status' => $this->request->getPost('status') ,
                     ];
                     $detailId = $this->mainPricelistDetailModel->insert($data_detail);
@@ -189,6 +213,38 @@ class MainPricelist extends BaseController
         $this->mainPricelistModel->where('id', $id)->delete();
         addLogHistory(session()->get('user_id'), 'HARD_DELETE', 'main_pricelist');
         return redirect()->to('/dashboard/main_pricelist')->with('success', 'Main Pricelist berhasil dihapus permanen!');
+    }
+
+    /**
+     * Nomor baris yang berproduk tetapi belum bersatuan harga.
+     *
+     * Yang dikembalikan nomor urut sebagaimana dilihat operator (baris 1, 2, 3),
+     * bukan indeks larik — pesan "pricing_unit_id is required" tidak memberi
+     * tahu baris mana yang harus dibetulkan (§107).
+     *
+     * @return list<int>
+     */
+    private function rowsWithoutPricingUnit(): array
+    {
+        $products = (array) ($this->request->getPost('main_product_id') ?? []);
+        $units    = (array) ($this->request->getPost('pricing_unit_id') ?? []);
+
+        $missing = [];
+        $rowNo   = 0;
+
+        foreach ($products as $key => $productId) {
+            if ($productId === null || $productId === '') {
+                continue;
+            }
+
+            $rowNo++;
+
+            if ((int) ($units[$key] ?? 0) <= 0) {
+                $missing[] = $rowNo;
+            }
+        }
+
+        return $missing;
     }
 
     public function generateCodeDocument($builder, $dateField = 'created_at'){

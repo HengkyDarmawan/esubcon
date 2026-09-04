@@ -139,6 +139,18 @@ final class DemoReset extends BaseCommand
                     OR source_document_code IN (SELECT code FROM returs WHERE from_subcon_id IN {$sc} OR to_subcon_id IN {$sc})
                     OR target_document_code IN (SELECT code FROM returs WHERE from_subcon_id IN {$sc} OR to_subcon_id IN {$sc})",
 
+            // Catatan PDF menunjuk dokumen lewat `(document_type, document_id)`
+            // tanpa foreign key — sama seperti `document_references` di atas.
+            // Tanpa dibersihkan, tiap `demo:reset` meninggalkan satu rujukan
+            // menggantung untuk setiap schedule demo yang PDF-nya pernah
+            // dibuat, dan `php spark references:validate` melaporkannya sebagai
+            // rantai yang putus. Perintah ini berjanji membersihkan sampai
+            // pemeriksa-pemeriksa itu tetap cocok; janji itu belum ditepati di
+            // sini.
+            'document_pdfs' => "DELETE FROM document_pdfs
+                 WHERE (document_type = 'transaction' AND document_id IN {$tx})
+                    OR document_code IN (SELECT code FROM transactions WHERE id IN {$tx})",
+
             'audit_logs' => "DELETE FROM audit_logs
                  WHERE subcon_id IN {$sc}
                     OR document_code IN (SELECT code FROM material_requests WHERE subcon_id IN {$sc})

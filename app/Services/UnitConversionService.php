@@ -56,6 +56,22 @@ final class UnitConversionService extends BaseService
     public const ITEM_PRODUCT  = 'product';
     public const ITEM_MATERIAL = 'material';
 
+    /**
+     * Katalog induk (`main_products`) — dipakai Others Material.
+     *
+     * Others Material adalah baris `main_products`, bukan `products` maupun
+     * `materials`. Sebelum jenis ini ada, pemanggilnya terpaksa menyebut dirinya
+     * `ITEM_PRODUCT` dengan id `main_products` — dan karena tabelnya berbeda,
+     * `baseUnitIdFor()` selalu menjawab "Produk #N tidak ditemukan". Jalur
+     * harga Others Material karena itu tidak pernah benar-benar bekerja.
+     *
+     * Jenis ini TIDAK punya aturan konversi khusus per item:
+     * `product_unit_conversions` hanya berkolom `product_id` dan `material_id`.
+     * Konversinya global saja, dan itu memang cukup — satuan katalog induk
+     * bersifat umum, bukan kesepakatan per barang.
+     */
+    public const ITEM_MAIN_PRODUCT = 'main_product';
+
     private readonly BaseConnection $db;
 
     /** @var array<int, array|null> memo satuan per request */
@@ -358,11 +374,17 @@ final class UnitConversionService extends BaseService
      */
     public function baseUnitIdFor(string $itemType, int $itemId): int
     {
-        $table = $itemType === self::ITEM_MATERIAL ? 'materials' : 'products';
-        $label = $itemType === self::ITEM_MATERIAL ? 'Material' : 'Produk';
+        [$table, $label, $columns] = match ($itemType) {
+            self::ITEM_MATERIAL     => ['materials', 'Material', 'base_unit_id, unit_id'],
+            // `main_products` tidak punya `base_unit_id`; menyebutnya dalam
+            // SELECT akan ditolak Postgres, bukan diabaikan. Satuan katalognya
+            // sendiri yang menjadi satuan dasar.
+            self::ITEM_MAIN_PRODUCT => ['main_products', 'Produk', 'unit_id'],
+            default                 => ['products', 'Produk', 'base_unit_id, unit_id'],
+        };
 
         $item = $this->db->table($table)
-            ->select('base_unit_id, unit_id')
+            ->select($columns)
             ->where('id', $itemId)
             ->get()->getFirstRow('array');
 
@@ -487,6 +509,15 @@ final class UnitConversionService extends BaseService
 
     private function findItemRule(string $itemType, int $itemId, int $fromUnitId, int $toUnitId, string $onDate): ?array
     {
+        // `product_unit_conversions` hanya mengenal `product_id` dan
+        // `material_id`. Untuk katalog induk tidak ada kolomnya — dan memaksakan
+        // `product_id` di sini akan mencocokkan id `main_products` dengan id
+        // `products` yang kebetulan sama, lalu memakai faktor milik barang lain.
+        // Lebih baik tidak ada aturan khusus daripada aturan yang keliru.
+        if ($itemType === self::ITEM_MAIN_PRODUCT) {
+            return null;
+        }
+
         $column = $itemType === self::ITEM_MATERIAL ? 'material_id' : 'product_id';
 
         return $this->db->table('product_unit_conversions')

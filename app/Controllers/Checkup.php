@@ -281,7 +281,7 @@ class Checkup extends BaseController
     public function confirmStage($id)
     {
         // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
-        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkup')) {
+        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkups')) {
             return $denied;
         }
 
@@ -425,7 +425,7 @@ class Checkup extends BaseController
     public function update($id)
     {
         // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
-        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkup')) {
+        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkups')) {
             return $denied;
         }
 
@@ -473,7 +473,7 @@ class Checkup extends BaseController
     public function delete($id)
     {
         // §5: id datang dari URL; kepemilikannya diperiksa di sisi server.
-        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkup')) {
+        if ($denied = $this->denyUnlessOwns('checkup', $id, 'dashboard.checkups')) {
             return $denied;
         }
 

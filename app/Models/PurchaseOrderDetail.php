@@ -53,8 +53,23 @@ class PurchaseOrderDetail extends Model
                              p.code as product_code,
                              pr.price as product_price,
                              u.name as product_unit,
-                             u.name as unit_name,
-                             (pod.quantity * pr.price) as line_total')
+                             u.name as unit_name')
+                   /*
+                    * `line_total` dibuang, bukan diperbaiki.
+                    *
+                    * Dulu di sini ada `(pod.quantity * pr.price) as line_total` —
+                    * perkalian mentah tanpa konversi satuan, yang §12 larang:
+                    * subtotal harus `convert(qty, satuan_transaksi -> satuan_harga)
+                    * x harga`. Tetapi nilainya TIDAK PERNAH DIBACA: kedua layar
+                    * yang memakai query ini (`transactions/edit.php:186` dan
+                    * `transaction_material/edit.php:186`) hanya menampilkan
+                    * `product_price`.
+                    *
+                    * Angka salah yang tidak ditampilkan tetap berbahaya — ia
+                    * menunggu seseorang menambahkan satu kolom di view dan
+                    * mengira nilainya benar. Subtotal yang sesungguhnya sudah
+                    * dihitung `PricingService` lewat `material_order_details`.
+                    */
                    // ->join('products p', 'p.id = pod.product_id')
                    // ->join('pricelists pr', 'pr.id = p.pricelist_id')
 
@@ -69,32 +84,16 @@ class PurchaseOrderDetail extends Model
                    ->findAll();
     }
 
-    public function getDetailWithInfo($id)
-    {
-        return $this->select('pod.*, 
-                             p.name as product_name,
-                             p.code as product_code,
-                             prd.total_price as product_price,
-                             u.name as product_unit,
-                             u.name as unit_name,
-                             po.po_number,
-                             po.po_date,
-                             po.status as po_status,
-                             (pod.quantity * prd.total_price) as line_total')
+    /*
+     * `getDetailWithInfo()` DIHAPUS.
+     *
+     * Ia menghitung `(pod.quantity * prd.total_price) as line_total` — perkalian
+     * mentah tanpa konversi satuan, yang §12 larang — dan tidak dipanggil satu
+     * tempat pun. Kode mati yang rumusnya salah adalah jebakan: siapa pun yang
+     * menghidupkannya kelak mewarisi kekeliruan yang sama tanpa tahu, karena
+     * bentuknya meyakinkan. Subtotal yang sesungguhnya dihitung `PricingService`.
+     */
 
-                   // ->join('products p', 'p.id = pod.product_id')
-                   // ->join('pricelists pr', 'pr.id = p.pricelist_id')
-
-                   ->join('main_product_details pd', 'pd.id = pod.product_id','left')
-                   ->join('main_products p', 'p.id = pd.main_product_id','left')
-                   ->join('main_pricelist_details prd', "prd.main_product_id = p.id", 'left')
-                   ->join('main_pricelists pr', "pr.id = prd.main_pricelist_id", 'left')
-
-                   ->join('units u', 'u.id = p.unit_id', 'left')
-                   ->join('purchase_orders po', 'po.id = pod.purchase_order_id','left')
-                   ->where('pod.id', $id)
-                   ->first();
-    }
 
     public function updateDetailStatus($id, $status)
     {

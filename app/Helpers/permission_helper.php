@@ -23,6 +23,11 @@ if (! function_exists('permission_options')) {
             'manage',
             'material',
             'force_delete',
+            // Dipakai route jurnal penutup (Routes.php:871-876). Sebelumnya
+            // tidak terdaftar di sini, sehingga izinnya tidak dapat dibuat
+            // lewat layar Permissions sekalipun route sudah memeriksanya.
+            'generate',
+            'confirm',
         ];
     }
 }
@@ -76,37 +81,43 @@ if (! function_exists('user_permission')) {
             }
         }
 
-        $user = $db->table('users')
-            ->select('role_id')
-            ->where('id', $userId)
-            ->get()
-            ->getRow();
+        // Seluruh hibah pengguna ini, sekali saja.
+        //
+        // Sebelumnya tiap pemanggilan menjalankan TIGA query: cari role,
+        // cari izin, hitung hibah. Sidebar memanggilnya sekali per menu
+        // (app/Views/layouts/dashboard_sidebar.php), dan sidebar ada di SETIAP
+        // halaman — sekitar 90 query pada tiap pemuatan, sebelum halamannya
+        // sendiri menanyakan apa pun (§122).
+        //
+        // Dikunci per PENGGUNA, bukan satu memo global: pada proses yang
+        // melayani lebih dari satu pengguna (antrean, pengujian), memo global
+        // akan menjawab untuk pengguna yang pertama kali dilihatnya. Alasan
+        // yang sama sudah berlaku pada `$principalByUser` di atas.
+        //
+        // Umurnya satu proses. Perubahan hibah yang disimpan lewat layar
+        // Permissions karena itu baru terlihat pada request berikutnya — dan
+        // layar itu memang diakhiri redirect.
+        static $grantsByUser = [];
 
-        if (! $user) {
-            return false;
+        if (! array_key_exists($userId, $grantsByUser)) {
+            $rows = $db->table('role_permissions rp')
+                ->select('m.code, p.name')
+                ->join('permissions p', 'p.id = rp.permission_id')
+                ->join('menus m', 'm.id = p.menu_id')
+                ->join('users u', 'u.role_id = rp.role_id')
+                ->where('u.id', $userId)
+                ->get()
+                ->getResultArray();
+
+            $grants = [];
+
+            foreach ($rows as $row) {
+                $grants[$row['code'] . '.' . $row['name']] = true;
+            }
+
+            $grantsByUser[$userId] = $grants;
         }
 
-        $roleId = $user->role_id;
-
-        [$menuCode, $permissionName] = explode('.', $can);
-
-        $perm = $db->table('permissions p')
-            ->select('p.id')
-            ->join('menus m', 'm.id = p.menu_id')
-            ->where('m.code', $menuCode)
-            ->where('p.name', $permissionName)
-            ->get()
-            ->getRow();
-
-        if (! $perm) {
-            return false;
-        }
-
-        $hasPermission = $db->table('role_permissions')
-            ->where('role_id', $roleId)
-            ->where('permission_id', $perm->id)
-            ->countAllResults();
-
-        return $hasPermission > 0;
+        return isset($grantsByUser[$userId][$can]);
     }
 }

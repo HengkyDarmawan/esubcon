@@ -74,7 +74,7 @@
                                     <th>Machine</th>
                                     <th>Product</th>
                                     <th>Total Production</th>
-                                    <th>Status</th>
+                                    <th>Tahap</th>
                                     <th style="width: 10%">Action</th>
                                 </tr>
                             </thead>
@@ -89,12 +89,35 @@
                                     <td><?= $value['product_name'] ?></td>
                                     <td><?= number_format($value['total_production'], 0) ?></td>
                                     <td>
-                                        <?php if ($value['status'] == 1): ?>
-                                            <div class="badge badge-info">Check 1</div>
-                                        <?php elseif ($value['status'] == 2): ?>
-                                            <div class="badge badge-info">Check 2</div>
-                                        <?php elseif ($value['status'] == 3): ?>
-                                            <div class="badge badge-info">Check 3</div>
+                                        <?php
+                                            /*
+                                             * Posisi lot, diturunkan dari catatan tahap.
+                                             *
+                                             * Kolom ini dulu membaca `checkups.status` dan hanya
+                                             * mengenal Check 1/2/3 — angka yang berhenti di 3
+                                             * sementara alur boleh punya tahap keempat, sehingga
+                                             * lot yang belum selesai tampak sama dengan yang sudah
+                                             * (§70, §71).
+                                             *
+                                             * Sekaligus menjawab kenapa sebuah lot tidak dapat
+                                             * diproses — menyembunyikan tombol tanpa mengatakan
+                                             * sebabnya membuat orang menyangka aplikasinya rusak.
+                                             */
+                                            $st = $value['stage_state'] ?? null;
+                                        ?>
+                                        <?php if ($st === null || $st['reason'] === 'no_flow'): ?>
+                                            <span class="badge badge-danger">alur QC belum ada</span>
+                                        <?php elseif ($st['reason'] === 'done'): ?>
+                                            <span class="badge badge-success">selesai <?= (int) $st['total'] ?>/<?= (int) $st['total'] ?></span>
+                                        <?php else: ?>
+                                            <span class="badge badge-info">
+                                                <?= (int) $st['sequence'] ?>/<?= (int) $st['total'] ?> &middot; <?= esc($st['stage_name']) ?>
+                                            </span>
+                                            <?php if ($st['reason'] === 'unassigned'): ?>
+                                                <br><small class="text-danger">berhenti: tahap ini belum ada petugasnya</small>
+                                            <?php elseif ($st['reason'] === 'not_yours'): ?>
+                                                <br><small class="text-muted">menunggu petugas tahap ini</small>
+                                            <?php endif ?>
                                         <?php endif ?>
                                     </td>
                                     <td>
@@ -174,29 +197,6 @@
                                                     Edit
                                                 </button> 
                                                 <?php } ?>
-                                                <?php
-                                                    /*
-                                                     * Satu tombol untuk semua tahap (§45).
-                                                     *
-                                                     * Sebelumnya ada dua tombol, masing-masing
-                                                     * terikat `status == 1` dan `status == 2`.
-                                                     * Pada alur empat tahap `status` berhenti di 3
-                                                     * sementara satu tahap masih tersisa, sehingga
-                                                     * tombolnya menghilang justru sebelum
-                                                     * pemeriksaan terakhir.
-                                                     *
-                                                     * Tahap mana yang berikutnya kini diturunkan
-                                                     * dari apa yang sudah tercatat, dan layarnya
-                                                     * sendiri yang menyatakan bila alurnya selesai.
-                                                     */
-                                                ?>
-                                                <?php if (user_permission('checkups.process') || user_permission('checkups.process2')): ?>
-                                                    <button type="button" class="btn m-1 btn-primary btn-sm"
-                                                            onclick="processCheckup('<?= $value['id'] ?>')"
-                                                            data-original-title="Process Data">
-                                                        Process
-                                                    </button>
-                                                <?php endif ?>
                                                 <?php if (user_permission('checkups.delete')) { ?>
                                                 <button type="button" class="btn m-1 btn-danger" 
                                                         onclick="deleteCheckup(<?= $value['id'] ?>)" 
@@ -204,6 +204,47 @@
                                                     Delete
                                                 </button>
                                                 <?php } ?>
+                                            <?php endif ?>
+
+                                            <?php
+                                                /*
+                                                 * Tombol Process berdiri DI LUAR `status < 3`.
+                                                 *
+                                                 * §45, §70. `checkups.status` adalah kolom lama
+                                                 * yang berhenti di 3, sedangkan alur boleh punya
+                                                 * tahap keempat dan seterusnya. Selama tombol ini
+                                                 * ikut di dalam pembungkus itu, ia menghilang
+                                                 * justru sebelum pemeriksaan TERAKHIR — kegagalan
+                                                 * yang sama persis dengan yang dulu ditimbulkan
+                                                 * dua tombol `status == 1` dan `status == 2`.
+                                                 *
+                                                 * Dua gerbang menggantikannya, dan keduanya
+                                                 * diturunkan dari kejadian, bukan dari angka yang
+                                                 * dapat tertinggal (§4):
+                                                 *
+                                                 *   `checkups.process`   orang ini bertugas QC;
+                                                 *   `can_process_next`   dan tahap berikutnya
+                                                 *                        memang tugasnya —
+                                                 *                        `CheckupStageService::
+                                                 *                        processableBy()`, yang
+                                                 *                        juga bernilai false bila
+                                                 *                        alurnya sudah selesai.
+                                                 *
+                                                 * Sebelumnya syaratnya `checkups.process` ATAU
+                                                 * `checkups.process2`, sehingga QC tahap akhir
+                                                 * melihat tombol pada lot yang baru menunggu tahap
+                                                 * kedua — dan menekannya berhasil, karena di sisi
+                                                 * server pun tidak ada yang memeriksa. Kini
+                                                 * `confirm()` menolak, dan baris ini hanya
+                                                 * menyampaikannya lebih awal.
+                                                 */
+                                            ?>
+                                            <?php if (user_permission('checkups.process') && ! empty($value['can_process_next'])): ?>
+                                                <button type="button" class="btn m-1 btn-primary btn-sm"
+                                                        onclick="processCheckup('<?= $value['id'] ?>')"
+                                                        data-original-title="Process Data">
+                                                    Process
+                                                </button>
                                             <?php endif ?>
                                         </div>
                                     </td>
@@ -563,89 +604,46 @@
                         <input type="number" class="form-control" id="total_production" name="total_production"readonly>
                     </div>
                 </div>
-                <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
-                    <div class="form-group">
-                        <label for="total_ok1">Total OK 1</label>
-                        <input type="number" class="form-control" id="total_ok1" name="total_ok1"readonly>
+                <div class="col-sm-12 pb-2" style="border-bottom: 2px solid black;">
+                    <?php
+                        /*
+                         * Rincian per tahap, dibaca dari `checkup_stages`.
+                         *
+                         * Sebelumnya bagian ini tiga blok tetap yang membaca
+                         * `total_ok1..3` beserta `confirm1..3_by` — mentok tiga
+                         * tahap, sehingga alur empat tahap kehilangan
+                         * pemeriksaan terakhirnya justru di layar yang dipakai
+                         * untuk memeriksanya (§45). Ia juga tidak pernah
+                         * menyebut siapa yang memeriksa, hanya akun yang
+                         * mencatat.
+                         *
+                         * Sumbernya kini sama dengan modal Process —
+                         * `checkups.stage-info` — jadi kedua layar tidak dapat
+                         * menunjukkan angka yang berbeda.
+                         */
+                    ?>
+                    <label class="mb-1"><strong>Rincian per Tahap</strong></label>
+                    <div class="table-responsive">
+                        <table class="table table-sm" id="detailStageSummary">
+                            <thead>
+                                <tr>
+                                    <th style="width:36px;">#</th>
+                                    <th>Tahap</th>
+                                    <th>Pemeriksa</th>
+                                    <th>Tanggal</th>
+                                    <th class="text-right">Masuk</th>
+                                    <th class="text-right">OK</th>
+                                    <th class="text-right">NG</th>
+                                    <th style="width:50px;">Rev</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
                     </div>
-                    <div class="form-group">
-                        <label for="total_ng1">Total NG 1</label>
-                        <input type="number" class="form-control" id="total_ng1" name="total_ng1"readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="note1">Catatan 1</label>
-                        <textarea class="form-control" id="note1" name="note1"readonly></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ok1">Confirm 1 By</label>
-                        <input type="text" class="form-control" id="confirm1_by" name="confirm1_by" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="confirm1_at">Confirm 1 At</label>
-                        <input type="text" class="form-control" id="confirm1_at" name="confirm1_at"readonly>
-                    </div>
-                </div>
-                <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
-                    <div class="form-group">
-                        <label for="employee_id2">Employee 2</label>
-                        <select class="form-control selectpicker" id="employee_id2" name="employee_id2" readonly data-live-search="true" >
-                            <option value="">Choose Employee</option>
-                            <?php foreach($employee as $value): ?>
-                                <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
-                            <?php endforeach ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ok2">Total OK 2</label>
-                        <input type="number" class="form-control" id="total_ok2" name="total_ok2"readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ng2">Total NG 2</label>
-                        <input type="number" class="form-control" id="total_ng2" name="total_ng2"readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="note2">Catatan 2</label>
-                        <textarea class="form-control" id="note2" name="note2"readonly></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ok2">Confirm 2 By</label>
-                        <input type="text" class="form-control" id="confirm2_by" name="confirm2_by" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="confirm2_at">Confirm 2 At</label>
-                        <input type="text" class="form-control" id="confirm2_at" name="confirm2_at"readonly>
-                    </div>
-                </div>
-                <div class="col-sm-6 pb-1" style="border-bottom: 2px solid black;">
-                    <div class="form-group">
-                        <label for="employee_id3">Employee 3</label>
-                        <select class="form-control selectpicker" id="employee_id3" name="employee_id3" readonly data-live-search="true" >
-                            <option value="">Choose Employee</option>
-                            <?php foreach($employee as $value): ?>
-                                <option value="<?= $value['id'] ?>"><?= $value['name'] ?></option>
-                            <?php endforeach ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ok3">Total OK 3</label>
-                        <input type="number" class="form-control" id="total_ok3" name="total_ok3"readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ng3">Total NG 3</label>
-                        <input type="number" class="form-control" id="total_ng3" name="total_ng3"readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="note3">Catatan 3</label>
-                        <textarea class="form-control" id="note3" name="note3"readonly></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="total_ok3">Confirm 3 By</label>
-                        <input type="text" class="form-control" id="confirm3_by" name="confirm3_by" readonly>
-                    </div>
-                    <div class="form-group">
-                        <label for="confirm3_at">Confirm 3 At</label>
-                        <input type="text" class="form-control" id="confirm3_at" name="confirm3_at"readonly>
-                    </div>
+                    <small class="text-muted">
+                        Baris pertama "Masuk" adalah jumlah yang diproduksi; tiap tahap berikutnya
+                        menerima OK tahap sebelumnya (&sect;48).
+                    </small>
                 </div>
                 <div class="col-sm-12" style="border-bottom: 2px solid black;">
                     <table class="table table-detail-ng">
@@ -921,22 +919,49 @@ function detailCheckup(id, date_fix, date_use, employee_id, employee_id2, employ
     $('#detailCheckupModal #lot_produksi').val(lot_produksi);
     $('#detailCheckupModal #lot_compound').val(lot_compound);
     $('#detailCheckupModal #total_production').val(total_production);
-    $('#detailCheckupModal #total_ok1').val(total_ok1);
-    $('#detailCheckupModal #total_ok2').val(total_ok2);
-    $('#detailCheckupModal #total_ok3').val(total_ok3);
-    $('#detailCheckupModal #total_ng1').val(total_ng1);
-    $('#detailCheckupModal #total_ng2').val(total_ng2);
-    $('#detailCheckupModal #total_ng3').val(total_ng3);
-    $('#detailCheckupModal #note1').val(note1);
-    $('#detailCheckupModal #note2').val(note2);
-    $('#detailCheckupModal #note3').val(note3);
-    $('#detailCheckupModal #confirm1_by').val(confirm1_by);
-    $('#detailCheckupModal #confirm2_by').val(confirm2_by);
-    $('#detailCheckupModal #confirm3_by').val(confirm3_by);
-    $('#detailCheckupModal #confirm1_at').val(confirm1_at);
-    $('#detailCheckupModal #confirm2_at').val(confirm2_at);
-    $('#detailCheckupModal #confirm3_at').val(confirm3_at);
     $('#detailCheckupModal #created_at').val(created_at);
+
+    /*
+     * Rincian per tahap diambil dari server, bukan dari argumen fungsi ini.
+     *
+     * Argumennya membawa `total_ok1..3` — tiga tahap, dari kolom lama. Alur
+     * empat tahap tidak muat di sana, dan angka yang tampil akan berbeda dari
+     * yang dilihat modal Process pada lot yang sama. Sumbernya kini satu:
+     * `checkup_stages`, lewat endpoint yang juga dipakai modal Process.
+     */
+    var stageBody = $('#detailStageSummary tbody').empty();
+    stageBody.append('<tr><td colspan="8" class="text-muted">Memuat rincian tahap...</td></tr>');
+
+    $.get('<?= base_url('checkup/stage-info') ?>/' + id, function (res) {
+        stageBody.empty();
+
+        if (!res.success || !(res.summary || []).length) {
+            stageBody.append('<tr><td colspan="8" class="text-muted">Belum ada tahap yang tercatat.</td></tr>');
+            return;
+        }
+
+        res.summary.forEach(function (row) {
+            var esc = function (t) { return $('<div>').text(t == null ? '' : t).html(); };
+
+            stageBody.append(
+                '<tr' + (row.recorded ? '' : ' class="text-muted"') + '>' +
+                '<td>' + row.sequence + '</td>' +
+                '<td>' + esc(row.stage_name) + (row.is_final ? ' <b>(akhir)</b>' : '') + '</td>' +
+                // Pemeriksa lebih dulu, pencatat sebagai keterangan kecil:
+                // yang ditanyakan orang pertama kali adalah siapa yang
+                // memeriksa, bukan akun mana yang menekan tombolnya.
+                '<td>' + (row.employee ? esc(row.employee) : '-') +
+                    (row.confirmed_by ? ' <small class="text-muted">(' + esc(row.confirmed_by) + ')</small>' : '') +
+                '</td>' +
+                '<td>' + (row.confirmed_at ? esc(String(row.confirmed_at).substring(0, 16)) : '-') + '</td>' +
+                '<td class="text-right">' + (row.input === null ? '-' : row.input) + '</td>' +
+                '<td class="text-right">' + (row.good === null ? '-' : row.good) + '</td>' +
+                '<td class="text-right">' + (row.ng === null ? '-' : row.ng) + '</td>' +
+                '<td>' + (row.revision === null ? '-' : row.revision) + '</td>' +
+                '</tr>'
+            );
+        });
+    });
     $('#detailCheckupModal #updated_at').val(updated_at);
 
     $('.table-detail-ng').html(`

@@ -7,6 +7,7 @@ use App\Models\MainPricelistModel;
 use App\Models\MainPricelistDetailModel;
 use App\Models\UnitModel;
 use App\Controllers\BaseController;
+use App\Support\ServiceFactory;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class MainPricelistDetail extends BaseController
@@ -15,13 +16,15 @@ class MainPricelistDetail extends BaseController
     protected $mainPricelistModel;
     protected $mainPricelistDetailModel;
     protected $unitModel;
-    
+    protected $db;
+
     public function __construct()
     {
         $this->mainProductModel = new MainProductModel();
         $this->mainPricelistModel = new MainPricelistModel();
         $this->mainPricelistDetailModel = new MainPricelistDetailModel();
         $this->unitModel = new UnitModel();
+        $this->db = \Config\Database::connect();
     }
     
     /**
@@ -179,6 +182,97 @@ class MainPricelistDetail extends BaseController
         } else {
             return redirect()->back()->with('error', 'Failed to delete main pricelist detail!');
         }
+    }
+
+    /**
+     * Isi satuan harga baris yang masih kosong dengan satuan STOK produknya
+     * (AUDIT_AND_REFACTOR.md §12, §69, §144).
+     *
+     * ---------------------------------------------------------------------
+     * KENAPA INI TIDAK DILAKUKAN MIGRATION
+     *
+     * Menetapkan satuan harga adalah keputusan komersial, bukan perbaikan
+     * skema. Harga Rp2.000 untuk barang berstok PCS memang hampir pasti per
+     * pcs — tetapi "hampir pasti" bukan dasar untuk mengubah angka yang dipakai
+     * settlement (§27) tanpa ada yang menyetujuinya. §144 melarang perbaikan
+     * diam-diam atas data yang tidak konsisten.
+     *
+     * Karena itu bentuknya tombol: layar memperlihatkan lebih dulu apa yang
+     * akan diisi, seseorang menyetujuinya, dan tindakan itu tercatat.
+     * ---------------------------------------------------------------------
+     *
+     * Hanya menyentuh baris yang `pricing_unit_id`-nya NULL pada pricelist yang
+     * diminta, dan hanya bila produknya sendiri punya satuan. Produk tanpa
+     * satuan dilaporkan apa adanya — tidak ada satuan yang dikarang untuknya.
+     */
+    public function fillMissingUnits($mainPricelistId)
+    {
+        $mainPricelistId = (int) $mainPricelistId;
+
+        $rows = $this->db->table('main_pricelist_details d')
+            ->select('d.id, d.main_product_id, mp.code AS product_code, mp.unit_id')
+            ->join('main_products mp', 'mp.id = d.main_product_id', 'left')
+            ->where('d.main_pricelist_id', $mainPricelistId)
+            ->where('d.pricing_unit_id', null)
+            ->get()
+            ->getResultArray();
+
+        if ($rows === []) {
+            return redirect()->back()->with('success', 'Semua baris sudah punya satuan harga.');
+        }
+
+        $filled  = 0;
+        $skipped = [];
+
+        foreach ($rows as $row) {
+            $unitId = (int) ($row['unit_id'] ?? 0);
+
+            if ($unitId <= 0) {
+                $skipped[] = (string) ($row['product_code'] ?? ('#' . $row['id']));
+
+                continue;
+            }
+
+            $this->mainPricelistDetailModel->update((int) $row['id'], [
+                'pricing_unit_id' => $unitId,
+                'updated_by'      => session()->get('user_id'),
+            ]);
+
+            $filled++;
+        }
+
+        // §69: ini mengubah dasar perhitungan uang, jadi harus dapat ditelusuri
+        // siapa dan kapan — bukan sekadar muncul sebagai kolom yang tiba-tiba
+        // terisi.
+        ServiceFactory::auditService()->record(
+            action: 'PRICELIST_UNITS_FILLED',
+            entityType: 'main_pricelist',
+            entityId: $mainPricelistId,
+            before: ['rows_without_unit' => count($rows)],
+            after: ['filled' => $filled, 'skipped' => $skipped],
+            reason: 'Diisi dari satuan stok produk lewat layar Main Pricelist Detail.',
+            userId: (int) (session()->get('user_id') ?? 0) ?: null,
+        );
+
+        addLogHistory(session()->get('user_id'), 'UPDATE', 'main_pricelist_detail');
+
+        if ($skipped !== []) {
+            return redirect()->back()->with(
+                'warning',
+                sprintf(
+                    '%d baris terisi. %d dilewati karena produknya sendiri belum punya satuan: %s. '
+                    . 'Tetapkan satuan produknya lebih dulu, atau isi baris ini lewat Edit.',
+                    $filled,
+                    count($skipped),
+                    implode(', ', $skipped),
+                ),
+            );
+        }
+
+        return redirect()->back()->with(
+            'success',
+            sprintf('%d baris terisi dengan satuan stok produknya.', $filled),
+        );
     }
 
     public function import()

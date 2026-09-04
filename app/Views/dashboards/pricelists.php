@@ -8,8 +8,12 @@
                 <h2 class="text-white pb-2 fw-bold">Pricelist Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage Pricelists</h5>
             </div>
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'pricelists'; $bulkTable = '#pricelistsTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+            </div>
             <?php if (user_permission('pricelists.import') || user_permission('pricelists.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+                <div class="py-2 py-md-0 ml-2">
                     <?php if (user_permission('pricelists.import')) { ?>
                         <a href="<?= route('pricelists.template') ?>" class="btn btn-success btn-border btn-round mr-2">
                             <i class="fa fa-download"></i> Download Template
@@ -85,6 +89,7 @@
                         <table id="pricelistsTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col" style="width: 34px;"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Code</th>
                                     <th>Subcon</th>
@@ -98,6 +103,7 @@
                             <tbody>
                                 <?php foreach ($pricelists as $no => $pricelist): ?>
                                 <tr>
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $pricelist['id'] ?>"></td>
                                     <td><?= $no+1 ?></td>
                                     <td><?= $pricelist['code'] ?></td>
                                     <td><?= esc($pricelist['subcon_name'] ?? 'No Subcon') ?></td>
@@ -644,7 +650,8 @@ $(document).ready(function() {
         order: [],
         columnDefs: [
             {
-                targets: 0,
+                // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                 orderable: false
             }
         ]
@@ -652,7 +659,7 @@ $(document).ready(function() {
 
     table.on('order.dt search.dt draw.dt', function() {
         let i = 1;
-        table.column(0, {search:'applied', order:'applied', page:'current'})
+        table.column(1, {search:'applied', order:'applied', page:'current'})
              .nodes()
              .each(function(cell) {
                  cell.innerHTML = i++;
@@ -888,4 +895,5 @@ $('#import_file').on('change', function() {
 
 checkAction();
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

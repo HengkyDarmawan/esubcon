@@ -225,6 +225,16 @@ $shortage_total = $needs_material ? 99 : 0;
                                     <th>Produk FG</th>
                                     <th>Material</th>
                                     <th>Qty Order</th>
+                                    <?php
+                                        /*
+                                         * Kolom harga sebelumnya tidak ada sama sekali di layar ini —
+                                         * nilai komersial baris hanya terlihat setelah PO tercetak.
+                                         * Padahal justru di sinilah baris Others Material menunggu
+                                         * harganya, dan menunggu tanpa terlihat adalah cara paling
+                                         * mudah membuat sebuah PO tertahan tanpa ada yang tahu.
+                                         */
+                                    ?>
+                                    <th>Harga</th>
                                     <th>Catatan</th>
                                     <th>Opsi</th>
                                 </tr>
@@ -253,6 +263,32 @@ $shortage_total = $needs_material ? 99 : 0;
                                             <?= number_format($materialOrder['quantity_ordered2'] ?? 0, 2) ?> <?= esc($materialOrder['unit2'] ?? '') ?>
                                         <?php else: ?>
                                             <strong><?= number_format($materialOrder['quantity_ordered'] ?? 0, 2) ?></strong> <?= esc($materialOrder['unit1'] ?? '') ?>
+                                        <?php endif ?>
+                                    </td>
+                                    <td>
+                                        <?php
+                                            $isOthers   = db_bool($materialOrder['is_others_material'] ?? null);
+                                            $unpriced   = ($materialOrder['unit_price_snapshot'] ?? null) === null;
+                                            $canPrice   = user_permission('transaction_material.approve');
+                                        ?>
+                                        <?php if ($isOthers && $unpriced): ?>
+                                            <span class="badge badge-warning">menunggu harga</span>
+                                            <?php if ($canPrice): ?>
+                                                <br>
+                                                <button type="button" class="btn btn-sm btn-primary mt-1"
+                                                        onclick="priceOthers(<?= (int) $materialOrder['mod_id'] ?>, '<?= esc($materialOrder['material_name'] ?? '', 'js') ?>', '<?= esc($materialOrder['unit1'] ?? '', 'js') ?>')">
+                                                    <i class="fa fa-tag"></i> Isi Harga
+                                                </button>
+                                            <?php else: ?>
+                                                <br><small class="text-muted">ditetapkan PT IRC</small>
+                                            <?php endif ?>
+                                        <?php else: ?>
+                                            <strong>Rp <?= number_format((float) ($materialOrder['unit_price'] ?? 0), 0, ',', '.') ?></strong>
+                                            <?php if (($materialOrder['pricing_unit_name'] ?? null) !== null): ?>
+                                                <small class="text-muted">/ <?= esc($materialOrder['pricing_unit_name']) ?></small>
+                                            <?php endif ?>
+                                            <br>
+                                            <small class="text-muted">Total Rp <?= number_format((float) ($materialOrder['total_price'] ?? 0), 0, ',', '.') ?></small>
                                         <?php endif ?>
                                     </td>
                                     <td>
@@ -328,33 +364,63 @@ $shortage_total = $needs_material ? 99 : 0;
                     <div class="alert alert-info py-2">
                         <small>Baris Others Material tampil di dokumen &amp; PO Material dan <strong>ikut mengurangi stok</strong> (via reservasi) saat <strong>Generate PO Material</strong>, sesuai quantity yang diinput.</small>
                     </div>
+                    <?php
+                        /*
+                         * Satuan dan harga TIDAK ditanyakan lagi.
+                         *
+                         * Keduanya dulu diketik pengguna, termasuk oleh penjahit — sehingga
+                         * harga yang sudah disepakati di pricelist diabaikan, dan pihak yang
+                         * mengerjakan menetapkan nilai yang dibayar pihak yang memesan (§4).
+                         *
+                         * Yang tampil di bawah hanya KETERANGAN; nilainya tetap ditentukan
+                         * ulang server (`TransactionMaterial::addOthersLine()`), karena field
+                         * readonly di HTML tidak menghalangi siapa pun mengirim form sendiri.
+                         */
+                    ?>
                     <div class="form-group">
                         <label for="others_main_product_id">Produk (Others Material)</label>
                         <select class="form-control" id="others_main_product_id" name="main_product_id" required>
                             <option value="">Pilih produk Others Material</option>
                             <?php foreach (($othersMaterials ?? []) as $om): ?>
-                                <option value="<?= $om['id'] ?>" data-unit="<?= esc($om['unit_name'] ?? '') ?>"><?= esc($om['code']) ?> - <?= esc($om['name']) ?></option>
+                                <option value="<?= $om['id'] ?>"
+                                        data-unit="<?= esc($om['unit_name'] ?? '') ?>"
+                                        data-price="<?= $om['active_price'] ?? '' ?>"
+                                        data-price-unit="<?= esc($om['active_price_unit'] ?? '') ?>"
+                                        data-pricelist="<?= esc($om['pricelist_number'] ?? '') ?>">
+                                    <?= esc($om['code']) ?> - <?= esc($om['name']) ?>
+                                </option>
                             <?php endforeach ?>
                         </select>
                     </div>
                     <div class="form-group">
                         <label for="others_quantity">Quantity</label>
-                        <input type="text" class="form-control" id="others_quantity" name="quantity_ordered" required
-                               oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="others_quantity" name="quantity_ordered" required
+                                   oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                            <div class="input-group-append">
+                                <span class="input-group-text" id="others_unit_label">&mdash;</span>
+                            </div>
+                        </div>
+                        <small class="text-muted">Satuan mengikuti satuan stok produk dan tidak dapat diubah.</small>
                     </div>
                     <div class="form-group">
-                        <label for="others_unit">Unit</label>
-                        <select class="form-control" id="others_unit" name="unit1">
-                            <option value="">Pilih Unit</option>
-                            <?php foreach ($units as $u): ?>
-                                <option value="<?= esc($u['name']) ?>"><?= esc($u['name']) ?></option>
-                            <?php endforeach ?>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="others_unit_price">Unit Price (Rp)</label>
-                        <input type="text" class="form-control" id="others_unit_price" name="unit_price" value="0"
-                               oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                        <label>Harga</label>
+                        <div id="others_price_known" class="d-none">
+                            <input type="text" class="form-control" id="others_price_display" readonly>
+                            <small class="text-muted">
+                                Dari pricelist <strong id="others_pricelist_number"></strong> &mdash; terkunci.
+                                Untuk mengubahnya, sunting di layar Main Pricelist.
+                            </small>
+                        </div>
+                        <div id="others_price_unknown" class="d-none">
+                            <div class="alert alert-warning py-2 mb-0">
+                                <small>
+                                    Produk ini <strong>belum punya harga</strong> di pricelist perusahaan ini.
+                                    Barisnya tetap dapat dicatat, tetapi <strong>PO Material belum dapat
+                                    diterbitkan</strong> sampai PT IRC menetapkan harganya.
+                                </small>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="others_notes">Note</label>
@@ -369,6 +435,54 @@ $shortage_total = $needs_material ? 99 : 0;
         </div>
     </div>
 </div>
+
+<?php if (user_permission('transaction_material.approve')): ?>
+<?php
+    /*
+     * Menetapkan harga Others Material yang belum bertarif (§4).
+     *
+     * Hanya muncul bagi pemegang `transaction_material.approve`, dan izin itu
+     * juga terdaftar `principalOnly` — jadi kedudukan perusahaannya ikut
+     * diperiksa saat aksinya dijalankan, bukan hanya perannya (§141).
+     */
+?>
+<div class="modal fade" id="priceOthersModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-tag text-primary"></i> Isi Harga Others Material</h5>
+                <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <form id="priceOthersForm" method="post">
+                <?= csrf_field() ?>
+                <div class="modal-body">
+                    <div class="alert alert-info py-2">
+                        <small>
+                            Produk <strong id="price_others_name"></strong> belum punya harga di pricelist
+                            perusahaan ini. Harga yang Anda isi berlaku <strong>untuk baris ini saja</strong>.
+                            Agar berlaku seterusnya, tambahkan ke <strong>Main Pricelist</strong>.
+                        </small>
+                    </div>
+                    <div class="form-group">
+                        <label for="price_others_value">Harga per <span id="price_others_unit"></span> (Rp)</label>
+                        <input type="text" class="form-control" id="price_others_value" name="unit_price" required
+                               oninput="this.value = this.value.replace(/[^0-9.]/g, '').replace(/(\..*?)\..*/g, '$1');">
+                    </div>
+                    <div class="form-group">
+                        <label for="price_others_reason">Alasan / catatan (opsional)</label>
+                        <textarea class="form-control" id="price_others_reason" name="reason" rows="2"></textarea>
+                        <small class="text-muted">Ikut tercatat di jejak audit bersama siapa dan kapan.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Simpan Harga</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif ?>
 
 <div class="modal fade" id="editMaterialModal" tabindex="-1" role="dialog" aria-labelledby="editMaterialModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document">
@@ -486,9 +600,42 @@ $(document).ready(function() {
         }).draw();
     });
 
-    $('#others_main_product_id').on('change', function() {
-        var unitName = $(this).find(':selected').data('unit');
-        $('#others_unit').val(unitName || '');
+    /*
+     * Menampilkan satuan dan harga yang BERLAKU untuk produk yang dipilih.
+     *
+     * Ini semata keterangan. Nilainya tidak dikirim ke server dan tidak perlu:
+     * `addOthersLine()` mencari sendiri satuan produk dan harga pricelistnya.
+     * Kalau blok ini kelak rusak, yang tersimpan tetap benar — layarnya saja
+     * yang berhenti menjelaskan.
+     */
+    function priceOthers(detailId, name, unitName) {
+        $('#priceOthersForm').attr('action', '<?= route('transaction_material.priceOthersLine', 0) ?>/' + detailId);
+        $('#price_others_name').text(name);
+        $('#price_others_unit').text(unitName || 'satuan');
+        $('#price_others_value').val('');
+        $('#price_others_reason').val('');
+        $('#priceOthersModal').modal('show');
+    }
+
+    $('#others_main_product_id').on('change', function () {
+        var opt        = $(this).find(':selected');
+        var unitName   = opt.data('unit') || '';
+        var price      = opt.data('price');
+        var priceUnit  = opt.data('price-unit') || unitName;
+        var pricelist  = opt.data('pricelist') || '';
+
+        $('#others_unit_label').text(unitName || '—');
+
+        var hasPrice = price !== undefined && price !== null && String(price) !== '';
+
+        $('#others_price_known').toggleClass('d-none', !hasPrice);
+        $('#others_price_unknown').toggleClass('d-none', hasPrice);
+
+        if (hasPrice) {
+            var rupiah = Number(price).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+            $('#others_price_display').val('Rp ' + rupiah + ' / ' + priceUnit);
+            $('#others_pricelist_number').text(pricelist);
+        }
     });
 
     var _conversionData = {}; // ponytail: per-open cache of unit conversions keyed by target unit name

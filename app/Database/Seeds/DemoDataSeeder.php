@@ -24,6 +24,7 @@ use App\Database\Seeds\Demo\DemoMaterialRequestsSeeder;
 use App\Database\Seeds\Demo\DemoMenuCategoriesSeeder;
 use App\Database\Seeds\Demo\DemoMenusSeeder;
 use App\Database\Seeds\Demo\DemoPermissionsSeeder;
+use App\Database\Seeds\Demo\DemoQcAssignmentsSeeder;
 use App\Database\Seeds\Demo\DemoQualityWorkflowsSeeder;
 use App\Database\Seeds\Demo\DemoRolePermissionsSeeder;
 use App\Database\Seeds\Demo\DemoRolesSeeder;
@@ -108,6 +109,7 @@ final class DemoDataSeeder extends Seeder
         $this->call(DemoEmployeesSeeder::class);         // butuh users (created_by)
         $this->call(DemoMachinesSeeder::class);          // butuh users (created_by)
         $this->call(DemoQualityWorkflowsSeeder::class);  // wajib sebelum checkup
+        $this->call(DemoQcAssignmentsSeeder::class);     // petugas tiap tahap QC
         $this->call(DemoMasterCheckupsSeeder::class);    // katalog alasan NG
         $this->call(DemoMainProductsSeeder::class);      // katalog + saldo awal (ledger)
         $this->call(DemoLegacyCatalogSeeder::class);     // products/materials/services

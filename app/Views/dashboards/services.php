@@ -8,13 +8,15 @@
                 <h2 class="text-white pb-2 fw-bold">Services Management</h2>
                 <h5 class="text-white op-7 mb-2">Manage system services</h5>
             </div>
-            <?php if (user_permission('services.create')) { ?>
-                <div class="ml-md-auto py-2 py-md-0">
+            <div class="ml-md-auto py-2 py-md-0 d-flex align-items-center">
+                <?php $bulkModule = 'services'; $bulkTable = '#servicesTable'; ?>
+                <?= $this->include('partials/_bulk_toolbar') ?>
+                <?php if (user_permission('services.create')) { ?>
                     <button type="button" class="btn btn-white btn-border btn-round mr-2" data-toggle="modal" data-target="#addServiceModal">
                         <i class="fa fa-plus"></i> Add Service
                     </button>
-                </div>
-            <?php } ?>
+                <?php } ?>
+            </div>
         </div>
     </div>
 </div>
@@ -76,6 +78,7 @@
                         <table id="servicesTable" class="display table table-striped table-hover">
                             <thead>
                                 <tr>
+                                    <th class="bulk-col"><input type="checkbox" id="bulkSelectAll" title="Pilih semua"></th>
                                     <th>#</th>
                                     <th>Code</th>
                                     <th>Name</th>
@@ -86,6 +89,7 @@
                             <tbody>
                                 <?php foreach ($services as $service): ?>
                                 <tr>
+                                    <td><input type="checkbox" class="bulk-check" value="<?= (int) $service['id'] ?>"></td>
                                     <td></td>
                                     <td><?= $service['code'] ?></td>
                                     <td><?= $service['name'] ?></td>
@@ -243,7 +247,8 @@ $(document).ready(function() {
         order: [],
         columnDefs: [
             {
-                targets: 0,
+                // Kolom 0 kini kotak centang aksi massal, kolom 1 nomor urut.
+                targets: [0, 1],
                 orderable: false
             }
         ]
@@ -251,7 +256,7 @@ $(document).ready(function() {
 
     table.on('order.dt search.dt draw.dt', function() {
         let i = 1;
-        table.column(0, {search:'applied', order:'applied', page:'current'})
+        table.column(1, {search:'applied', order:'applied', page:'current'})
              .nodes()
              .each(function(cell) {
                  cell.innerHTML = i++;
@@ -284,4 +289,5 @@ function checkAction() {
 }
 checkAction();
 </script>
+<?= $this->include('partials/_bulk_scripts') ?>
 <?= $this->endSection() ?>

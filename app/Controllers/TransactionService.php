@@ -231,7 +231,15 @@ class TransactionService extends BaseController
             $finalDetails[] = array_merge($row, [
                 'qty'         => $qty,
                 'price'       => $price,
-                'total_price' => $qty * $price,
+                // §13: nilai uang tidak dihitung dengan float. Angka ini juga
+                // dibandingkan mata dengan yang ditampilkan layar preview, jadi
+                // keduanya memakai aritmetika yang sama — selisih pembulatan di
+                // antara keduanya akan tampak seperti salah ketik operator.
+                //
+                // Harga jasa selalu PER PCS, jadi tidak ada konversi satuan di
+                // sini — berbeda dari material (§12). Itu dinyatakan pada label
+                // kolomnya, supaya tidak perlu disimpulkan dari kode.
+                'total_price' => (float) bcmul((string) $qty, (string) $price, 2),
             ]);
         }
 
